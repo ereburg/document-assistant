@@ -9,6 +9,7 @@ export type CitationSource = {
   page: number | null;
   content: string;
   score: number;
+  flagged: boolean;
 };
 
 export type ChatMetadata = {
@@ -21,12 +22,22 @@ export type ChatMetadata = {
   retrievalMs?: number;
   usageMissing?: boolean;
   aborted?: boolean;
+  toolsUnavailable?: boolean;
 };
 
 export type ChatDataParts = {
   citations: CitationSource[];
 };
 
-export type ChatUIMessage = UIMessage<ChatMetadata, ChatDataParts>;
+export type ChatUIMessage = UIMessage<
+  ChatMetadata,
+  ChatDataParts,
+  {
+    create_lead: {
+      input: { name: string; contact: string; summary: string };
+      output: { webhookStatus: string };
+    };
+  }
+>;
 
 export const NO_ANSWER = "в документах этого нет";

@@ -15,6 +15,13 @@
       "when": 1797243463069,
       "tag": "0001_chat-external-id",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797243641212,
+      "tag": "0002_chunk-injection-flag",
+      "breakpoints": true
     }
   ]
 }

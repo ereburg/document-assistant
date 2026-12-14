@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { recordUsage } from "@/lib/llm/usage";
+import { isSuspicious } from "@/lib/rag/guard";
 
 function failureMessage(error: unknown) {
   const message = error instanceof Error ? error.message : "Не удалось обработать документ";
@@ -59,6 +60,7 @@ export async function processDocument(documentId: string, requestId: string) {
             page: draft.page,
             tokenCount: draft.tokenCount,
             embedding,
+            injectionFlag: isSuspicious(draft.content),
           };
         }),
       );
@@ -70,10 +72,9 @@ export async function processDocument(documentId: string, requestId: string) {
       kind: "embed",
       provider: embedder.id,
       model: embedder.model,
-      inputTokens: tokenTotal,
-      outputTokens: 0,
-      costRub: 0,
-      latencyMs: Date.now() - started,
+inputTokens: tokenTotal,
+        outputTokens: 0,
+        latencyMs: Date.now() - started,
       requestId,
     });
     logger.info({ documentId, chunks: drafts.length, provider: embedder.id }, "document indexed");

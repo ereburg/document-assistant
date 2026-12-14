@@ -29,6 +29,7 @@ export async function retrieve(question: string, sessionId: string): Promise<Ret
       page: chunks.page,
       content: chunks.content,
       score: similarity,
+      flagged: chunks.injectionFlag,
     })
     .from(chunks)
     .innerJoin(documents, eq(chunks.documentId, documents.id))
@@ -52,6 +53,7 @@ export async function retrieve(question: string, sessionId: string): Promise<Ret
       page: row.page,
       content: row.content,
       score: Number(row.score),
+      flagged: row.flagged,
     })),
     embeddingTokens: embedded.tokens,
     latencyMs: Date.now() - started,

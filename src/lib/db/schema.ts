@@ -1,4 +1,5 @@
 import {
+  boolean,
   customType,
   doublePrecision,
   index,
@@ -48,6 +49,7 @@ export const chunks = pgTable(
     tokenCount: integer("token_count").notNull(),
     embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }).notNull(),
     tsv: tsvector("tsv"),
+    injectionFlag: boolean("injection_flag").notNull().default(false),
   },
   (table) => [
     index("chunks_document_idx").on(table.documentId, table.idx),
