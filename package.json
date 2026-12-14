@@ -16,7 +16,7 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
-    "eval": "node --experimental-strip-types scripts/eval.ts",
+    "eval": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/eval.ts",
     "seed": "node --experimental-strip-types scripts/seed.ts"
   },
   "dependencies": {

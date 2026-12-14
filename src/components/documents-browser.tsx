@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -108,6 +109,7 @@ export function DocumentsBrowser() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -138,7 +140,11 @@ export function DocumentsBrowser() {
       {pending ? <p className="text-sm text-muted-foreground">Обновляю статусы…</p> : null}
 
       {rows === null ? (
-        <div className="h-40 animate-pulse rounded-3xl bg-muted" />
+        <div className="space-y-3" aria-hidden="true">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="h-20 animate-pulse rounded-3xl bg-muted" />
+          ))}
+        </div>
       ) : rows.length === 0 ? (
         <section className="rounded-3xl border border-dashed border-border bg-card px-6 py-16 text-center">
           <h2 className="text-3xl">Пока пусто</h2>
@@ -149,7 +155,12 @@ export function DocumentsBrowser() {
       ) : (
         <ul className="space-y-3">
           {rows.map((row) => (
-            <li key={row.id} className="rounded-3xl border border-border bg-card px-5 py-4">
+            <motion.li
+              key={row.id}
+              className="rounded-3xl border border-border bg-card px-5 py-4"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Link href={`/documents/${row.id}`} className="text-lg font-medium hover:underline">
@@ -171,10 +182,11 @@ export function DocumentsBrowser() {
                 </div>
               </div>
               {row.error ? <p className="mt-3 text-sm text-danger">{row.error}</p> : null}
-            </li>
+            </motion.li>
           ))}
         </ul>
       )}
     </div>
+    </MotionConfig>
   );
 }

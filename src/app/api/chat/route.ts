@@ -96,7 +96,17 @@ export async function POST(request: Request) {
     const started = Date.now();
     const messages = payload.messages as ChatUIMessage[];
     const modelForLog = chatModel;
-    logger.info({ requestId, provider: chatModel?.providerId ?? "none", chunks: sources.length, retrievalMs }, "chat retrieval");
+    logger.info(
+      {
+        requestId,
+        provider: chatModel?.providerId ?? "none",
+        chunks: sources.length,
+        chunkIds: sources.map((source) => source.chunkId),
+        retrievalMs,
+        mode: "hybrid",
+      },
+      "chat retrieval",
+    );
 
     const stream = createUIMessageStream<ChatUIMessage>({
       originalMessages: messages,

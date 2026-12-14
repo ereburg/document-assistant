@@ -1,0 +1,27 @@
+{"question":"До которого часа открыта запись к врачу?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"с 07:30 до 20:00"}
+{"question":"За сколько часов до приёма отмена записи бесплатна?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"за 4 часа"}
+{"question":"Сколько длится первичный приём?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"30 минут"}
+{"question":"Что будет, если пациент опоздал больше чем на 15 минут?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"приём переносят"}
+{"question":"До какого возраста ребёнок принимается только с законным представителем?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"Дети до 15 лет"}
+{"question":"Каких животных пускают в клинику?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"собак-поводырей"}
+{"question":"Сколько рабочих дней готовится справка для налогового вычета?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"5 рабочих дней"}
+{"question":"За сколько рабочих дней выдают копию амбулаторной карты?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"за 3 рабочих дня"}
+{"question":"Сколько стоит первичный приём терапевта?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"2 400"}
+{"question":"Сколько стоит повторный приём терапевта?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"1 900"}
+{"question":"Сколько стоит приём невролога?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"3 100"}
+{"question":"Сколько стоит выезд врача на дом в пределах МКАД?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"5 500"}
+{"question":"Сколько стоит общий анализ крови?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"650"}
+{"question":"Сколько стоит УЗИ брюшной полости?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"2 800"}
+{"question":"Какая скидка у именинника?","answered":true,"document":"tarify-kliniki-severnaya.md","phrase":"10%"}
+{"question":"Нужно ли сдавать общий анализ крови натощак?","answered":true,"document":"podgotovka-k-issledovaniyam.md","phrase":"натощак"}
+{"question":"За сколько часов до УЗИ брюшной полости нельзя есть?","answered":true,"document":"podgotovka-k-issledovaniyam.md","phrase":"нельзя есть 8 часов"}
+{"question":"Можно ли пить газированную воду перед УЗИ брюшной полости?","answered":true,"document":"podgotovka-k-issledovaniyam.md","phrase":"нельзя пить газированную воду"}
+{"question":"Что исключить из еды за сутки до УЗИ брюшной полости?","answered":true,"document":"podgotovka-k-issledovaniyam.md","phrase":"бобовые и чёрный хлеб"}
+{"question":"Когда и в чём приносят мочу для анализа?","answered":true,"document":"podgotovka-k-issledovaniyam.md","phrase":"утром в стерильном контейнере"}
+{"question":"Какой код прайса указан в PDF?","answered":true,"document":"tarify-severnaya.pdf","phrase":"СЕВ-41"}
+{"question":"Что просит взять с собой памятка DOCX?","answered":true,"document":"pamyatka-severnaya.docx","phrase":"паспорт и полис ОМС"}
+{"question":"Какой телефон у регистратуры?","answered":false}
+{"question":"Работает ли стоматология по воскресеньям?","answered":false}
+{"question":"Есть ли у клиники парковка для пациентов?","answered":false}
+{"question":"Делают ли в клинике МРТ головного мозга?","answered":false}
+{"question":"Клиника закрыта 1 января?","answered":false}

@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ChatUIMessage, CitationSource } from "@/lib/rag/types";
@@ -65,6 +66,7 @@ export function ChatPanel() {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="flex min-h-[70vh] flex-col rounded-3xl border border-border bg-card">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
@@ -101,7 +103,13 @@ export function ChatPanel() {
             const citations = messageCitations(message);
             const meta = message.metadata;
             return (
-              <article key={message.id} className={message.role === "user" ? "ml-8" : "mr-8"}>
+              <motion.article
+                key={message.id}
+                className={message.role === "user" ? "ml-8" : "mr-8"}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+              >
                 <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{message.role === "user" ? "Вы" : "Ассистент"}</p>
                 <div className={message.role === "user" ? "rounded-3xl bg-muted px-4 py-3" : "rounded-3xl bg-background px-4 py-3"}>
                   <p className="whitespace-pre-wrap leading-7">{messageText(message)}</p>
@@ -148,7 +156,9 @@ export function ChatPanel() {
                     return null;
                   })}
                   {status === "submitted" && message.role === "user" && message.id === messages.at(-1)?.id ? (
-                    <p className="mt-2 text-sm text-muted-foreground">Ищу в документах…</p>
+                    <motion.p className="mt-2 text-sm text-muted-foreground" animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }}>
+                      Ищу в документах…
+                    </motion.p>
                   ) : null}
                 </div>
                 {message.role === "assistant" && meta ? (
@@ -167,19 +177,22 @@ export function ChatPanel() {
                 ) : null}
                 {citations.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {citations.map((citation) => (
-                      <button
+                    {citations.map((citation, index) => (
+                      <motion.button
                         key={citation.chunkId}
                         type="button"
                         className="rounded-full border border-border bg-card px-3 py-1 text-sm hover:border-accent"
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: index * 0.04 }}
                         onClick={() => setActive(citation)}
                       >
                         [{citation.n}]
-                      </button>
+                      </motion.button>
                     ))}
                   </div>
                 ) : null}
-              </article>
+              </motion.article>
             );
           })}
           {error ? <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error.message}</p> : null}
@@ -211,7 +224,9 @@ export function ChatPanel() {
         </form>
       </section>
       <aside className="rounded-3xl border border-border bg-card p-5 lg:sticky lg:top-6 lg:h-fit">
+        <AnimatePresence mode="wait">
         {active ? (
+          <motion.div key={active.chunkId} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
           <div className="space-y-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Источник [{active.n}]</p>
             <h2 className="text-2xl leading-tight">{active.documentTitle}</h2>
@@ -225,10 +240,15 @@ export function ChatPanel() {
               Закрыть
             </Button>
           </div>
+          </motion.div>
         ) : (
-          <p className="text-sm text-muted-foreground">Нажмите чип [1] под ответом, чтобы открыть фрагмент, документ и страницу.</p>
+          <motion.p key="empty" className="text-sm text-muted-foreground" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            Нажмите чип [1] под ответом, чтобы открыть фрагмент, документ и страницу.
+          </motion.p>
         )}
+        </AnimatePresence>
       </aside>
     </div>
+    </MotionConfig>
   );
 }
