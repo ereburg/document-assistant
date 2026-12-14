@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type ChunkRow = {
   id: string;
@@ -22,6 +27,12 @@ type Payload = {
   };
   chunks: ChunkRow[];
 };
+
+function badgeVariant(status: string): "default" | "destructive" | "secondary" {
+  if (status === "ready") return "default";
+  if (status === "failed") return "destructive";
+  return "secondary";
+}
 
 export function DocumentDetail({ id }: { id: string }) {
   const [payload, setPayload] = useState<Payload | null>(null);
@@ -44,36 +55,51 @@ export function DocumentDetail({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (error) return <p className="text-danger">{error}</p>;
-  if (!payload) return <div className="h-40 animate-pulse rounded-3xl bg-muted" />;
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (!payload) return <Skeleton className="h-40" />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/documents" className="text-sm text-muted-foreground hover:underline">
-          Все документы
-        </Link>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <Button asChild variant="link" className="h-auto w-fit px-0">
+          <Link href="/documents">Все документы</Link>
+        </Button>
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-4xl tracking-tight">{payload.document.title}</h1>
-          <Badge tone={payload.document.status === "ready" ? "ready" : payload.document.status === "failed" ? "failed" : "progress"}>
-            {payload.document.status}
-          </Badge>
+          <Badge variant={badgeVariant(payload.document.status)}>{payload.document.status}</Badge>
         </div>
-        {payload.document.error ? <p className="mt-3 text-sm text-danger">{payload.document.error}</p> : null}
+        {payload.document.error ? <p className="text-sm text-destructive">{payload.document.error}</p> : null}
       </div>
       {payload.chunks.length === 0 ? (
-        <p className="text-muted-foreground">Фрагментов пока нет. Если статус ещё не «ready», вернитесь к списку: он обновляется сам.</p>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>Фрагментов пока нет</EmptyTitle>
+            <EmptyDescription>Если статус ещё не «ready», вернитесь к списку: он обновляется сам.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ol className="space-y-3">
+        <ol className="flex flex-col gap-3">
           {payload.chunks.map((chunk) => (
-            <li key={chunk.id} className="rounded-3xl border border-border bg-card px-5 py-4">
-              <p className="text-xs text-muted-foreground">
-                Фрагмент {chunk.idx + 1}
-                {chunk.page ? ` · стр. ${chunk.page}` : ""}
-                {chunk.heading ? ` · ${chunk.heading}` : ""}
-                {` · ~${chunk.tokenCount} ток.`}
-              </p>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{chunk.content}</p>
+            <li key={chunk.id}>
+              <Card className="py-4">
+                <CardHeader className="px-5">
+                  <CardDescription>
+                    Фрагмент {chunk.idx + 1}
+                    {chunk.page ? ` · стр. ${chunk.page}` : ""}
+                    {chunk.heading ? ` · ${chunk.heading}` : ""}
+                    {` · ~${chunk.tokenCount} ток.`}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-5">
+                  <p className="whitespace-pre-wrap text-sm leading-6">{chunk.content}</p>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ol>

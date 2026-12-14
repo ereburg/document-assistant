@@ -1,10 +1,14 @@
 "use client";
 
-import { motion, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 type DocumentRow = {
   id: string;
@@ -25,10 +29,10 @@ const labels: Record<string, string> = {
   failed: "ошибка",
 };
 
-function toneOf(status: string): "ready" | "failed" | "progress" {
-  if (status === "ready") return "ready";
-  if (status === "failed") return "failed";
-  return "progress";
+function badgeVariant(status: string): "default" | "destructive" | "secondary" {
+  if (status === "ready") return "default";
+  if (status === "failed") return "destructive";
+  return "secondary";
 }
 
 function formatSize(bytes: number) {
@@ -109,84 +113,93 @@ export function DocumentsBrowser() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="flex flex-col gap-2">
           <h1 className="text-4xl tracking-tight">Документы</h1>
-          <p className="mt-2 max-w-xl text-muted-foreground">
-            PDF, DOCX или Markdown до 10 МБ. Файл разбирается, режется на фрагменты и получает эмбеддинги.
-          </p>
+          <p className="max-w-xl text-muted-foreground">PDF, DOCX или Markdown до 10 МБ. Файл разбирается, режется на фрагменты и получает эмбеддинги.</p>
         </div>
-        <label className="inline-flex cursor-pointer">
-          <input
-            className="sr-only"
-            type="file"
-            accept=".pdf,.docx,.md,.markdown,application/pdf,text/markdown"
-            disabled={uploading}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              void onUpload(file);
-            }}
-          />
-          <span className="inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
+        <Button asChild disabled={uploading}>
+          <label>
+            <input
+              className="sr-only"
+              type="file"
+              accept=".pdf,.docx,.md,.markdown,application/pdf,text/markdown"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                void onUpload(file);
+              }}
+            />
+            {uploading ? <Spinner data-icon="inline-start" aria-label="Загружаю" /> : null}
             {uploading ? "Загружаю…" : "Загрузить файл"}
-          </span>
-        </label>
+          </label>
+        </Button>
       </div>
 
-      {error ? <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Не получилось</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
       {pending ? <p className="text-sm text-muted-foreground">Обновляю статусы…</p> : null}
 
       {rows === null ? (
-        <div className="space-y-3" aria-hidden="true">
+        <div className="flex flex-col gap-3" aria-hidden="true">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="h-20 animate-pulse rounded-3xl bg-muted" />
+            <Skeleton key={item} className="h-20" />
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <section className="rounded-3xl border border-dashed border-border bg-card px-6 py-16 text-center">
-          <h2 className="text-3xl">Пока пусто</h2>
-          <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-            Загрузите правила, тарифы или заметку. Для проверки подойдут файлы из каталога eval/docs: это вымышленная сеть клиник «Северная».
-          </p>
-        </section>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle className="font-serif text-3xl">Пока пусто</EmptyTitle>
+            <EmptyDescription>
+              Загрузите правила, тарифы или заметку. Для проверки подойдут файлы из каталога eval/docs: это вымышленная сеть клиник «Северная».
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <ul className="space-y-3">
+        <ul className="flex flex-col gap-3">
           {rows.map((row) => (
-            <motion.li
-              key={row.id}
-              className="rounded-3xl border border-border bg-card px-5 py-4"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <Link href={`/documents/${row.id}`} className="text-lg font-medium hover:underline">
-                    {row.title}
-                  </Link>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {formatSize(row.sizeBytes)}
-                    {row.pageCount ? ` · ${row.pageCount} стр.` : ""}
-                    {row.demo ? " · демо" : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge tone={toneOf(row.status)}>{labels[row.status] ?? row.status}</Badge>
-                  {row.demo ? null : (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => void onDelete(row.id)}>
-                      Удалить
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {row.error ? <p className="mt-3 text-sm text-danger">{row.error}</p> : null}
-            </motion.li>
+            <li key={row.id}>
+              <Card className="py-4">
+                <CardHeader className="px-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <CardTitle>
+                        <Link href={`/documents/${row.id}`} className="hover:underline">
+                          {row.title}
+                        </Link>
+                      </CardTitle>
+                      <CardDescription>
+                        {formatSize(row.sizeBytes)}
+                        {row.pageCount ? ` · ${row.pageCount} стр.` : ""}
+                        {row.demo ? " · демо" : ""}
+                      </CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={badgeVariant(row.status)}>{labels[row.status] ?? row.status}</Badge>
+                      {row.demo ? null : (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void onDelete(row.id)}>
+                          Удалить
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardHeader>
+                {row.error ? (
+                  <CardContent className="px-5">
+                    <p className="text-sm text-destructive">{row.error}</p>
+                  </CardContent>
+                ) : null}
+              </Card>
+            </li>
           ))}
         </ul>
       )}
     </div>
-    </MotionConfig>
   );
 }
