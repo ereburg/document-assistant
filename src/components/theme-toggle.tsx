@@ -1,25 +1,28 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+
+const themeEvent = "da-theme";
 
 function currentDark() {
   return document.documentElement.classList.contains("dark");
 }
 
-export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
+function subscribe(onChange: () => void) {
+  window.addEventListener(themeEvent, onChange);
+  return () => window.removeEventListener(themeEvent, onChange);
+}
 
-  useEffect(() => {
-    setDark(currentDark());
-  }, []);
+export function ThemeToggle() {
+  const dark = useSyncExternalStore(subscribe, currentDark, () => false);
 
   function toggle() {
     const next = !currentDark();
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("theme", next ? "dark" : "light");
-    setDark(next);
+    window.dispatchEvent(new Event(themeEvent));
   }
 
   return (

@@ -1,0 +1,4 @@
+# Replace the hostname. Caddy obtains a certificate when ports 80 and 443 reach this machine.
+assistant.example.com {
+	reverse_proxy app:3000
+}

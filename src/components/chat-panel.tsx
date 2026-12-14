@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import type { ChatUIMessage, CitationSource } from "@/lib/rag/types";
 
@@ -27,21 +27,30 @@ function messageCitations(message: ChatUIMessage): CitationSource[] {
   return part?.type === "data-citations" ? part.data : [];
 }
 
+const providerEvent = "da-llm-provider";
+
+function readProvider() {
+  return window.localStorage.getItem("da-llm-provider") || "auto";
+}
+
+function subscribeProvider(onChange: () => void) {
+  window.addEventListener(providerEvent, onChange);
+  return () => window.removeEventListener(providerEvent, onChange);
+}
+
 function rub(value: number) {
   return `${value.toFixed(4)} ₽`;
 }
 
 export function ChatPanel() {
-  const providerRef = useRef("auto");
-  const [provider, setProvider] = useState("auto");
+  const provider = useSyncExternalStore(subscribeProvider, readProvider, () => "auto");
   const [providers, setProviders] = useState<ProviderOption[]>([]);
-  const transport = useMemo(
+  const [transport] = useState(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
-        body: () => ({ provider: providerRef.current }),
+        body: () => ({ provider: window.localStorage.getItem("da-llm-provider") || "auto" }),
       }),
-    [],
   );
   const { messages, sendMessage, stop, status, error, addToolApprovalResponse } = useChat<ChatUIMessage>({
     transport,
@@ -52,11 +61,6 @@ export function ChatPanel() {
   const busy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("da-llm-provider");
-    if (saved) {
-      providerRef.current = saved;
-      setProvider(saved);
-    }
     void fetch("/api/providers")
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { providers?: ProviderOption[] } | null) => {
@@ -80,9 +84,8 @@ export function ChatPanel() {
               value={provider}
               className="mt-1 block rounded-2xl border border-border bg-background px-3 py-2 text-foreground"
               onChange={(event) => {
-                providerRef.current = event.target.value;
-                setProvider(event.target.value);
                 window.localStorage.setItem("da-llm-provider", event.target.value);
+                window.dispatchEvent(new Event(providerEvent));
               }}
             >
               <option value="auto">Авто</option>

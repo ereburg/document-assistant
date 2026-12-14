@@ -16,6 +16,8 @@ COPY --from=build /app/.next ./.next
 COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts ./scripts
+COPY --from=build /app/src ./src
+COPY --from=build /app/eval/docs ./eval/docs
 COPY --from=build /app/next.config.ts ./next.config.ts
 RUN mkdir -p /app/data/uploads && chown -R node:node /app
 USER node
