@@ -60,11 +60,15 @@ export const chats = pgTable(
   "chats",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    externalId: text("external_id").notNull(),
     sessionId: text("session_id").notNull(),
     title: text("title").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("chats_session_created_idx").on(table.sessionId, table.createdAt)],
+  (table) => [
+    index("chats_session_created_idx").on(table.sessionId, table.createdAt),
+    index("chats_session_external_idx").on(table.sessionId, table.externalId),
+  ],
 );
 
 export const messages = pgTable(

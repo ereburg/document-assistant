@@ -42,6 +42,10 @@ const envSchema = z.object({
     z.string().url().default("http://ollama:11434/v1"),
   ),
   OLLAMA_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("qwen2.5:7b")),
+  LLM_PROVIDER: z.preprocess(
+    emptyToUndefined,
+    z.enum(["auto", "yandex", "gigachat", "openai-compatible", "ollama"]).default("auto"),
+  ),
   LEAD_WEBHOOK_URL: z.preprocess(
     emptyToUndefined,
     z.string().url().default("http://127.0.0.1:3000/api/mock-crm"),
