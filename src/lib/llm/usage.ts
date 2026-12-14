@@ -8,11 +8,13 @@ import { costRub, type UsageKind } from "./pricing";
 export type { UsageKind };
 
 export class DailyLimitError extends Error {
-  constructor(
-    readonly spent: number,
-    readonly limit: number,
-  ) {
+  readonly spent: number;
+  readonly limit: number;
+
+  constructor(spent: number, limit: number) {
     super(`Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`);
+    this.spent = spent;
+    this.limit = limit;
     this.name = "DailyLimitError";
   }
 }
