@@ -1,0 +1,84 @@
+import { z } from "zod";
+import { EMBEDDING_DIMENSIONS } from "./db/constants";
+
+const emptyToUndefined = (value: unknown) => (value === "" || value === undefined ? undefined : value);
+
+const optionalText = z.preprocess(emptyToUndefined, z.string().min(1).optional());
+
+const numberFromEnv = (fallback: number) =>
+  z.preprocess(emptyToUndefined, z.coerce.number().default(fallback));
+
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  LOG_LEVEL: z.preprocess(emptyToUndefined, z.string().min(1).default("info")),
+  EMBEDDING_DIMENSIONS: numberFromEnv(EMBEDDING_DIMENSIONS),
+  EMBEDDING_PROVIDER: z.preprocess(
+    emptyToUndefined,
+    z.enum(["openai-compatible", "local"]).default("openai-compatible"),
+  ),
+  EMBEDDING_BASE_URL: optionalText,
+  EMBEDDING_API_KEY: optionalText,
+  EMBEDDING_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("text-embedding")),
+  EMBEDDING_QUERY_MODEL: optionalText,
+  YANDEX_API_KEY: optionalText,
+  YANDEX_FOLDER_ID: optionalText,
+  YANDEX_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("yandexgpt/latest")),
+  GIGACHAT_AUTH_KEY: optionalText,
+  GIGACHAT_SCOPE: z.preprocess(emptyToUndefined, z.string().min(1).default("GIGACHAT_API_PERS")),
+  GIGACHAT_AUTH_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default("https://ngw.devices.sberbank.ru:9443/api/v2/oauth"),
+  ),
+  GIGACHAT_BASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default("https://api.giga.chat/v1"),
+  ),
+  GIGACHAT_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("GigaChat")),
+  OPENAI_COMPATIBLE_BASE_URL: optionalText,
+  OPENAI_COMPATIBLE_API_KEY: optionalText,
+  OPENAI_COMPATIBLE_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("gpt-4o-mini")),
+  OLLAMA_BASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default("http://ollama:11434/v1"),
+  ),
+  OLLAMA_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("qwen2.5:7b")),
+  LEAD_WEBHOOK_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default("http://127.0.0.1:3000/api/mock-crm"),
+  ),
+  DAILY_LIMIT_RUB: numberFromEnv(50),
+  MAX_UPLOAD_BYTES: numberFromEnv(10 * 1024 * 1024),
+  RETRIEVAL_TOP_K: numberFromEnv(6),
+  RETRIEVAL_MIN_SIMILARITY: numberFromEnv(0.25),
+  CHUNK_SIZE: numberFromEnv(800),
+  CHUNK_OVERLAP: numberFromEnv(150),
+  EMBED_BATCH_SIZE: numberFromEnv(16),
+  TOOL_APPROVAL_SECRET: optionalText,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cached: Env | null = null;
+
+export function getEnv(): Env {
+  if (cached) return cached;
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+    throw new Error(`Invalid environment: ${message}`);
+  }
+  if (parsed.data.EMBEDDING_DIMENSIONS !== EMBEDDING_DIMENSIONS) {
+    throw new Error(
+      `EMBEDDING_DIMENSIONS=${parsed.data.EMBEDDING_DIMENSIONS} does not match the vector(${EMBEDDING_DIMENSIONS}) column. Change the schema and add a migration before using another embedding size.`,
+    );
+  }
+  if (parsed.data.CHUNK_OVERLAP >= parsed.data.CHUNK_SIZE) {
+    throw new Error("CHUNK_OVERLAP must be smaller than CHUNK_SIZE");
+  }
+  cached = parsed.data;
+  return cached;
+}
+
+export function resetEnvCache() {
+  cached = null;
+}
