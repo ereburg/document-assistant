@@ -2,12 +2,13 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
-import { ArrowDownIcon, FileTextIcon } from "lucide-react";
+import { ArrowDownIcon } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Message, MessageContent, MessageFooter, MessageHeader } from "@/components/ui/message";
@@ -20,15 +21,6 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@/components/ui/trace";
 import type { ChatUIMessage, CitationSource } from "@/lib/rag/types";
 
 type ProviderOption = {
@@ -54,6 +46,18 @@ function messageCitations(message: ChatUIMessage): CitationSource[] {
 }
 
 const providerEvent = "da-llm-provider";
+
+function useDesktop() {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const media = window.matchMedia("(min-width: 768px)");
+      media.addEventListener("change", onStoreChange);
+      return () => media.removeEventListener("change", onStoreChange);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => true,
+  );
+}
 
 function readProvider() {
   return window.localStorage.getItem("da-llm-provider") || "auto";
@@ -89,6 +93,7 @@ export function ChatPanel() {
   });
   const [input, setInput] = useState("");
   const [active, setActive] = useState<CitationSource | null>(null);
+  const desktop = useDesktop();
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
   const waitingForText = busy && (last?.role === "user" || (last?.role === "assistant" && messageText(last).length === 0));
@@ -102,6 +107,17 @@ export function ChatPanel() {
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    if (!active || desktop) return;
+    const viewport = document.querySelector("[data-slot='message-scroller-viewport']");
+    if (!(viewport instanceof HTMLElement)) return;
+    const frame = requestAnimationFrame(() => {
+      const slack = viewport.scrollHeight - viewport.clientHeight;
+      viewport.scrollTop = slack > 24 ? viewport.scrollHeight : 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, desktop]);
+
   function ask(text: string) {
     const question = text.trim();
     if (!question || busy) return;
@@ -109,19 +125,41 @@ export function ChatPanel() {
     void sendMessage({ text: question });
   }
 
+  const source = active ? (
+    <Card className="h-full gap-3 rounded-none border-0 bg-transparent py-3 shadow-none">
+      <CardHeader>
+        <CardTitle className="font-serif text-2xl">Источник [{active.n}]</CardTitle>
+        <CardDescription className="break-words">{active.documentTitle}</CardDescription>
+        <div data-slot="card-action" className="col-start-2 row-span-2 row-start-1 self-start justify-self-end">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setActive(null)}>
+            Закрыть
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">
+          {active.heading ? `${active.heading} · ` : ""}
+          {active.page ? `стр. ${active.page}` : "страница не указана"}
+          {active.flagged ? " · помечен при индексации" : ""}
+        </p>
+        <p className="whitespace-pre-wrap text-sm leading-6">{active.content}</p>
+      </CardContent>
+    </Card>
+  ) : null;
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <Card className="min-h-[70vh] gap-0 py-0">
-        <CardHeader className="gap-3 border-b">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <h1 className="font-serif text-3xl tracking-tight">Чат</h1>
-              <CardDescription>Спросите по загруженным документам. Ответ идёт потоком, «Стоп» прерывает генерацию.</CardDescription>
+    <div className="flex h-full min-h-0 flex-1">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="shrink-0 border-b border-border px-4 py-3">
+          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-serif text-2xl tracking-tight">Чат</h1>
+              <p className="line-clamp-2 text-sm text-muted-foreground">Спросите по загруженным документам. Ответ идёт потоком, «Стоп» прерывает генерацию.</p>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex shrink-0 flex-col gap-1">
               <span className="text-sm text-muted-foreground">Провайдер</span>
               <Select value={provider} onValueChange={storeProvider}>
-                <SelectTrigger aria-label="Провайдер" className="min-w-40">
+                <SelectTrigger aria-label="Провайдер" className="w-32">
                   <SelectValue placeholder="Авто" />
                 </SelectTrigger>
                 <SelectContent>
@@ -138,14 +176,19 @@ export function ChatPanel() {
               </Select>
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+        </header>
+        <div className="min-h-0 flex-1">
           <MessageScrollerProvider>
-            <MessageScroller className="min-h-[42vh]">
+            <MessageScroller className="h-full">
               <MessageScrollerViewport>
-                <MessageScrollerContent>
+                <MessageScrollerContent className={messages.length === 0 ? "mx-auto w-full max-w-3xl justify-center px-4 py-8" : "mx-auto w-full max-w-3xl px-4 py-6"}>
                   {messages.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Например: «До которого часа открыта запись?» или вопрос, которого в документах нет.</p>
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle className="font-serif text-3xl">Спросите по документам</EmptyTitle>
+                        <EmptyDescription>Например: «До которого часа открыта запись?» или вопрос, которого в документах нет.</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
                   ) : null}
                   {messages.map((message) => {
                     const citations = messageCitations(message);
@@ -204,31 +247,22 @@ export function ChatPanel() {
                               return null;
                             })}
                             {citations.length > 0 ? (
-                              <Trace>
-                                <TraceCollapsible defaultOpen>
-                                  <TraceCollapsibleTrigger>
-                                    <TraceLine>
-                                      <TraceIcon>
-                                        <FileTextIcon />
-                                      </TraceIcon>
-                                      <TraceTitle>Источники · {citations.length}</TraceTitle>
-                                    </TraceLine>
-                                  </TraceCollapsibleTrigger>
-                                  <TraceCollapsibleContent>
-                                    <Trace>
-                                      {citations.map((citation) => (
-                                        <button key={citation.chunkId} type="button" onClick={() => setActive(citation)}>
-                                          <TraceLine>
-                                            <TraceTitle>
-                                              [{citation.n}] {citation.documentTitle}
-                                            </TraceTitle>
-                                          </TraceLine>
-                                        </button>
-                                      ))}
-                                    </Trace>
-                                  </TraceCollapsibleContent>
-                                </TraceCollapsible>
-                              </Trace>
+                              <div className="flex flex-wrap gap-2">
+                                {citations.map((citation) => (
+                                  <Button
+                                    key={citation.chunkId}
+                                    type="button"
+                                    size="sm"
+                                    variant={active?.chunkId === citation.chunkId ? "default" : "outline"}
+                                    className="max-w-full"
+                                    onClick={() => setActive(citation)}
+                                  >
+                                    <span className="truncate">
+                                      [{citation.n}] {citation.documentTitle}
+                                    </span>
+                                  </Button>
+                                ))}
+                              </div>
                             ) : null}
                             {message.role === "assistant" && meta ? (
                               <MessageFooter>
@@ -264,82 +298,65 @@ export function ChatPanel() {
               </MessageScrollerButton>
             </MessageScroller>
           </MessageScrollerProvider>
-          {error ? (
-            <Alert variant="destructive" className="mx-5 mb-4">
+        </div>
+        {active && !desktop ? (
+          <div className="max-h-48 shrink-0 overflow-y-auto border-t border-border bg-card">{source}</div>
+        ) : null}
+        {error ? (
+          <div className="mx-auto w-full max-w-3xl px-4 pb-2">
+            <Alert variant="destructive">
               <AlertTitle>Не удалось получить ответ</AlertTitle>
               <AlertDescription>{error.message}</AlertDescription>
             </Alert>
-          ) : null}
-        </CardContent>
-        <CardFooter className="flex-col items-stretch gap-2 border-t">
-          {messages.length === 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {suggestions.map((suggestion) => (
-                <Button key={suggestion} type="button" variant="outline" size="sm" onClick={() => ask(suggestion)}>
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              ask(input);
-            }}
-          >
-            <InputGroup>
-              <InputGroupTextarea
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                rows={2}
-                placeholder="Вопрос по документам"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-              <InputGroupAddon align="block-end">
-                {busy ? (
-                  <InputGroupButton type="button" variant="destructive" size="sm" onClick={() => stop()}>
-                    Стоп
-                  </InputGroupButton>
-                ) : (
-                  <InputGroupButton type="submit" variant="default" size="sm">
-                    Спросить
-                  </InputGroupButton>
-                )}
-              </InputGroupAddon>
-            </InputGroup>
-          </form>
-        </CardFooter>
-      </Card>
-      <Card className="h-fit lg:sticky lg:top-6">
-        <CardHeader>
-          <CardTitle className="font-serif text-2xl">{active ? `Источник [${active.n}]` : "Источник"}</CardTitle>
-          <CardDescription>
-            {active ? active.documentTitle : "Нажмите чип [1] под ответом, чтобы открыть фрагмент, документ и страницу."}
-          </CardDescription>
-        </CardHeader>
-        {active ? (
-          <>
-            <CardContent className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">
-                {active.heading ? `${active.heading} · ` : ""}
-                {active.page ? `стр. ${active.page}` : "страница не указана"}
-                {active.flagged ? " · помечен при индексации" : ""}
-              </p>
-              <p className="whitespace-pre-wrap text-sm leading-6">{active.content}</p>
-            </CardContent>
-            <CardFooter>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setActive(null)}>
-                Закрыть
-              </Button>
-            </CardFooter>
-          </>
+          </div>
         ) : null}
-      </Card>
+        <div className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+            {messages.length === 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map((suggestion) => (
+                  <Button key={suggestion} type="button" variant="outline" size="sm" onClick={() => ask(suggestion)}>
+                    {suggestion}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                ask(input);
+              }}
+            >
+              <InputGroup>
+                <InputGroupTextarea
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  rows={2}
+                  placeholder="Вопрос по документам"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                />
+                <InputGroupAddon align="block-end">
+                  {busy ? (
+                    <InputGroupButton type="button" variant="destructive" size="sm" onClick={() => stop()}>
+                      Стоп
+                    </InputGroupButton>
+                  ) : (
+                    <InputGroupButton type="submit" variant="default" size="sm">
+                      Спросить
+                    </InputGroupButton>
+                  )}
+                </InputGroupAddon>
+              </InputGroup>
+            </form>
+          </div>
+        </div>
+      </section>
+      {active && desktop ? <aside className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card">{source}</aside> : null}
     </div>
   );
 }

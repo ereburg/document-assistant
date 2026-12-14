@@ -167,9 +167,9 @@ export function DocumentsBrowser() {
             <li key={row.id}>
               <Card className="py-4">
                 <CardHeader className="px-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex flex-col gap-1">
-                      <CardTitle>
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <CardTitle className="break-words">
                         <Link href={`/documents/${row.id}`} className="hover:underline">
                           {row.title}
                         </Link>

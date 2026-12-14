@@ -33,9 +33,9 @@ function Bars({ rows }: { rows: Breakdown[] }) {
     <ul className="flex flex-col gap-3">
       {rows.map((row) => (
         <li key={row.key} className="flex flex-col gap-1">
-          <div className="flex justify-between text-sm">
-            <span>{kindLabel[row.key] ?? row.key}</span>
-            <span className="text-muted-foreground">
+          <div className="flex min-w-0 justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate">{kindLabel[row.key] ?? row.key}</span>
+            <span className="shrink-0 text-muted-foreground">
               {money(row.costRub)} · {row.requests}
             </span>
           </div>
