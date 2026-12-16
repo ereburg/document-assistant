@@ -1,6 +1,6 @@
-import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
 import { cleanText } from "./clean";
+import { docxToText } from "./docx-text";
 import type { DocumentKind } from "./detect";
 import type { ChunkPage } from "./chunk";
 
@@ -29,9 +29,7 @@ export async function parseDocument(bytes: Uint8Array, kind: DocumentKind): Prom
   }
 
   if (kind === "docx") {
-    const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
-    const text = cleanText(result.value);
-    assertExtractedSize(1, text.length);
+    const text = await docxToText(bytes);
     return text ? [{ page: null, text }] : [];
   }
 

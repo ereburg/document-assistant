@@ -7,6 +7,7 @@ import { createPgConfig } from "@electric-sql/pglite/node-postgres";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { embeddedMigrations } from "./embedded-migrations";
 import { seedDemoCorpus } from "@/server/ingest/seed-demo";
 import { logger } from "@/server/observability/logger";
 import { resetEnvCache } from "@/server/config/env";
@@ -129,21 +130,33 @@ export async function ensureDatabase() {
   await globalState.documentAssistantReady;
 }
 
+async function migrationFiles() {
+  try {
+    const folder = path.join(process.cwd(), "drizzle");
+    const names = (await readdir(folder)).filter((name) => name.endsWith(".sql")).sort();
+    if (names.length > 0) {
+      return await Promise.all(names.map(async (name) => ({ name, sql: await readFile(path.join(folder, name), "utf8") })));
+    }
+  } catch {
+    // Hosted runtime may not include the drizzle directory.
+  }
+  return embeddedMigrations;
+}
+
 async function applySqlFiles(pool: pg.Pool) {
   await pool.query("create table if not exists schema_migrations (name text primary key)");
-  const folder = path.join(process.cwd(), "drizzle");
-  const files = (await readdir(folder)).filter((name) => name.endsWith(".sql")).sort();
+  const files = await migrationFiles();
   const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name));
   for (const file of files) {
-    if (done.has(file)) continue;
+    if (done.has(file.name)) continue;
     const client = await pool.connect();
     try {
       await client.query("begin");
-      for (const part of (await readFile(path.join(folder, file), "utf8")).split("--> statement-breakpoint")) {
+      for (const part of file.sql.split("--> statement-breakpoint")) {
         const statement = part.trim();
         if (statement) await client.query(statement);
       }
-      await client.query("insert into schema_migrations (name) values ($1)", [file]);
+      await client.query("insert into schema_migrations (name) values ($1)", [file.name]);
       await client.query("commit");
     } catch (error) {
       await client.query("rollback").catch(() => undefined);

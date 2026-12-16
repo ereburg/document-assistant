@@ -15,6 +15,7 @@ import { logger } from "@/server/observability/logger";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
+import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
 import { takePersistentQuota } from "@/server/session/upload-quota";
 import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
@@ -31,6 +32,12 @@ export async function POST(request: Request) {
     try {
       const sessionId = await getSessionId();
       if (sessionId === DEMO_SESSION_ID) return jsonError(403, "demo_readonly", "Демо-корпус только для чтения.");
+      try {
+        await assertWithinDailyLimit(sessionId);
+      } catch (error) {
+        if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
+        throw error;
+      }
       const address = visitorAddressKey(request.headers);
       const budget = takeVisitorBudget(address, "upload");
       if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
