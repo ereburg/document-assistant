@@ -1,0 +1,73 @@
+import { eq } from "drizzle-orm";
+import { after } from "next/server";
+import { z } from "zod";
+import { MAX_USER_DOCUMENTS } from "@/shared/config/limits";
+import { ensureDatabase } from "@/server/db/bootstrap";
+import { getDb } from "@/server/db/client";
+import { documents } from "@/server/db/schema";
+import { getEnv } from "@/server/config/env";
+import { detectDocumentKind } from "@/server/ingest/detect";
+import { processDocument } from "@/server/ingest/process";
+import { saveUpload } from "@/server/ingest/storage";
+import { logger } from "@/server/observability/logger";
+import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
+import { currentRequestId, withRequest } from "@/server/observability/request-context";
+import { getSessionId } from "@/server/session/get-session";
+import { jsonError } from "../lib/json-error";
+
+const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
+
+function contentLengthTooLarge(request: Request, maxBytes: number) {
+  const length = Number(request.headers.get("content-length") ?? "");
+  return Number.isFinite(length) && length > maxBytes + 64 * 1024;
+}
+
+export async function POST(request: Request) {
+  return withRequest(request, async () => {
+    await ensureDatabase();
+    const env = getEnv();
+    if (contentLengthTooLarge(request, env.MAX_UPLOAD_BYTES)) {
+      return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+    }
+    try {
+      const sessionId = await getSessionId();
+      const owned = await getDb()
+        .select({ id: documents.id })
+        .from(documents)
+        .where(eq(documents.sessionId, sessionId));
+      if (owned.length >= MAX_USER_DOCUMENTS) {
+        return jsonError(409, "too_many_documents", `В этой сессии можно хранить не больше ${MAX_USER_DOCUMENTS} своих файлов. Удалите один из них.`);
+      }
+      const form = await request.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");
+      if (file.size <= 0 || file.size > env.MAX_UPLOAD_BYTES) {
+        return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.byteLength > env.MAX_UPLOAD_BYTES) return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+      const title = z.string().min(1).max(300).parse(file.name || "document");
+      const detected = detectDocumentKind(bytes, title);
+      if (!detected) return jsonError(415, "unsupported_type", TYPE_ERROR);
+
+      const id = crypto.randomUUID();
+      await saveUpload(id, bytes);
+      await getDb().insert(documents).values({
+        id,
+        sessionId,
+        title,
+        mime: detected.mime,
+        sizeBytes: bytes.byteLength,
+        status: "queued",
+      });
+      const requestId = currentRequestId() ?? id;
+      after(() => processDocument(id, requestId));
+      logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
+      return Response.json({ id, status: "queued" }, { status: 201 });
+    } catch (error) {
+      logger.error({ err: error }, "document upload failed");
+      if (isPayloadTooLarge(error)) return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+      return jsonError(400, "upload_failed", "Не удалось принять файл. Проверьте формат и размер до 10 МБ.");
+    }
+  });
+}

@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import { ChatPanel } from "@/components/chat-panel";
+import { ChatPage } from "@/views/chat";
 
-export const metadata: Metadata = { title: "Чат" };
-
-export default function ChatPage() {
-  return <ChatPanel />;
+export default function Page() {
+  return <ChatPage />;
 }

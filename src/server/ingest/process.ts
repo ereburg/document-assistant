@@ -1,0 +1,86 @@
+import { and, eq } from "drizzle-orm";
+import { readUpload } from "./storage";
+import { chunkPages } from "./chunk";
+import { detectDocumentKind } from "./detect";
+import { getEmbeddingProvider } from "./embed";
+import { parseDocument } from "./parse";
+import { chunks, documents } from "@/server/db/schema";
+import { getDb } from "@/server/db/client";
+import { getEnv } from "@/server/config/env";
+import { logger } from "@/server/observability/logger";
+import { recordUsage } from "@/server/llm/usage";
+import { humanizeServerError } from "@/server/observability/humanize";
+import { isSuspicious } from "@/server/rag/guard";
+
+function failureMessage(error: unknown) {
+  return humanizeServerError(error, "Не удалось прочитать файл. Проверьте, что это PDF, DOCX или Markdown с текстом.").slice(0, 500);
+}
+
+export async function processDocument(documentId: string, requestId: string) {
+  const db = getDb();
+  const claimed = await db
+    .update(documents)
+    .set({ status: "parsing", error: null })
+    .where(and(eq(documents.id, documentId), eq(documents.status, "queued")))
+    .returning({ id: documents.id, title: documents.title, sessionId: documents.sessionId });
+  const document = claimed[0];
+  if (!document) return;
+
+  const started = Date.now();
+  try {
+    const bytes = new Uint8Array(await readUpload(documentId));
+    const detected = detectDocumentKind(bytes, document.title);
+    if (!detected) throw new Error("Файл не похож на PDF, DOCX или Markdown");
+
+    const pages = await parseDocument(bytes, detected.kind);
+    if (pages.length === 0) throw new Error("В файле не нашлось текста");
+
+    const env = getEnv();
+    const drafts = chunkPages(pages, { size: env.CHUNK_SIZE, overlap: env.CHUNK_OVERLAP });
+    if (drafts.length === 0) throw new Error("После очистки не осталось фрагментов");
+
+    await db.update(documents).set({ status: "embedding", pageCount: pages.length }).where(eq(documents.id, documentId));
+
+    const embedder = getEmbeddingProvider();
+    const batchSize = env.EMBED_BATCH_SIZE;
+    let tokenTotal = 0;
+    for (let offset = 0; offset < drafts.length; offset += batchSize) {
+      const batch = drafts.slice(offset, offset + batchSize);
+      const embedded = await embedder.embedDocuments(batch.map((draft) => draft.content));
+      tokenTotal += embedded.tokens;
+      await db.insert(chunks).values(
+        batch.map((draft, index) => {
+          const embedding = embedded.embeddings[index];
+          if (!embedding) throw new Error("Модель не вернула эмбеддинг для фрагмента");
+          return {
+            documentId,
+            idx: offset + index,
+            content: draft.content,
+            heading: draft.heading,
+            page: draft.page,
+            tokenCount: draft.tokenCount,
+            embedding,
+            injectionFlag: isSuspicious(draft.content),
+          };
+        }),
+      );
+    }
+
+    await db.update(documents).set({ status: "ready", error: null, pageCount: pages.length }).where(eq(documents.id, documentId));
+    await recordUsage({
+      sessionId: document.sessionId,
+      kind: "embed",
+      provider: embedder.id,
+      model: embedder.model,
+inputTokens: tokenTotal,
+        outputTokens: 0,
+        latencyMs: Date.now() - started,
+      requestId,
+    });
+    logger.info({ documentId, chunks: drafts.length, provider: embedder.id }, "document indexed");
+  } catch (error) {
+    logger.error({ err: error, documentId }, "document indexing failed");
+    await db.delete(chunks).where(eq(chunks.documentId, documentId));
+    await db.update(documents).set({ status: "failed", error: failureMessage(error) }).where(eq(documents.id, documentId));
+  }
+}
