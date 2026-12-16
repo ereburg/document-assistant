@@ -158,7 +158,8 @@ export function pinnedLookup(addresses: readonly string[]) {
 export function allowProviderLoopback() {
   if (process.env.ALLOW_PROVIDER_LOOPBACK === "true") return true;
   if (process.env.ALLOW_PROVIDER_LOOPBACK === "false") return false;
-  return !process.env.CURSOR_APP_ID;
+  if (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID) return false;
+  return true;
 }
 
 async function requestBody(body: BodyInit | null | undefined) {

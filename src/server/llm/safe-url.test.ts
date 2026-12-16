@@ -27,13 +27,27 @@ describe("assertFetchableUrl", () => {
   });
 
   it("refuses loopback provider addresses on the hosted app", () => {
-    const previous = process.env.CURSOR_APP_ID;
-    process.env.CURSOR_APP_ID = "hosted";
-    delete process.env.ALLOW_PROVIDER_LOOPBACK;
-    expect(allowProviderLoopback()).toBe(false);
-    expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(/недоступен/);
-    if (previous === undefined) delete process.env.CURSOR_APP_ID;
-    else process.env.CURSOR_APP_ID = previous;
+    const env = process.env as Record<string, string | undefined>;
+    const previousApp = env.CURSOR_APP_ID;
+    const previousNode = env.NODE_ENV;
+    const previousFlag = env.ALLOW_PROVIDER_LOOPBACK;
+    try {
+      env.CURSOR_APP_ID = "hosted";
+      delete env.ALLOW_PROVIDER_LOOPBACK;
+      expect(allowProviderLoopback()).toBe(false);
+      delete env.CURSOR_APP_ID;
+      env.NODE_ENV = "production";
+      expect(allowProviderLoopback()).toBe(false);
+      env.CURSOR_APP_ID = "hosted";
+      expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(/недоступен/);
+    } finally {
+      if (previousApp === undefined) delete env.CURSOR_APP_ID;
+      else env.CURSOR_APP_ID = previousApp;
+      if (previousNode === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = previousNode;
+      if (previousFlag === undefined) delete env.ALLOW_PROVIDER_LOOPBACK;
+      else env.ALLOW_PROVIDER_LOOPBACK = previousFlag;
+    }
   });
 
   it("dials only the addresses chosen before the connection", () => {

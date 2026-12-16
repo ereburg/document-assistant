@@ -1,4 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
@@ -74,10 +75,23 @@ function adaptPglitePool(pool: pg.Pool) {
   return pool;
 }
 
-async function startPglite() {
-  const database = new PGlite({ dataDir: pgliteDir(), extensions: { vector } });
+async function openPglite(dataDir: string) {
+  const database = new PGlite({ dataDir, extensions: { vector } });
   await database.waitReady;
   return adaptPglitePool(new pg.Pool(createPgConfig(database) as pg.PoolConfig));
+}
+
+async function startPglite() {
+  const preferred = pgliteDir();
+  try {
+    return await openPglite(preferred);
+  } catch (error) {
+    if (preferred === "memory://") {
+      logger.error("in-memory database failed, using a temporary directory");
+      return await openPglite(path.join(os.tmpdir(), "da-pglite"));
+    }
+    throw error;
+  }
 }
 
 export async function ensureDatabase() {
@@ -115,25 +129,33 @@ async function applySqlFiles(pool: pg.Pool) {
   }
 }
 
-async function prepare() {
-  const configured = process.env.DATABASE_URL?.trim() ?? "";
-  let pool: pg.Pool;
-  let embedded = false;
-  if (configured && (await postgresHasVector(configured))) {
-    pool = new pg.Pool({ connectionString: configured });
-    logger.info({ engine: "postgres" }, "database ready");
-  } else {
-    if (!configured) process.env.DATABASE_URL = PLACEHOLDER_URL;
-    resetEnvCache();
-    pool = await startPglite();
-    embedded = true;
-    logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
-  }
+async function startEmbeddedDatabase() {
+  if (!process.env.DATABASE_URL?.trim()) process.env.DATABASE_URL = PLACEHOLDER_URL;
   resetEnvCache();
+  const pool = await startPglite();
   setPool(pool);
-  if (embedded) await applySqlFiles(pool);
-  else await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
-  logger.info("migrations applied");
+  await applySqlFiles(pool);
+  logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
   await seedDemoCorpus();
   logger.info("demo corpus seeded");
+}
+
+async function prepare() {
+  const configured = process.env.DATABASE_URL?.trim() ?? "";
+  if (configured && (await postgresHasVector(configured))) {
+    const pool = new pg.Pool({ connectionString: configured });
+    try {
+      setPool(pool);
+      await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
+      logger.info({ engine: "postgres" }, "database ready");
+      logger.info("migrations applied");
+      await seedDemoCorpus();
+      logger.info("demo corpus seeded");
+      return;
+    } catch {
+      logger.error("postgres setup failed, switching to embedded database");
+      await pool.end().catch(() => undefined);
+    }
+  }
+  await startEmbeddedDatabase();
 }

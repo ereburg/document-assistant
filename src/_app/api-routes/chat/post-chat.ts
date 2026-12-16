@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { llmSettingsSchema, type LlmSettings } from "@/entities/llm-provider/model/settings";
 import { ensureDatabase } from "@/server/db/bootstrap";
+import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { getEnv } from "@/server/config/env";
 import { deliverLead } from "@/server/leads/deliver-lead";
 import { createDemoModel } from "@/server/llm/demo-model";
@@ -47,13 +48,12 @@ export async function POST(request: Request) {
       aborted = true;
     });
 
-    const announced = Number(request.headers.get("content-length") ?? "");
-    if (Number.isFinite(announced) && announced > 200_000) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
-
     let payload: { id?: unknown; messages?: UIMessage[]; provider?: unknown; documentId?: unknown; credentials?: unknown };
     try {
-      payload = (await request.json()) as typeof payload;
-    } catch {
+      const raw = await readBodyLimited(request, 200_000);
+      payload = JSON.parse(new TextDecoder().decode(raw)) as typeof payload;
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
       return jsonError(400, "bad_request", "Некорректный запрос");
     }
     if (typeof payload.id !== "string" || payload.id.length === 0 || payload.id.length > 200 || !Array.isArray(payload.messages)) {
