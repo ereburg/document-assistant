@@ -7,4 +7,5 @@ export type ProviderOption = {
   supportsTools: boolean;
   supportsUsage: boolean;
   demo?: boolean;
+  hint?: string;
 };

@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
+import { installKeyboardNav } from "@/shared/lib/keyboard-nav";
 import { AppSidebar } from "@/widgets/app-sidebar";
 import { routes } from "@/shared/config/routes";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/shared/ui/sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  useEffect(() => installKeyboardNav(), []);
   const onNewChat = useCallback(() => {
     window.dispatchEvent(new Event("da-new-chat"));
     router.push(routes.chat);
