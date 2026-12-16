@@ -1,21 +1,20 @@
 import { createHash } from "node:crypto";
 
-const limits = { chat: 80, upload: 8, lead: 20 } as const;
+const limits = { chat: 80, upload: 8, lead: 20, probe: 8 } as const;
 type Kind = keyof typeof limits;
-type Bucket = { day: string; chat: number; upload: number; lead: number; spent: number };
+type Bucket = { day: string; chat: number; upload: number; lead: number; probe: number; spent: number };
 
 const buckets = new Map<string, Bucket>();
 
 export function visitorAddressKey(headers: { get(name: string): string | null }) {
-  const real = headers.get("x-real-ip")?.trim();
-  if (real) return hashKey(real);
   const forwarded = headers
     .get("x-forwarded-for")
     ?.split(",")
     .map((part) => part.trim())
     .filter(Boolean)
     .at(-1);
-  return hashKey(forwarded || "unknown");
+  const address = forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+  return hashKey(address);
 }
 
 function moscowDay(now: Date) {
@@ -25,7 +24,7 @@ function moscowDay(now: Date) {
 function bucketFor(key: string, now: Date) {
   const day = moscowDay(now);
   const current = buckets.get(key);
-  const bucket = current && current.day === day ? current : { day, chat: 0, upload: 0, lead: 0, spent: 0 };
+  const bucket = current && current.day === day ? current : { day, chat: 0, upload: 0, lead: 0, probe: 0, spent: 0 };
   buckets.set(key, bucket);
   return bucket;
 }
@@ -56,7 +55,9 @@ export function takeVisitorBudget(key: string, kind: Kind, now = new Date()) {
           ? "Слишком много загрузок за сегодня. Попробуйте завтра."
           : kind === "lead"
             ? "Слишком много заявок за сегодня. Попробуйте завтра."
-            : "Слишком много вопросов за сегодня. Попробуйте завтра.",
+            : kind === "probe"
+              ? "Слишком много проверок подключения за сегодня. Попробуйте завтра."
+              : "Слишком много вопросов за сегодня. Попробуйте завтра.",
     };
   }
   bucket[kind] += 1;

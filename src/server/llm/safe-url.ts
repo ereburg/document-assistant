@@ -118,6 +118,9 @@ export function assertFetchableUrl(raw: string, allowLoopback: boolean) {
     return url;
   }
   if (isBlockedAddress(host)) throw new Error("Этот адрес нельзя использовать");
+  if ((process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID) && url.protocol !== "https:") {
+    throw new Error("На опубликованном демо нужен публичный https-адрес");
+  }
   return url;
 }
 

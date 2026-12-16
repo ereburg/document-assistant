@@ -5,9 +5,11 @@ import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
 import { withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
+import { jsonError } from "../lib/json-error";
 
 export async function GET(request: Request) {
   return withRequest(request, async () => {
+    try {
     await ensureDatabase();
     const sessionId = await getSessionId();
     const db = getDb();
@@ -35,5 +37,8 @@ export async function GET(request: Request) {
         createdAt: row.createdAt.toISOString(),
       })),
     });
+    } catch {
+      return jsonError(503, "database_unavailable", "База документов ещё поднимается. Обновите страницу.");
+    }
   });
 }
