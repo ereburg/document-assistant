@@ -86,6 +86,12 @@ export async function assertResolvedUrl(raw: string, allowLoopback: boolean) {
   return url;
 }
 
+export function allowProviderLoopback() {
+  if (process.env.ALLOW_PROVIDER_LOOPBACK === "true") return true;
+  if (process.env.ALLOW_PROVIDER_LOOPBACK === "false") return false;
+  return !process.env.CURSOR_APP_ID;
+}
+
 export function guardedFetch(allowLoopback: boolean): typeof fetch {
   return async (input, init) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;

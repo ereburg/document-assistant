@@ -1,5 +1,5 @@
 import type { LlmSettings, ServerProviderId } from "@/entities/llm-provider/model/settings";
-import { assertFetchableUrl, guardedFetch } from "./safe-url";
+import { allowProviderLoopback, assertFetchableUrl, guardedFetch } from "./safe-url";
 
 export type ProbeResult = { ok: boolean; message: string; models?: string[] };
 
@@ -14,7 +14,7 @@ async function fetchChecked(url: string, init: RequestInit, allowLoopback: boole
 }
 
 function ollamaOrigin(baseURL: string) {
-  const url = assertFetchableUrl(baseURL, true);
+  const url = assertFetchableUrl(baseURL, allowProviderLoopback());
   url.pathname = "/api/tags";
   url.search = "";
   url.hash = "";
@@ -24,7 +24,7 @@ function ollamaOrigin(baseURL: string) {
 export async function probeProvider(provider: ServerProviderId, settings: LlmSettings): Promise<ProbeResult> {
   try {
     if (provider === "ollama" && settings.ollama) {
-      const response = await fetchChecked(ollamaOrigin(settings.ollama.baseURL), {}, true);
+      const response = await fetchChecked(ollamaOrigin(settings.ollama.baseURL), {}, allowProviderLoopback());
       if (!response.ok) return { ok: false, message: failure(response.status) };
       const payload = (await response.json()) as { models?: Array<{ name?: string }> };
       const models = (payload.models ?? []).map((item) => item.name).filter((name): name is string => Boolean(name));

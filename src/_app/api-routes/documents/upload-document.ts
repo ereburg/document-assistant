@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { MAX_USER_DOCUMENTS } from "@/shared/config/limits";
+import { DEMO_SESSION_ID } from "@/server/db/constants";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
@@ -13,6 +14,7 @@ import { logger } from "@/server/observability/logger";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
+import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
 
 const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
@@ -31,6 +33,9 @@ export async function POST(request: Request) {
     }
     try {
       const sessionId = await getSessionId();
+      if (sessionId === DEMO_SESSION_ID) return jsonError(403, "demo_readonly", "Демо-корпус только для чтения.");
+      const budget = takeVisitorBudget(visitorAddressKey(request.headers), "upload");
+      if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
       const owned = await getDb()
         .select({ id: documents.id })
         .from(documents)

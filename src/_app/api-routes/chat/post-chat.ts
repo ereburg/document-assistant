@@ -29,6 +29,7 @@ import { retrieve } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
+import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
 
 function approvalSecret() {
@@ -65,6 +66,8 @@ export async function POST(request: Request) {
     const question = latestUserText(payload.messages);
     if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
     const sessionId = await getSessionId();
+    const budget = takeVisitorBudget(visitorAddressKey(request.headers), "chat");
+    if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
     try {
       await assertWithinDailyLimit(sessionId);
     } catch (error) {
