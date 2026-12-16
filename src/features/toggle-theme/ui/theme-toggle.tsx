@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { runWithoutColorTransition } from "@/shared/lib/theme-transition";
 import { Button } from "@/shared/ui/button";
 
 const themeEvent = "da-theme";
@@ -20,9 +21,11 @@ export function ThemeToggle() {
 
   function toggle() {
     const next = !currentDark();
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
-    window.dispatchEvent(new Event(themeEvent));
+    runWithoutColorTransition(() => {
+      document.documentElement.classList.toggle("dark", next);
+      localStorage.setItem("theme", next ? "dark" : "light");
+      window.dispatchEvent(new Event(themeEvent));
+    });
   }
 
   return (

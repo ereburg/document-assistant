@@ -11,5 +11,8 @@ describe("deploy files", () => {
     expect(compose).toContain("${POSTGRES_PASSWORD:?");
     expect(example).not.toContain("assistant:assistant");
     expect(example).toContain("SESSION_SECRET=");
+    expect(example).not.toMatch(/^LEAD_WEBHOOK_URL=https?:\/\//m);
+    expect(compose).toContain("127.0.0.1:11434:11434");
+    expect(compose).not.toMatch(/["']11434:11434["']/);
   });
 });

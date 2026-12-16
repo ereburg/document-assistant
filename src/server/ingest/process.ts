@@ -8,6 +8,7 @@ import { chunks, documents } from "@/server/db/schema";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/config/env";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { recordUsage } from "@/server/llm/usage";
 import { humanizeServerError } from "@/server/observability/humanize";
 import { isSuspicious } from "@/server/rag/guard";
@@ -79,7 +80,7 @@ inputTokens: tokenTotal,
     });
     logger.info({ documentId, chunks: drafts.length, provider: embedder.id }, "document indexed");
   } catch (error) {
-    logger.error({ err: error, documentId }, "document indexing failed");
+    logger.error({ ...safeErrorFields(error), documentId }, "document indexing failed");
     await db.delete(chunks).where(eq(chunks.documentId, documentId));
     await db.update(documents).set({ status: "failed", error: failureMessage(error) }).where(eq(documents.id, documentId));
   }

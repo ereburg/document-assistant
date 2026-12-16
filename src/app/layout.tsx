@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
+import { themeTransitionBlocker } from "@/shared/lib/theme-transition";
 import "./globals.css";
 
-const themeScript = `(function(){try{var s=localStorage.getItem("theme");var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+const themeScript = `(function(){try{var s=localStorage.getItem("theme");var d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);var style=document.createElement("style");style.appendChild(document.createTextNode(${JSON.stringify(themeTransitionBlocker)}));document.head.appendChild(style);document.documentElement.classList.toggle("dark",d);try{(document.defaultView||window).getComputedStyle(document.documentElement);}catch(e2){}setTimeout(function(){style.remove();},1);}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {

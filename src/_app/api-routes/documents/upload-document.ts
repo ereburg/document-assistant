@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { MAX_USER_DOCUMENTS } from "@/shared/config/limits";
+import { MAX_USER_DOCUMENTS, sessionDocumentRoom } from "@/shared/config/limits";
 import { DEMO_SESSION_ID } from "@/server/db/constants";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
@@ -11,10 +11,12 @@ import { detectDocumentKind } from "@/server/ingest/detect";
 import { processDocument } from "@/server/ingest/process";
 import { saveUpload } from "@/server/ingest/storage";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
 import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
+import { storedDocumentCount } from "@/server/documents/stored-count";
 import { takePersistentQuota } from "@/server/session/upload-quota";
 import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
@@ -37,6 +39,8 @@ export async function POST(request: Request) {
         if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
         throw error;
       }
+      const room = sessionDocumentRoom(await storedDocumentCount(sessionId));
+      if (!room.ok) return jsonError(429, "session_document_limit", room.message);
       const address = visitorAddressKey(request.headers);
       const budget = takeVisitorBudget(address, "upload");
       if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
@@ -69,7 +73,7 @@ export async function POST(request: Request) {
       logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
       return Response.json({ id, status: "queued" }, { status: 201 });
     } catch (error) {
-      logger.error({ err: error }, "document upload failed");
+      logger.error(safeErrorFields(error), "document upload failed");
       if (isPayloadTooLarge(error)) return jsonError(413, "payload_too_large", payloadTooLargeMessage());
       return jsonError(400, "upload_failed", "Не удалось принять файл. Проверьте формат и размер до 10 МБ.");
     }

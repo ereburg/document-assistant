@@ -4,24 +4,40 @@ import { and, eq } from "drizzle-orm";
 import { DEMO_SESSION_ID } from "@/server/db/constants";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
-import { demoFiles } from "./demo-files";
+import { demoDocuments, type DemoDocument } from "./demo-sources";
 import { detectDocumentKind } from "./detect";
 import { processDocument } from "./process";
 import { saveUpload } from "./storage";
+import { textDocx, textPdf } from "./text-document";
 
-async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>> {
+function bytesFor(document: DemoDocument) {
+  if (document.kind === "pdf") return textPdf(document.text);
+  if (document.kind === "docx") return textDocx(document.text);
+  return new TextEncoder().encode(document.text);
+}
+
+async function markdownFromDisk() {
+  const found = new Map<string, Uint8Array>();
   try {
     const directory = path.join(process.cwd(), "eval/docs");
-    const names = (await readdir(directory)).filter((name) => /\.(md|markdown|pdf|docx)$/i.test(name)).sort();
-    if (names.length > 0) {
-      return await Promise.all(
-        names.map(async (name) => ({ name, bytes: new Uint8Array(await readFile(path.join(directory, name))) })),
-      );
-    }
+    const names = (await readdir(directory)).filter((name) => /\.(md|markdown)$/i.test(name));
+    await Promise.all(
+      names.map(async (name) => {
+        found.set(name, new Uint8Array(await readFile(path.join(directory, name))));
+      }),
+    );
   } catch {
     // The hosted bundle may not have the repository working directory.
   }
-  return demoFiles.map((file) => ({ name: file.name, bytes: Uint8Array.from(Buffer.from(file.base64, "base64")) }));
+  return found;
+}
+
+async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>> {
+  const markdown = await markdownFromDisk();
+  return demoDocuments.map((document) => ({
+    name: document.name,
+    bytes: document.kind === "md" ? (markdown.get(document.name) ?? bytesFor(document)) : bytesFor(document),
+  }));
 }
 
 export async function seedDemoCorpus() {

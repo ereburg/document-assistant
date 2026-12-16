@@ -1,6 +1,7 @@
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { usageSummary } from "@/server/llm/usage";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
 import { jsonError } from "../lib/json-error";
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
       const sessionId = await getSessionId();
       return Response.json(await usageSummary(sessionId, days));
     } catch (error) {
-      logger.error({ err: error }, "usage summary failed");
+      logger.error(safeErrorFields(error), "usage summary failed");
       return jsonError(500, "usage_failed", "Не удалось посчитать расходы. Попробуйте ещё раз.");
     }
   });
