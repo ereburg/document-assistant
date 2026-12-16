@@ -1,10 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { demoDocuments } from "./demo-sources";
 import { assertZipUncompressedSize, docxToText } from "./docx-text";
+import { textDocx } from "./text-document";
 
 describe("docxToText", () => {
   it("reads the demo memo without expanding the whole archive", async () => {
-    const bytes = new Uint8Array(readFileSync("eval/docs/pamyatka-severnaya.docx"));
+    const source = demoDocuments.find((document) => document.kind === "docx");
+    if (!source) throw new Error("missing memo text");
+    const bytes = textDocx(source.text);
     expect(assertZipUncompressedSize(bytes)).toBeLessThan(20_000);
     const text = await docxToText(bytes);
     expect(text.length).toBeGreaterThan(20);

@@ -21,6 +21,7 @@ import { costRub } from "@/server/llm/pricing";
 import { resolveChatModel } from "@/server/llm/providers";
 import { assertWithinDailyLimit, DailyLimitError, recordUsage } from "@/server/llm/usage";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { humanizeServerError } from "@/server/observability/humanize";
 import { isSuspicious } from "@/server/rag/guard";
 import { persistChat } from "@/server/rag/persist";
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
         requestId,
       });
     } catch (error) {
-      logger.error({ err: error, requestId }, "retrieval failed");
+      logger.error({ ...safeErrorFields(error), requestId }, "retrieval failed");
       return jsonError(503, "retrieval_failed", humanizeServerError(error, "Не удалось выполнить поиск по документам."));
     }
 
@@ -140,7 +141,7 @@ export async function POST(request: Request) {
     const stream = createUIMessageStream<ChatUIMessage>({
       originalMessages: messages,
       onError: (error) => {
-        logger.error({ err: error, requestId }, "chat stream failed");
+        logger.error({ ...safeErrorFields(error), requestId }, "chat stream failed");
         return "Не удалось получить ответ. Модель недоступна.";
       },
       execute: async ({ writer }) => {
@@ -251,7 +252,7 @@ export async function POST(request: Request) {
             "chat finished",
           );
         } catch (error) {
-          logger.error({ err: error, requestId }, "failed to persist chat");
+          logger.error({ ...safeErrorFields(error), requestId }, "failed to persist chat");
         }
       },
     });

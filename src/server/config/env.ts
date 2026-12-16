@@ -46,10 +46,7 @@ const envSchema = z.object({
     emptyToUndefined,
     z.enum(["auto", "yandex", "gigachat", "openai-compatible", "ollama"]).default("auto"),
   ),
-  LEAD_WEBHOOK_URL: z.preprocess(
-    emptyToUndefined,
-    z.string().url().default("http://127.0.0.1:3000/api/mock-crm"),
-  ),
+  LEAD_WEBHOOK_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   DAILY_LIMIT_RUB: numberFromEnv(50),
   MAX_UPLOAD_BYTES: numberFromEnv(10 * 1024 * 1024),
   RETRIEVAL_TOP_K: numberFromEnv(6),
