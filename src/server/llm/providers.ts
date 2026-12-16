@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
+import { resolveProviderChoice, type EnvProviderFlags, type LlmSettings } from "@/entities/llm-provider/model/settings";
 import type { Env } from "@/server/config/env";
 import { getEnv } from "@/server/config/env";
+import { assertFetchableUrl, guardedFetch } from "./safe-url";
 
 export const providerIds = ["demo", "yandex", "gigachat", "openai-compatible", "ollama"] as const;
 export type ProviderId = (typeof providerIds)[number];
@@ -23,7 +26,16 @@ export type ChatModel = {
 };
 
 type TokenCache = { token: string; expiresAt: number };
-let gigachatCache: TokenCache | null = null;
+const gigachatTokens = new Map<string, TokenCache>();
+
+export function envProviderFlags(env: Env = getEnv()): EnvProviderFlags {
+  return {
+    yandex: Boolean(env.YANDEX_API_KEY && env.YANDEX_FOLDER_ID),
+    gigachat: Boolean(env.GIGACHAT_AUTH_KEY),
+    openaiCompatible: Boolean(env.OPENAI_COMPATIBLE_API_KEY && env.OPENAI_COMPATIBLE_BASE_URL),
+    ollama: Boolean(process.env.OLLAMA_BASE_URL?.trim()),
+  };
+}
 
 function demoModel(): ChatModel {
   return { providerId: "demo", modelId: "demo", model: null, supportsTools: true, supportsUsage: true };
@@ -62,18 +74,18 @@ export function listProviders(env: Env = getEnv()): ProviderInfo[] {
     {
       id: "ollama",
       label: "Ollama",
-      configured: Boolean(env.OLLAMA_BASE_URL),
+      configured: envProviderFlags(env).ollama,
       supportsTools: false,
       supportsUsage: false,
     },
   ];
 }
 
-async function gigachatAccessToken(env: Env) {
-  if (gigachatCache && gigachatCache.expiresAt > Date.now() + 60_000) return gigachatCache.token;
-  const authKey = env.GIGACHAT_AUTH_KEY;
-  if (!authKey) throw new Error("Не задан GIGACHAT_AUTH_KEY");
-  const response = await fetch(env.GIGACHAT_AUTH_URL, {
+async function gigachatAccessToken(authKey: string, authUrl: string, scope: string) {
+  const cacheKey = createHash("sha256").update(authKey).digest("hex");
+  const cached = gigachatTokens.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+  const response = await fetch(authUrl, {
     method: "POST",
     headers: {
       Authorization: authKey.startsWith("Basic ") ? authKey : `Basic ${authKey}`,
@@ -81,16 +93,15 @@ async function gigachatAccessToken(env: Env) {
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
     },
-    body: `scope=${encodeURIComponent(env.GIGACHAT_SCOPE)}`,
+    body: `scope=${encodeURIComponent(scope)}`,
+    signal: AbortSignal.timeout(8_000),
   });
-  if (!response.ok) {
-    throw new Error(`GigaChat не выдал токен: HTTP ${response.status}`);
-  }
+  if (!response.ok) throw new Error("GigaChat не выдал токен");
   const payload = (await response.json()) as { access_token?: string; expires_at?: number };
-  if (!payload.access_token) throw new Error("GigaChat не вернул access_token");
+  if (!payload.access_token) throw new Error("GigaChat не вернул токен");
   const rawExpiry = payload.expires_at ?? Date.now() + 30 * 60 * 1000;
   const expiresAt = rawExpiry < 1_000_000_000_000 ? rawExpiry * 1000 : rawExpiry;
-  gigachatCache = { token: payload.access_token, expiresAt };
+  gigachatTokens.set(cacheKey, { token: payload.access_token, expiresAt });
   return payload.access_token;
 }
 
@@ -111,10 +122,12 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
   }
 
   if (id === "gigachat") {
+    const authKey = env.GIGACHAT_AUTH_KEY;
+    if (!authKey) throw new Error("GigaChat не настроен");
     const provider = createOpenAICompatible({
       name: "gigachat",
       baseURL: env.GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(env),
+      apiKey: () => gigachatAccessToken(authKey, env.GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
     });
     return {
       providerId: id,
@@ -157,18 +170,48 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
   };
 }
 
-export function resolveChatModel(requested?: string | null): ChatModel {
-  const env = getEnv();
-  const info = listProviders(env);
-  const explicit = requested && requested !== "auto" ? requested : env.LLM_PROVIDER;
-  if (explicit === "demo") return demoModel();
-  if (explicit !== "auto") {
-    if (!providerIds.includes(explicit as ProviderId)) throw new Error("Неизвестный провайдер");
-    const selected = info.find((item) => item.id === explicit);
-    if (!selected?.configured) throw new Error("Этот провайдер не настроен. Выберите «Демо» или добавьте ключ на сервере.");
-    return buildModel(selected.id, env);
+function buildClientModel(id: ProviderId, settings: LlmSettings, env: Env): ChatModel {
+  if (id === "yandex" && settings.yandex) {
+    const { apiKey, folderId, model } = settings.yandex;
+    const provider = createOpenAICompatible({
+      name: "yandex",
+      baseURL: "https://llm.api.cloud.yandex.net/v1",
+      apiKey,
+      headers: { "x-folder-id": folderId, Authorization: `Api-Key ${apiKey}` },
+    });
+    const modelId = `gpt://${folderId}/${model}`;
+    return { providerId: id, modelId, model: provider.languageModel(modelId), supportsTools: true, supportsUsage: true };
   }
-  const fallback = info.find((item) => item.id !== "ollama" && item.id !== "demo" && item.configured);
-  if (!fallback) return demoModel();
-  return buildModel(fallback.id, env);
+  if (id === "gigachat" && settings.gigachat) {
+    const { authKey, model } = settings.gigachat;
+    const provider = createOpenAICompatible({
+      name: "gigachat",
+      baseURL: env.GIGACHAT_BASE_URL,
+      apiKey: () => gigachatAccessToken(authKey, env.GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
+    });
+    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
+  }
+  if (id === "openai-compatible" && settings.openaiCompatible) {
+    const { baseURL, apiKey, model } = settings.openaiCompatible;
+    assertFetchableUrl(baseURL, false);
+    const provider = createOpenAICompatible({ name: "openai-compatible", baseURL, apiKey, fetch: guardedFetch(false) });
+    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
+  }
+  if (id === "ollama" && settings.ollama) {
+    const { baseURL, model } = settings.ollama;
+    assertFetchableUrl(baseURL, true);
+    const provider = createOpenAICompatible({ name: "ollama", baseURL, apiKey: "ollama", fetch: guardedFetch(true) });
+    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: false, supportsUsage: false };
+  }
+  throw new Error(id === "ollama" ? "Укажите адрес в настройках" : "Укажите ключ в настройках");
+}
+
+export function resolveChatModel(requested?: string | null, client?: LlmSettings | null): ChatModel {
+  const env = getEnv();
+  const ask = requested && requested.length > 0 ? requested : env.LLM_PROVIDER;
+  const choice = resolveProviderChoice(ask, envProviderFlags(env), client);
+  if (!choice.ok) throw new Error(choice.message);
+  if (choice.id === "demo") return demoModel();
+  if (choice.source === "client") return buildClientModel(choice.id, client ?? {}, env);
+  return buildModel(choice.id, env);
 }

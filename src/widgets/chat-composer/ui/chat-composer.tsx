@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowUp, Files, Paperclip, Square } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DocumentDto } from "@/entities/document/model/types";
 import { setDocumentScope, useDocumentScope } from "@/features/select-model";
 import { cn } from "@/shared/lib/cn";
+import { useKeyboardNav } from "@/shared/lib/keyboard-nav";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 
@@ -28,6 +29,8 @@ export function ChatComposer({
   placeholder?: string;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  const keyboard = useKeyboardNav();
+  const [focused, setFocused] = useState(false);
   const scope = useDocumentScope();
   const ready = documents.filter((document) => document.status === "ready");
   const current = scope === "all" ? "Все документы" : ready.find((document) => document.id === scope)?.title ?? "Все документы";
@@ -41,7 +44,9 @@ export function ChatComposer({
 
   return (
     <form
-      className="composer-shadow rounded-3xl border border-border bg-card"
+      data-composer
+      data-keyboard-focus={keyboard && focused ? "true" : "false"}
+      className="composer-shadow rounded-3xl border border-border bg-card data-[keyboard-focus=true]:border-foreground/30"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy) onStop();
@@ -55,7 +60,9 @@ export function ChatComposer({
           value={value}
           rows={2}
           placeholder={placeholder}
-          className="max-h-52 min-h-12 w-full resize-none bg-transparent text-base leading-6 outline-none placeholder:text-muted-foreground"
+          className="max-h-52 min-h-12 w-full resize-none border-0 bg-transparent text-base leading-6 shadow-none outline-none ring-0 placeholder:text-muted-foreground focus:border-0 focus:shadow-none focus:outline-none focus:ring-0 focus-visible:border-0 focus-visible:shadow-none focus-visible:outline-none focus-visible:ring-0"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {

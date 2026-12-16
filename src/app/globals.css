@@ -152,9 +152,22 @@ body {
   color: var(--brand-soft-foreground);
 }
 
-:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+form[data-composer] textarea,
+form[data-composer] textarea:focus,
+form[data-composer] textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+html[data-keyboard-nav="true"] [data-slot="input"]:focus,
+html[data-keyboard-nav="true"] [data-slot="textarea"]:focus {
+  border-color: color-mix(in srgb, var(--foreground) 40%, var(--border));
 }
 
 @property --shimmer-angle {

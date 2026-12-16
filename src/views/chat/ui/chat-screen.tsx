@@ -12,6 +12,8 @@ import { humanizeMessage, readApiError } from "@/shared/api/errors";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent } from "@/shared/ui/sheet";
+import { credentialsForRequest } from "@/entities/llm-provider/model/settings-store";
+import { LlmSettingsButton } from "@/features/llm-settings";
 import { ModelPicker, readDocumentScope, readProviderId } from "@/features/select-model";
 import { NewChatButton } from "@/features/new-chat";
 import { uploadDocument } from "@/features/upload-document";
@@ -114,10 +116,15 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
-        body: () => ({
-          provider: readProviderId(),
-          documentId: readDocumentScope() === "all" ? null : readDocumentScope(),
-        }),
+        body: () => {
+          const provider = readProviderId();
+          const credentials = credentialsForRequest(provider);
+          return {
+            provider,
+            documentId: readDocumentScope() === "all" ? null : readDocumentScope(),
+            ...(credentials ? { credentials } : {}),
+          };
+        },
       }),
     [],
   );
@@ -213,9 +220,10 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
   return (
     <div className="flex min-h-0 flex-1">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Диалог">
-        <header className="hidden h-14 shrink-0 items-center gap-2 border-b border-border px-4 md:flex">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4">
           <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{chat.messages.length === 0 ? "Новый чат" : title}</h1>
           <ModelPicker />
+          <LlmSettingsButton />
           <NewChatButton variant="header" onClick={() => window.dispatchEvent(new Event("da-new-chat"))} />
         </header>
         {chat.messages.length === 0 ? (

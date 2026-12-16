@@ -11,6 +11,7 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import { llmSettingsSchema, type LlmSettings } from "@/entities/llm-provider/model/settings";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getEnv } from "@/server/config/env";
 import { deliverLead } from "@/server/leads/deliver-lead";
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
       aborted = true;
     });
 
-    let payload: { id?: unknown; messages?: UIMessage[]; provider?: unknown; documentId?: unknown };
+    let payload: { id?: unknown; messages?: UIMessage[]; provider?: unknown; documentId?: unknown; credentials?: unknown };
     try {
       payload = (await request.json()) as typeof payload;
     } catch {
@@ -54,6 +55,12 @@ export async function POST(request: Request) {
       return jsonError(400, "bad_request", "Некорректный запрос");
     }
     const documentId = typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success ? payload.documentId : null;
+    let credentials: LlmSettings | null = null;
+    if (payload.credentials !== undefined) {
+      const parsedCredentials = llmSettingsSchema.safeParse(payload.credentials);
+      if (!parsedCredentials.success) return jsonError(400, "bad_credentials", "Проверьте поля подключения");
+      credentials = parsedCredentials.data;
+    }
 
     const question = latestUserText(payload.messages);
     if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
@@ -89,7 +96,7 @@ export async function POST(request: Request) {
     let chatModel: ReturnType<typeof resolveChatModel> | null = null;
     if (sources.length > 0) {
       try {
-        chatModel = resolveChatModel(typeof payload.provider === "string" ? payload.provider : null);
+        chatModel = resolveChatModel(typeof payload.provider === "string" ? payload.provider : null, credentials);
         if (chatModel.providerId === "demo") chatModel = { ...chatModel, model: createDemoModel(sources) };
       } catch (error) {
         return jsonError(503, "provider_unavailable", humanizeServerError(error, "Провайдер не настроен. Выберите «Демо»."));
