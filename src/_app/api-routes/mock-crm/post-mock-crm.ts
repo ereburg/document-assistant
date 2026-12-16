@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       return jsonError(400, "bad_request", "В заявке не хватает имени, контакта или сути");
     }
     const id = crypto.randomUUID();
-    logger.info({ crm: "bitrix24-mock", id, name: body.name }, "mock crm accepted lead");
+    logger.info({ crm: "bitrix24-mock", id }, "mock crm accepted lead");
     return Response.json({ ok: true, crm: "bitrix24-mock", id });
   });
 }

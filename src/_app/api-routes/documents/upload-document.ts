@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { after } from "next/server";
 import { z } from "zod";
 import { MAX_USER_DOCUMENTS } from "@/shared/config/limits";
@@ -41,15 +40,8 @@ export async function POST(request: Request) {
       const address = visitorAddressKey(request.headers);
       const budget = takeVisitorBudget(address, "upload");
       if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
-      const persisted = await takePersistentQuota("upload", address, 8);
-      if (!persisted) return jsonError(429, "rate_limit", "Слишком много загрузок за сегодня. Попробуйте завтра.");
-      const owned = await getDb()
-        .select({ id: documents.id })
-        .from(documents)
-        .where(eq(documents.sessionId, sessionId));
-      if (owned.length >= MAX_USER_DOCUMENTS) {
-        return jsonError(409, "too_many_documents", `В этой сессии можно хранить не больше ${MAX_USER_DOCUMENTS} своих файлов. Удалите один из них.`);
-      }
+      const persisted = await takePersistentQuota("upload", address, MAX_USER_DOCUMENTS);
+      if (!persisted) return jsonError(429, "rate_limit", `С этого адреса сегодня можно загрузить не больше ${MAX_USER_DOCUMENTS} файлов. Попробуйте завтра.`);
       const form = await request.formData();
       const file = form.get("file");
       if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");
