@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 const limits = { chat: 80, upload: 8 } as const;
 type Kind = keyof typeof limits;
-type Bucket = { day: string; chat: number; upload: number };
+type Bucket = { day: string; chat: number; upload: number; spent: number };
 
 const buckets = new Map<string, Bucket>();
 
@@ -18,10 +18,36 @@ export function visitorAddressKey(headers: { get(name: string): string | null })
   return hashKey(forwarded || "unknown");
 }
 
-export function takeVisitorBudget(key: string, kind: Kind, now = new Date()) {
-  const day = now.toISOString().slice(0, 10);
+function moscowDay(now: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow" }).format(now);
+}
+
+function bucketFor(key: string, now: Date) {
+  const day = moscowDay(now);
   const current = buckets.get(key);
-  const bucket = current && current.day === day ? current : { day, chat: 0, upload: 0 };
+  const bucket = current && current.day === day ? current : { day, chat: 0, upload: 0, spent: 0 };
+  buckets.set(key, bucket);
+  return bucket;
+}
+
+export function assertVisitorSpend(key: string, limit: number, now = new Date()) {
+  const bucket = bucketFor(key, now);
+  if (bucket.spent >= limit) {
+    return {
+      ok: false as const,
+      message: `Дневной лимит расходов исчерпан: ${bucket.spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`,
+    };
+  }
+  return { ok: true as const };
+}
+
+export function addVisitorSpend(key: string, amount: number, now = new Date()) {
+  const bucket = bucketFor(key, now);
+  bucket.spent += amount;
+}
+
+export function takeVisitorBudget(key: string, kind: Kind, now = new Date()) {
+  const bucket = bucketFor(key, now);
   if (bucket[kind] >= limits[kind]) {
     return {
       ok: false as const,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowProviderLoopback, assertFetchableUrl } from "./safe-url";
+import { allowProviderLoopback, assertFetchableUrl, pinnedLookup } from "./safe-url";
 
 describe("assertFetchableUrl", () => {
   it("allows a public https address", () => {
@@ -18,6 +18,12 @@ describe("assertFetchableUrl", () => {
     expect(() => assertFetchableUrl("http://172.16.0.5/v1", true)).toThrow(/нельзя/);
     expect(() => assertFetchableUrl("http://127.0.0.2/v1", false)).toThrow(/недоступен/);
     expect(assertFetchableUrl("http://127.0.0.2/v1", true).hostname).toBe("127.0.0.2");
+    expect(() => assertFetchableUrl("http://[::ffff:7f00:1]/v1", false)).toThrow(/недоступен/);
+    expect(() => assertFetchableUrl("http://[::ffff:a9fe:a9fe]/latest", true)).toThrow(/нельзя/);
+    expect(() => assertFetchableUrl("http://[::]/", true)).toThrow(/нельзя/);
+    expect(() => assertFetchableUrl("http://[::ffff:a00:1]/", true)).toThrow(/нельзя/);
+    expect(() => assertFetchableUrl("http://[::ffff:c0a8:1]/", false)).toThrow(/нельзя/);
+    expect(() => assertFetchableUrl("http://[fc00::1]/", true)).toThrow(/нельзя/);
   });
 
   it("refuses loopback provider addresses on the hosted app", () => {
@@ -28,5 +34,16 @@ describe("assertFetchableUrl", () => {
     expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(/недоступен/);
     if (previous === undefined) delete process.env.CURSOR_APP_ID;
     else process.env.CURSOR_APP_ID = previous;
+  });
+
+  it("dials only the addresses chosen before the connection", () => {
+    const lookup = pinnedLookup(["203.0.113.10"]);
+    lookup("internal.example", { all: true }, (_error, address) => {
+      expect(address).toEqual([{ address: "203.0.113.10", family: 4 }]);
+    });
+    lookup("::ffff:7f00:1", (_error, address, family) => {
+      expect(address).toBe("203.0.113.10");
+      expect(family).toBe(4);
+    });
   });
 });

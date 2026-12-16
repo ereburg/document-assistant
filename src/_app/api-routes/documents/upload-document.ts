@@ -7,6 +7,7 @@ import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
+import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
 import { processDocument } from "@/server/ingest/process";
 import { saveUpload } from "@/server/ingest/storage";
@@ -19,18 +20,13 @@ import { jsonError } from "../lib/json-error";
 
 const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
 
-function contentLengthTooLarge(request: Request, maxBytes: number) {
-  const length = Number(request.headers.get("content-length") ?? "");
-  return Number.isFinite(length) && length > maxBytes + 64 * 1024;
-}
-
 export async function POST(request: Request) {
   return withRequest(request, async () => {
     await ensureDatabase();
     const env = getEnv();
-    if (contentLengthTooLarge(request, env.MAX_UPLOAD_BYTES)) {
-      return jsonError(413, "payload_too_large", payloadTooLargeMessage());
-    }
+    const announced = announcedBody(request.headers.get("content-length"), env.MAX_UPLOAD_BYTES);
+    if (announced === "missing") return jsonError(400, "bad_request", "Не удалось принять файл. Проверьте формат и размер до 10 МБ.");
+    if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
     try {
       const sessionId = await getSessionId();
       if (sessionId === DEMO_SESSION_ID) return jsonError(403, "demo_readonly", "Демо-корпус только для чтения.");

@@ -24,12 +24,13 @@ import { humanizeServerError } from "@/server/observability/humanize";
 import { isSuspicious } from "@/server/rag/guard";
 import { persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
+import { chatTooLarge, questionTooLong } from "@/server/rag/limits";
 import { latestUserText } from "@/server/rag/question";
 import { retrieve } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
-import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
+import { addVisitorSpend, assertVisitorSpend, takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
 
 function approvalSecret() {
@@ -46,6 +47,9 @@ export async function POST(request: Request) {
       aborted = true;
     });
 
+    const announced = Number(request.headers.get("content-length") ?? "");
+    if (Number.isFinite(announced) && announced > 200_000) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
+
     let payload: { id?: unknown; messages?: UIMessage[]; provider?: unknown; documentId?: unknown; credentials?: unknown };
     try {
       payload = (await request.json()) as typeof payload;
@@ -55,6 +59,8 @@ export async function POST(request: Request) {
     if (typeof payload.id !== "string" || payload.id.length === 0 || payload.id.length > 200 || !Array.isArray(payload.messages)) {
       return jsonError(400, "bad_request", "Некорректный запрос");
     }
+    const history = chatTooLarge(payload.messages);
+    if (history) return jsonError(400, "bad_request", history);
     const documentId = typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success ? payload.documentId : null;
     let credentials: LlmSettings | null = null;
     if (payload.credentials !== undefined) {
@@ -65,9 +71,19 @@ export async function POST(request: Request) {
 
     const question = latestUserText(payload.messages);
     if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
+    const longQuestion = questionTooLong(question);
+    if (longQuestion) return jsonError(400, "bad_request", longQuestion);
     const sessionId = await getSessionId();
-    const budget = takeVisitorBudget(visitorAddressKey(request.headers), "chat");
+    const visitorKey = visitorAddressKey(request.headers);
+    const budget = takeVisitorBudget(visitorKey, "chat");
     if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
+    const spend = assertVisitorSpend(visitorKey, getEnv().DAILY_LIMIT_RUB);
+    if (!spend.ok) return jsonError(429, "daily_limit", spend.message);
+    const charge = async (entry: Parameters<typeof recordUsage>[0]) => {
+      const price = await recordUsage(entry);
+      addVisitorSpend(visitorKey, price);
+      return price;
+    };
     try {
       await assertWithinDailyLimit(sessionId);
     } catch (error) {
@@ -81,7 +97,7 @@ export async function POST(request: Request) {
       const found = await retrieve(question, sessionId, "hybrid", documentId);
       sources = found.sources;
       retrievalMs = found.latencyMs;
-      await recordUsage({
+      await charge({
         sessionId,
         kind: "embed",
         provider: found.provider,
@@ -203,7 +219,7 @@ export async function POST(request: Request) {
           const inputTokens = assistant?.metadata?.inputTokens ?? 0;
           const outputTokens = assistant?.metadata?.outputTokens ?? 0;
           if (modelForLog && (inputTokens > 0 || outputTokens > 0 || wasAborted)) {
-            await recordUsage({
+            await charge({
               sessionId,
               kind: "chat",
               provider: modelForLog.providerId,
