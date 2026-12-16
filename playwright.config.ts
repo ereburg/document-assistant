@@ -9,12 +9,13 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL,
   },
-  webServer: process.env.DATABASE_URL
-    ? {
-        command: "npm run dev",
-        url: baseURL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
-      }
-    : undefined,
+  webServer: {
+    command: "npm run dev",
+    url: baseURL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+    env: {
+      EMBEDDING_PROVIDER: "local",
+    },
+  },
 });

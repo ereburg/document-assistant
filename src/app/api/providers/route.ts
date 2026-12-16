@@ -1,14 +1,4 @@
-import { listProviders } from "@/lib/llm/providers";
-
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export function GET() {
-  const providers = listProviders().map((provider) => ({
-    id: provider.id,
-    label: provider.label,
-    configured: provider.configured,
-    supportsTools: provider.supportsTools,
-    supportsUsage: provider.supportsUsage,
-  }));
-  return Response.json({ providers });
-}
+export { GET } from "@/_app/api-routes/providers/list-providers";

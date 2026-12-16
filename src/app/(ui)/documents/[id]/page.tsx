@@ -1,6 +1,6 @@
-import { DocumentDetail } from "@/components/document-detail";
+import { DocumentDetailPage } from "@/views/document-detail";
 
-export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <DocumentDetail id={id} />;
+  return <DocumentDetailPage id={id} />;
 }

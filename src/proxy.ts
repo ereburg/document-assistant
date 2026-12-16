@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/lib/db/constants";
+import { SESSION_COOKIE } from "@/server/db/constants";
 
 export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);

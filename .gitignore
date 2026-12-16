@@ -158,6 +158,8 @@ vite.config.ts.timestamp-*
 
 # App runtime
 data/
+.pglite/
+.pglite-eval/
 playwright-report/
 test-results/
 blob-report/

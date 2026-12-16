@@ -1,7 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { getEnv } from "../src/lib/env";
-import { firstHitRank, hitAt, meanReciprocalRank } from "../src/lib/rag/metrics";
-import { retrieve, type RetrieveMode } from "../src/lib/rag/retrieve";
+import { getEnv } from "../src/server/config/env";
+import { ensureDatabase } from "../src/server/db/bootstrap";
+import { firstHitRank, hitAt, meanReciprocalRank } from "../src/server/rag/metrics";
+import { retrieve, type RetrieveMode } from "../src/server/rag/retrieve";
 
 type Question = {
   question: string;
@@ -70,24 +71,16 @@ async function scoreMode(questions: Question[], mode: RetrieveMode) {
   };
 }
 
-const provider = process.env.EMBEDDING_PROVIDER || "openai-compatible";
-const hasDatabase = Boolean(process.env.DATABASE_URL);
-const hasEmbeddingKey = Boolean(process.env.EMBEDDING_BASE_URL && process.env.EMBEDDING_API_KEY);
-
-if (!hasDatabase) {
-  await writeSkipped("Нет DATABASE_URL, поэтому поиск по корпусу не запускался.");
-  process.exit(0);
+if (!process.env.EMBEDDING_PROVIDER) process.env.EMBEDDING_PROVIDER = "local";
+if (process.env.EMBEDDING_PROVIDER !== "local" && !(process.env.EMBEDDING_BASE_URL && process.env.EMBEDDING_API_KEY)) {
+  process.env.EMBEDDING_PROVIDER = "local";
 }
 
-if (provider === "local" || !hasEmbeddingKey) {
-  await writeSkipped(
-    "Эмбеддинги не семантические: EMBEDDING_PROVIDER=local считает хеш токенов, либо не заданы EMBEDDING_BASE_URL и EMBEDDING_API_KEY. Такой прогон не показывает качество поиска.",
-  );
-  process.exit(0);
-}
-
+await ensureDatabase();
 const questions = await loadQuestions();
 const env = getEnv();
+const provider = env.EMBEDDING_PROVIDER === "local" || !env.EMBEDDING_BASE_URL ? "local" : env.EMBEDDING_PROVIDER;
+const local = provider === "local";
 
 try {
   const vector = await scoreMode(questions, "vector");
@@ -108,7 +101,9 @@ try {
 
 Дата: ${moscowDate()} (Europe/Moscow).
 
-Модель эмбеддингов: ${env.EMBEDDING_MODEL}. Провайдер: ${provider}. Размер фрагмента: ${env.CHUNK_SIZE} символов, перекрытие: ${env.CHUNK_OVERLAP}. Порог сходства: ${env.RETRIEVAL_MIN_SIMILARITY}. Top-k: ${env.RETRIEVAL_TOP_K}.
+${local ? "Эмбеддинги локальные: это хеш токенов (`local-hash`), не семантическая модель. Таблица ниже — настоящий прогон по демо-корпусу в этом режиме. По ней нельзя судить о качестве нейросетевого поиска." : `Модель эмбеддингов: ${env.EMBEDDING_MODEL}. Провайдер: ${provider}.`}
+
+Размер фрагмента: ${env.CHUNK_SIZE} символов, перекрытие: ${env.CHUNK_OVERLAP}. Порог сходства: ${env.RETRIEVAL_MIN_SIMILARITY}. Top-k: ${env.RETRIEVAL_TOP_K}. Провайдер эмбеддингов в прогоне: ${provider}.
 
 Вопросов с ответом в корпусе: ${vector.answered}. Вопросов без ответа в документах: ${vector.unansweredTotal}. Для вопросов без ответа «порог удержал» значит, что retrieve не вернул ни одного фрагмента. У гибридного режима в этот список может попасть полнотекстовое совпадение даже при низком векторном сходстве: это не подмена порога.
 
@@ -118,6 +113,7 @@ ${table}
 `;
   await writeFile(resultsPath, markdown);
   console.log(markdown);
+  process.exit(0);
 } catch (error) {
   const message = error instanceof Error ? error.message : "неизвестная ошибка";
   await writeSkipped(`Прогон остановился до таблицы: ${message}`);

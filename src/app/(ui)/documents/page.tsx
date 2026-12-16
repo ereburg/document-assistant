@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import { DocumentsBrowser } from "@/components/documents-browser";
+import { DocumentsPage } from "@/views/documents";
 
-export const metadata: Metadata = { title: "Документы" };
-
-export default function DocumentsPage() {
-  return <DocumentsBrowser />;
+export default function Page() {
+  return <DocumentsPage />;
 }

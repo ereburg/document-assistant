@@ -1,16 +1,5 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import pg from "pg";
+import { ensureDatabase } from "../src/server/db/bootstrap";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  console.error("DATABASE_URL is required");
-  process.exit(1);
-}
-
-const pool = new pg.Pool({ connectionString: databaseUrl });
-const db = drizzle(pool);
-
-await migrate(db, { migrationsFolder: "drizzle" });
-await pool.end();
+await ensureDatabase();
 console.log("migrations applied");
+process.exit(0);

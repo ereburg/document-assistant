@@ -1,9 +1,4 @@
-import { usageSummary } from "@/lib/llm/usage";
-import { getSessionId } from "@/lib/session";
-
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export async function GET() {
-  const sessionId = await getSessionId();
-  return Response.json(await usageSummary(sessionId));
-}
+export { GET } from "@/_app/api-routes/usage/get-usage";

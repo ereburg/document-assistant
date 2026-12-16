@@ -1,26 +1,16 @@
-@import "@fontsource/manrope/400.css";
-@import "@fontsource/manrope/500.css";
-@import "@fontsource/manrope/600.css";
-@import "@fontsource/manrope/700.css";
-@import "@fontsource/literata/600.css";
-@import "@fontsource/literata/700.css";
 @import "tailwindcss";
+@import "streamdown/styles.css";
+
+@source "../../node_modules/streamdown/dist/*.js";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Literata", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-danger: var(--danger);
-  --color-danger-foreground: var(--danger-foreground);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -28,76 +18,143 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+  --color-highlight: var(--highlight);
+  --color-user-bubble: var(--user-bubble);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-composer: 0 1px 2px rgb(17 18 20 / 0.04), 0 8px 28px -10px rgb(17 18 20 / 0.14);
+  --shadow-overlay: 0 4px 6px -2px rgb(17 18 20 / 0.05), 0 16px 40px -12px rgb(17 18 20 / 0.18);
 }
 
 :root {
-  --background: #f3efe6;
-  --foreground: #1c1915;
-  --card: #fffdf8;
-  --muted: #e6dfd2;
-  --muted-foreground: #5f584e;
-  --border: #ddd4c4;
-  --accent: #1e6b4a;
-  --accent-foreground: #f4fbf7;
-  --danger: #8d3b2f;
-  --danger-foreground: #fff7f5;
-  /* shadcn tokens point at the existing palette. */
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --primary: var(--accent);
-  --primary-foreground: var(--accent-foreground);
-  --secondary: var(--muted);
-  --secondary-foreground: var(--foreground);
-  --destructive: var(--danger);
-  --destructive-foreground: var(--danger-foreground);
-  --input: var(--border);
-  --ring: var(--accent);
-  --radius: 1.25rem;
+  --background: #ffffff;
+  --foreground: #17181a;
+  --card: #ffffff;
+  --card-foreground: #17181a;
+  --popover: #ffffff;
+  --popover-foreground: #17181a;
+  --primary: #1e6b4a;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #17181a;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6e76;
+  --accent: #f1f1f3;
+  --accent-foreground: #17181a;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e7e7ea;
+  --input: #dcdce0;
+  --ring: #1e6b4a;
+  --sidebar: #f7f7f8;
+  --sidebar-foreground: #17181a;
+  --sidebar-primary: #1e6b4a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eeeef0;
+  --sidebar-accent-foreground: #17181a;
+  --sidebar-border: #ebebed;
+  --sidebar-ring: #1e6b4a;
+  --chart-1: #1e6b4a;
+  --chart-2: #6b9e86;
+  --chart-3: #b7cfc3;
+  --chart-4: #8a8d95;
+  --chart-5: #d4d4d8;
+  --brand-soft: #e6f2eb;
+  --brand-soft-foreground: #175a3d;
+  --highlight: #fff1c2;
+  --user-bubble: #f3f3f5;
+  --warning: #8a5a00;
+  --warning-soft: #fbf1d6;
+  --radius: 0.75rem;
   color-scheme: light;
 }
 
 .dark {
-  --background: #12110f;
-  --foreground: #f4efe6;
-  --card: #1c1a17;
-  --muted: #2a2622;
-  --muted-foreground: #b7aea1;
-  --border: #3a342c;
-  --accent: #8fd4b2;
-  --accent-foreground: #102018;
-  --danger: #f0b0a4;
-  --danger-foreground: #2a1210;
+  --background: #0f0f10;
+  --foreground: #ececee;
+  --card: #17171a;
+  --card-foreground: #ececee;
+  --popover: #1c1c1f;
+  --popover-foreground: #ececee;
+  --primary: #7fd1ac;
+  --primary-foreground: #0b1f16;
+  --secondary: #1e1e21;
+  --secondary-foreground: #ececee;
+  --muted: #1e1e21;
+  --muted-foreground: #9c9ca4;
+  --accent: #202024;
+  --accent-foreground: #ececee;
+  --destructive: #f28b7d;
+  --destructive-foreground: #2a0e0a;
+  --border: #26262a;
+  --input: #34343a;
+  --ring: #7fd1ac;
+  --sidebar: #141416;
+  --sidebar-foreground: #ececee;
+  --sidebar-primary: #7fd1ac;
+  --sidebar-primary-foreground: #0b1f16;
+  --sidebar-accent: #202024;
+  --sidebar-accent-foreground: #ececee;
+  --sidebar-border: #232326;
+  --sidebar-ring: #7fd1ac;
+  --chart-1: #7fd1ac;
+  --chart-2: #4f9a7a;
+  --chart-3: #2f5e49;
+  --chart-4: #8a8d95;
+  --chart-5: #3a3a40;
+  --brand-soft: #172c23;
+  --brand-soft-foreground: #9eddbf;
+  --highlight: #3b331a;
+  --user-bubble: #232326;
+  --warning: #e8c27a;
+  --warning-soft: #352c18;
   color-scheme: dark;
 }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 10% -10%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 60%),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
 }
 
-h1,
-h2,
-.font-serif {
-  font-family: var(--font-serif);
+::selection {
+  background: var(--brand-soft);
+  color: var(--brand-soft-foreground);
 }
 
-/* Chat utilities from shadcn/tailwind.css: streaming shimmer and the scroller fade. */
-@property --scroll-fade-b {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @property --shimmer-angle {
@@ -107,55 +164,18 @@ h2,
 }
 
 @theme inline {
-  @keyframes scroll-fade-reveal-b {
-    from {
-      --scroll-fade-b: var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)));
-    }
-    to {
-      --scroll-fade-b: 0px;
-    }
-  }
-
   @keyframes tw-shimmer {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: 0 0;
-    }
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
   }
-}
-
-@utility scroll-fade-b {
-  --scroll-fade-mask: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--scroll-fade-b, 0px)),
-    transparent 100%
-  );
-  -webkit-mask-image: var(--scroll-fade-mask);
-  mask-image: var(--scroll-fade-mask);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-
-  @supports (animation-timeline: scroll()) {
-    animation: scroll-fade-reveal-b 1ms ease-in-out;
-    animation-timeline: scroll(self y);
-    animation-range: calc(100% - calc(var(--spacing) * 24)) 100%;
-    animation-fill-mode: both;
+  @keyframes stream-caret {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
   }
-
-  @supports not (animation-timeline: scroll()) {
-    --scroll-fade-b: var(--scroll-fade-size, min(12%, calc(var(--spacing) * 10)));
+  @keyframes message-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
-}
-
-@utility scrollbar-thin {
-  scrollbar-width: thin;
-}
-
-@utility scrollbar-gutter-stable {
-  scrollbar-gutter: stable;
 }
 
 @utility shimmer {
@@ -172,16 +192,80 @@ h2,
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: tw-shimmer 2s linear infinite;
+}
 
-  @media (prefers-reduced-motion: reduce) {
+.stream-caret::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: stream-caret 1s steps(1) infinite;
+}
+
+.composer-shadow {
+  box-shadow: var(--shadow-composer);
+}
+
+.overlay-shadow {
+  box-shadow: var(--shadow-overlay);
+}
+
+.cite-mark {
+  margin-left: 2px;
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: 1px;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.cite-mark:hover,
+.cite-mark[data-hot="true"] {
+  background: var(--brand-soft);
+  color: var(--brand-soft-foreground);
+}
+
+.cite-mark[data-open="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.source-highlight {
+  background: var(--highlight);
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .shimmer {
     animation: none;
     background-image: none;
     -webkit-text-fill-color: currentcolor;
   }
-}
 
-@utility shimmer-none {
-  background-image: none;
-  -webkit-text-fill-color: currentcolor;
-  animation: none;
+  .stream-caret::after {
+    animation: none;
+    opacity: 1;
+  }
 }
