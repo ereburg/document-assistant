@@ -34,10 +34,24 @@ export async function spendRub(sessionId: string, scope: "today" | "all") {
   return amountOf(result);
 }
 
+export function globalDailyLimitRub(sessionLimit: number) {
+  return sessionLimit * 10;
+}
+
+export async function spendToday() {
+  const result = await getDb().execute(
+    sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`,
+  );
+  return amountOf(result);
+}
+
 export async function assertWithinDailyLimit(sessionId: string) {
   const env = getEnv();
   const spent = await spendRub(sessionId, "today");
   if (spent >= env.DAILY_LIMIT_RUB) throw new DailyLimitError(spent, env.DAILY_LIMIT_RUB);
+  const globalSpent = await spendToday();
+  const globalLimit = globalDailyLimitRub(env.DAILY_LIMIT_RUB);
+  if (globalSpent >= globalLimit) throw new DailyLimitError(globalSpent, globalLimit);
   return spent;
 }
 

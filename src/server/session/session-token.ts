@@ -4,28 +4,28 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const encoder = new TextEncoder();
 const reservedSessionIds = new Set([DEMO_SESSION_ID]);
 
-type SecretState = { secret?: string };
-const secretState = globalThis as typeof globalThis & { documentAssistantSessionSecret?: SecretState };
+let secretPromise: Promise<string> | undefined;
 
-function state(): SecretState {
-  if (!secretState.documentAssistantSessionSecret) secretState.documentAssistantSessionSecret = {};
-  return secretState.documentAssistantSessionSecret;
+export function resetSessionSecretCache() {
+  secretPromise = undefined;
 }
 
 export function sessionSecret() {
+  secretPromise ??= resolveSessionSecret();
+  return secretPromise;
+}
+
+async function resolveSessionSecret() {
   const configured = process.env.SESSION_SECRET?.trim() ?? "";
-  if (process.env.NODE_ENV === "production") {
-    if (configured.length < 32) throw new Error("SESSION_SECRET is required in production and must be at least 32 characters");
-    return configured;
-  }
   if (configured.length >= 32) return configured;
-  const current = state();
-  if (!current.secret) {
-    const bytes = new Uint8Array(32);
-    crypto.getRandomValues(bytes);
-    current.secret = bytesToBase64Url(bytes);
+  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+  if (databaseUrl.length >= 16 && !databaseUrl.includes("embedded@127.0.0.1")) {
+    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(`da-session-v1:${databaseUrl}`));
+    return bytesToBase64Url(digest);
   }
-  return current.secret;
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
 }
 
 export function sessionCookieOptions() {
@@ -71,7 +71,7 @@ export const proxyHeader = "x-da-session";
 export { SESSION_COOKIE };
 
 async function mac(sessionId: string) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(sessionSecret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", encoder.encode(await sessionSecret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signed = await crypto.subtle.sign("HMAC", key, encoder.encode(sessionId));
   return bytesToBase64Url(signed);
 }

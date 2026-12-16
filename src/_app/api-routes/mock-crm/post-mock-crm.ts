@@ -1,10 +1,27 @@
+import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { logger } from "@/server/observability/logger";
 import { withRequest } from "@/server/observability/request-context";
+import { getSessionId } from "@/server/session/get-session";
+import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
 
 export async function POST(request: Request) {
   return withRequest(request, async () => {
-    const body = (await request.json().catch(() => null)) as { name?: unknown; contact?: unknown; summary?: unknown } | null;
+    const sessionId = await getSessionId();
+    const address = visitorAddressKey(request.headers);
+    const byAddress = takeVisitorBudget(address, "lead");
+    if (!byAddress.ok) return jsonError(429, "rate_limit", byAddress.message);
+    const bySession = takeVisitorBudget(`session:${sessionId}`, "lead");
+    if (!bySession.ok) return jsonError(429, "rate_limit", bySession.message);
+    type LeadBody = { name?: unknown; contact?: unknown; summary?: unknown };
+    let body: LeadBody | null = null;
+    try {
+      const raw = await readBodyLimited(request, 32_000);
+      body = JSON.parse(new TextDecoder().decode(raw)) as LeadBody;
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
+      return jsonError(400, "bad_request", "В заявке не хватает имени, контакта или сути");
+    }
     if (!body || typeof body.name !== "string" || typeof body.contact !== "string" || typeof body.summary !== "string") {
       return jsonError(400, "bad_request", "В заявке не хватает имени, контакта или сути");
     }
