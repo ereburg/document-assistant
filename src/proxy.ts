@@ -1,33 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/server/db/constants";
+import { proxyHeader, readSessionToken, replaceCookie, SESSION_COOKIE, sessionCookieOptions, signSessionToken } from "@/server/session/session-token";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
 
-  let sessionId = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!sessionId) {
-    sessionId = crypto.randomUUID();
-  }
-  requestHeaders.set("x-session-id", sessionId);
+  const current = await readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  const sessionId = current ?? crypto.randomUUID();
+  const signed = await signSessionToken(sessionId);
+  requestHeaders.set("cookie", replaceCookie(request.headers.get("cookie"), SESSION_COOKIE, signed));
+  requestHeaders.set(proxyHeader, signed);
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
   response.headers.set("x-request-id", requestId);
-
-  if (!request.cookies.get(SESSION_COOKIE)) {
+  if (!current) {
     response.cookies.set({
       name: SESSION_COOKIE,
-      value: sessionId,
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      secure: process.env.NODE_ENV === "production",
+      value: signed,
+      ...sessionCookieOptions(),
     });
   }
-
   return response;
 }
 

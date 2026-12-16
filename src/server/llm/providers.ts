@@ -4,7 +4,7 @@ import type { LanguageModel } from "ai";
 import { resolveProviderChoice, type EnvProviderFlags, type LlmSettings } from "@/entities/llm-provider/model/settings";
 import type { Env } from "@/server/config/env";
 import { getEnv } from "@/server/config/env";
-import { assertFetchableUrl, guardedFetch } from "./safe-url";
+import { allowProviderLoopback, assertFetchableUrl, guardedFetch } from "./safe-url";
 
 export const providerIds = ["demo", "yandex", "gigachat", "openai-compatible", "ollama"] as const;
 export type ProviderId = (typeof providerIds)[number];
@@ -199,8 +199,9 @@ function buildClientModel(id: ProviderId, settings: LlmSettings, env: Env): Chat
   }
   if (id === "ollama" && settings.ollama) {
     const { baseURL, model } = settings.ollama;
-    assertFetchableUrl(baseURL, true);
-    const provider = createOpenAICompatible({ name: "ollama", baseURL, apiKey: "ollama", fetch: guardedFetch(true) });
+    const loopback = allowProviderLoopback();
+    assertFetchableUrl(baseURL, loopback);
+    const provider = createOpenAICompatible({ name: "ollama", baseURL, apiKey: "ollama", fetch: guardedFetch(loopback) });
     return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: false, supportsUsage: false };
   }
   throw new Error(id === "ollama" ? "Укажите адрес в настройках" : "Укажите ключ в настройках");

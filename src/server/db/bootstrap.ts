@@ -16,7 +16,7 @@ const globalState = globalThis as typeof globalThis & {
 };
 
 // Not a credential. PGlite does not authenticate, and this URL is never dialed.
-const PLACEHOLDER_URL = "postgres://pglite:pglite@127.0.0.1:1/assistant";
+const PLACEHOLDER_URL = "postgres://embedded@127.0.0.1:1/assistant";
 
 async function postgresHasVector(url: string) {
   const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 4000, max: 1 });

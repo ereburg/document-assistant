@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { documentMutationDecision } from "@/server/documents/access";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
@@ -17,7 +18,15 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const parsed = paramsSchema.safeParse(await context.params);
     if (!parsed.success) return jsonError(400, "bad_id", "Некорректный идентификатор");
     const sessionId = await getSessionId();
-    const removed = await getDb()
+    const db = getDb();
+    const [document] = await db
+      .select({ sessionId: documents.sessionId })
+      .from(documents)
+      .where(eq(documents.id, parsed.data.id))
+      .limit(1);
+    const decision = documentMutationDecision(document ?? null, sessionId, "delete");
+    if (!decision.ok) return jsonError(decision.status, decision.code, decision.message);
+    const removed = await db
       .delete(documents)
       .where(and(eq(documents.id, parsed.data.id), eq(documents.sessionId, sessionId)))
       .returning({ id: documents.id });

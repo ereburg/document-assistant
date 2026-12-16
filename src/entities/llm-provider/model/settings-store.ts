@@ -35,8 +35,10 @@ function subscribe(onChange: () => void) {
   };
 }
 
+const emptySettings: LlmSettings = {};
+
 export function useLlmSettings() {
-  return useSyncExternalStore(subscribe, readLlmSettings, () => ({}));
+  return useSyncExternalStore(subscribe, readLlmSettings, () => emptySettings);
 }
 
 export function saveLlmSettings(settings: LlmSettings) {

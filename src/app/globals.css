@@ -170,6 +170,13 @@ html[data-keyboard-nav="true"] [data-slot="textarea"]:focus {
   border-color: color-mix(in srgb, var(--foreground) 40%, var(--border));
 }
 
+[data-slot="input"]:not([aria-invalid="true"]):focus,
+[data-slot="textarea"]:not([aria-invalid="true"]):focus,
+[data-slot="input"]:not([aria-invalid="true"]):focus-visible,
+[data-slot="textarea"]:not([aria-invalid="true"]):focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+}
+
 @property --shimmer-angle {
   syntax: "<angle>";
   inherits: true;
