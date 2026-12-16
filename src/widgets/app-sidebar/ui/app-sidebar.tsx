@@ -14,7 +14,7 @@ import { ThemeToggle } from "@/features/toggle-theme";
 import { uploadDocument } from "@/features/upload-document";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator } from "@/shared/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator, useSidebar } from "@/shared/ui/sidebar";
 
 function moscowKey(date: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
@@ -42,6 +42,7 @@ function groupChats(chats: ChatSummaryDto[]) {
 export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { setOpenMobile } = useSidebar();
   const [chats, setChats] = useState<ChatSummaryDto[]>([]);
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
@@ -99,7 +100,12 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent className="px-2">
-            <NewChatButton onClick={onNewChat} />
+            <NewChatButton
+              onClick={() => {
+                setOpenMobile(false);
+                onNewChat();
+              }}
+            />
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
