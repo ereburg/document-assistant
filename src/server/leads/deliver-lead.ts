@@ -4,6 +4,7 @@ import { chats, leads } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
 import { logger } from "@/server/observability/logger";
 import { recordUsage } from "@/server/llm/usage";
+import { signLeadBody } from "./lead-signature";
 
 export async function deliverLead(input: {
   sessionId: string;
@@ -22,15 +23,16 @@ export async function deliverLead(input: {
 
   let webhookStatus = "failed";
   try {
+    const body = JSON.stringify({
+      name: input.name,
+      contact: input.contact,
+      summary: input.summary,
+      source: "document-assistant",
+    });
     const response = await fetch(env.LEAD_WEBHOOK_URL, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: input.name,
-        contact: input.contact,
-        summary: input.summary,
-        source: "document-assistant",
-      }),
+      headers: { "content-type": "application/json", "x-lead-signature": signLeadBody(body) },
+      body,
     });
     webhookStatus = response.ok ? "sent" : `failed:${response.status}`;
   } catch (error) {

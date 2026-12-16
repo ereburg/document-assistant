@@ -1,4 +1,5 @@
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
+import { leadBodyIsSigned } from "@/server/leads/lead-signature";
 import { logger } from "@/server/observability/logger";
 import { withRequest } from "@/server/observability/request-context";
 import { getSessionId } from "@/server/session/get-session";
@@ -16,8 +17,11 @@ export async function POST(request: Request) {
     type LeadBody = { name?: unknown; contact?: unknown; summary?: unknown };
     let body: LeadBody | null = null;
     try {
-      const raw = await readBodyLimited(request, 32_000);
-      body = JSON.parse(new TextDecoder().decode(raw)) as LeadBody;
+      const text = new TextDecoder().decode(await readBodyLimited(request, 32_000));
+      if (!leadBodyIsSigned(text, request.headers.get("x-lead-signature"))) {
+        return jsonError(403, "forbidden", "Заявку принимает только само приложение.");
+      }
+      body = JSON.parse(text) as LeadBody;
     } catch (error) {
       if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
       return jsonError(400, "bad_request", "В заявке не хватает имени, контакта или сути");

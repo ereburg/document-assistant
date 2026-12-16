@@ -38,6 +38,7 @@ describe("assertFetchableUrl", () => {
       delete env.CURSOR_APP_ID;
       env.NODE_ENV = "production";
       expect(allowProviderLoopback()).toBe(false);
+      expect(() => assertFetchableUrl("http://example.com/v1", false)).toThrow(/https/);
       env.CURSOR_APP_ID = "hosted";
       expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(/недоступен/);
     } finally {

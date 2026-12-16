@@ -19,9 +19,31 @@ const globalState = globalThis as typeof globalThis & {
 // Not a credential. PGlite does not authenticate, and this URL is never dialed.
 const PLACEHOLDER_URL = "postgres://embedded@127.0.0.1:1/assistant";
 
+function withTimeout<T>(work: Promise<T>, ms: number) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function postgresHasVector(url: string) {
-  const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 4000, max: 1 });
-  try {
+  const pool = new pg.Pool({
+    connectionString: url,
+    connectionTimeoutMillis: 2000,
+    query_timeout: 2000,
+    statement_timeout: 2000,
+    max: 1,
+  });
+  const probe = (async () => {
     const client = await pool.connect();
     try {
       await client.query("create extension if not exists vector");
@@ -30,16 +52,19 @@ async function postgresHasVector(url: string) {
     } finally {
       client.release();
     }
+  })();
+  try {
+    return await withTimeout(probe, 2500);
   } catch {
     return false;
   } finally {
-    await pool.end().catch(() => undefined);
+    void pool.end().catch(() => undefined);
   }
 }
 
 function pgliteDir() {
   if (process.env.DA_PGLITE_DIR) return process.env.DA_PGLITE_DIR;
-  if (process.env.CURSOR_APP_ID) return "memory://";
+  if (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID) return "memory://";
   return path.join(process.cwd(), ".pglite");
 }
 
@@ -146,15 +171,15 @@ async function prepare() {
     const pool = new pg.Pool({ connectionString: configured });
     try {
       setPool(pool);
-      await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
+      await withTimeout(migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") }), 8000);
       logger.info({ engine: "postgres" }, "database ready");
       logger.info("migrations applied");
-      await seedDemoCorpus();
+      await withTimeout(seedDemoCorpus(), 8000);
       logger.info("demo corpus seeded");
       return;
     } catch {
       logger.error("postgres setup failed, switching to embedded database");
-      await pool.end().catch(() => undefined);
+      void pool.end().catch(() => undefined);
     }
   }
   await startEmbeddedDatabase();
