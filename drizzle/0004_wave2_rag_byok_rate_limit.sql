@@ -10,7 +10,9 @@ ALTER TABLE "chunks" ADD COLUMN "embedding_model" text;
 --> statement-breakpoint
 CREATE INDEX "chunks_embedding_hnsw" ON "chunks" USING hnsw ("embedding" vector_cosine_ops) WHERE "embedding" IS NOT NULL;
 --> statement-breakpoint
-UPDATE "documents" SET "status" = 'queued', "error" = NULL WHERE "status" IN ('ready', 'embedding', 'parsing');
+UPDATE "documents" SET "status" = 'queued', "error" = NULL WHERE "is_demo_corpus" = true AND "status" IN ('ready', 'embedding', 'parsing');
+--> statement-breakpoint
+UPDATE "documents" SET "status" = 'failed', "error" = 'Индекс документа устарел после обновления поиска. Нажмите «Повторить».' WHERE "is_demo_corpus" = false AND "status" IN ('ready', 'embedding', 'parsing', 'queued');
 --> statement-breakpoint
 DELETE FROM "chunks";
 --> statement-breakpoint
@@ -42,3 +44,5 @@ CREATE TABLE "rate_limit_counters" (
 	"count" integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "rate_limit_counters_subject_key_bucket_window_kind_window_start_pk" PRIMARY KEY("subject_key","bucket","window_kind","window_start")
 );
+--> statement-breakpoint
+CREATE INDEX "rate_limit_counters_window_start_idx" ON "rate_limit_counters" USING btree ("window_start");

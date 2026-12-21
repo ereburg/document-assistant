@@ -71,4 +71,16 @@ describe("POST /api/providers/test", () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
   });
+
+  it("rejects BYOK probes for the demo account", async () => {
+    const response = await postProbe(
+      new Request("http://local/api/providers/test", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ provider: "openai", apiKey: "sk-demo-probe-key" }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: "demo_readonly" } });
+  });
 });

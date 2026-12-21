@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, eq } from "drizzle-orm";
-import { decryptSecret, encryptSecret, keyHintFor, needsReencrypt } from "@/server/crypto/secrets";
+import { byokAad, decryptSecret, encryptSecret, keyHintFor } from "@/server/crypto/secrets";
 import { getDb } from "@/server/db/client";
 import { userProviderSettings } from "@/server/db/schema";
 
@@ -22,6 +22,13 @@ export type ByokSecretSettings = {
   extraConfig: Record<string, string>;
 };
 
+export class DemoReadonlyError extends Error {
+  constructor() {
+    super("demo_readonly");
+    this.name = "DemoReadonlyError";
+  }
+}
+
 function asProviderId(value: string): ByokProviderId | null {
   return (byokProviderIds as readonly string[]).includes(value) ? (value as ByokProviderId) : null;
 }
@@ -35,8 +42,24 @@ function extraOf(value: unknown): Record<string, string> {
   return result;
 }
 
+export function emptyByokSettings(): ByokPublicSettings[] {
+  return byokProviderIds.map((providerId) => ({
+    providerId,
+    isConfigured: false,
+    keyHint: null,
+    defaultModel: null,
+  }));
+}
+
 export async function listByokSettings(userId: string): Promise<ByokPublicSettings[]> {
-  const rows = await getDb().select().from(userProviderSettings).where(eq(userProviderSettings.userId, userId));
+  const rows = await getDb()
+    .select({
+      providerId: userProviderSettings.providerId,
+      keyHint: userProviderSettings.keyHint,
+      defaultModel: userProviderSettings.defaultModel,
+    })
+    .from(userProviderSettings)
+    .where(eq(userProviderSettings.userId, userId));
   const byId = new Map(rows.map((row) => [row.providerId, row]));
   return byokProviderIds.map((providerId) => {
     const row = byId.get(providerId);
@@ -55,18 +78,14 @@ export async function saveByokSettings(input: {
   apiKey: string;
   defaultModel?: string | null;
   extraConfig?: Record<string, string>;
+  isDemo?: boolean;
 }) {
+  if (input.isDemo) throw new DemoReadonlyError();
   const providerId = asProviderId(input.providerId);
   if (!providerId) throw new Error("unknown_provider");
   const apiKey = input.apiKey.trim();
   if (apiKey.length < 8 || apiKey.length > 2000) throw new Error("invalid_key");
-  const encrypted = encryptSecret(apiKey);
-  const db = getDb();
-  const [existing] = await db
-    .select({ id: userProviderSettings.id })
-    .from(userProviderSettings)
-    .where(and(eq(userProviderSettings.userId, input.userId), eq(userProviderSettings.providerId, providerId)))
-    .limit(1);
+  const encrypted = await encryptSecret(apiKey, byokAad(input.userId, providerId));
   const values = {
     encryptedApiKey: encrypted.encryptedApiKey,
     iv: encrypted.iv,
@@ -77,15 +96,17 @@ export async function saveByokSettings(input: {
     extraConfig: input.extraConfig ?? {},
     updatedAt: new Date(),
   };
-  if (existing) {
-    await db.update(userProviderSettings).set(values).where(eq(userProviderSettings.id, existing.id));
-  } else {
-    await db.insert(userProviderSettings).values({
+  await getDb()
+    .insert(userProviderSettings)
+    .values({
       userId: input.userId,
       providerId,
       ...values,
+    })
+    .onConflictDoUpdate({
+      target: [userProviderSettings.userId, userProviderSettings.providerId],
+      set: values,
     });
-  }
   return {
     providerId,
     isConfigured: true,
@@ -94,7 +115,8 @@ export async function saveByokSettings(input: {
   } satisfies ByokPublicSettings;
 }
 
-export async function deleteByokSettings(userId: string, providerId: string) {
+export async function deleteByokSettings(userId: string, providerId: string, isDemo = false) {
+  if (isDemo) throw new DemoReadonlyError();
   const id = asProviderId(providerId);
   if (!id) return false;
   const deleted = await getDb()
@@ -104,7 +126,8 @@ export async function deleteByokSettings(userId: string, providerId: string) {
   return deleted.length > 0;
 }
 
-export async function readByokSecret(userId: string, providerId: string): Promise<ByokSecretSettings | null> {
+export async function readByokSecret(userId: string, providerId: string, isDemo = false): Promise<ByokSecretSettings | null> {
+  if (isDemo) throw new DemoReadonlyError();
   const id = asProviderId(providerId);
   if (!id) return null;
   const [row] = await getDb()
@@ -119,9 +142,9 @@ export async function readByokSecret(userId: string, providerId: string): Promis
     authTag: row.authTag,
     keyVersion: row.keyVersion,
   };
-  const apiKey = decryptSecret(payload);
-  if (needsReencrypt(payload)) {
-    const encrypted = encryptSecret(apiKey);
+  const decrypted = await decryptSecret(payload, byokAad(userId, id));
+  if (decrypted.usedPreviousKey) {
+    const encrypted = await encryptSecret(decrypted.plaintext, byokAad(userId, id));
     await getDb()
       .update(userProviderSettings)
       .set({
@@ -135,7 +158,7 @@ export async function readByokSecret(userId: string, providerId: string): Promis
   }
   return {
     providerId: id,
-    apiKey,
+    apiKey: decrypted.plaintext,
     defaultModel: row.defaultModel,
     extraConfig: extraOf(row.extraConfig),
   };

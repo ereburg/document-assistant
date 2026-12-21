@@ -1,15 +1,12 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-import { hashPassword } from "better-auth/crypto";
+import { hkdfSync } from "node:crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { DEMO_USER_EMAIL, DEMO_USER_ID, DEMO_USER_NAME } from "@/server/db/constants";
 import { getDb } from "@/server/db/client";
 import { account, user } from "@/server/db/schema";
-
-const globalForDemo = globalThis as typeof globalThis & {
-  documentAssistantDemoPassword?: string;
-};
+import { betterAuthSecret } from "./secret";
 
 export function demoUserEmail() {
   return process.env.DEMO_USER_EMAIL?.trim() || DEMO_USER_EMAIL;
@@ -27,14 +24,14 @@ function configuredDemoPassword() {
 export async function demoUserPassword() {
   const configured = configuredDemoPassword();
   if (configured) return configured;
-  globalForDemo.documentAssistantDemoPassword ??= randomBytes(32).toString("base64url");
-  return globalForDemo.documentAssistantDemoPassword;
+  const secret = await betterAuthSecret();
+  return Buffer.from(hkdfSync("sha256", secret, "document-assistant-demo", "password-v1", 32)).toString("base64url");
 }
 
 export async function ensureDemoUser() {
   const db = getDb();
   const email = demoUserEmail();
-  const configuredPassword = configuredDemoPassword();
+  const password = await demoUserPassword();
 
   const [existing] = await db.select().from(user).where(eq(user.id, DEMO_USER_ID)).limit(1);
 
@@ -82,7 +79,6 @@ export async function ensureDemoUser() {
     .limit(1);
 
   if (!credential) {
-    const password = configuredPassword || (await demoUserPassword());
     await db.insert(account).values({
       id: crypto.randomUUID(),
       accountId: DEMO_USER_ID,
@@ -90,8 +86,8 @@ export async function ensureDemoUser() {
       userId: DEMO_USER_ID,
       password: await hashPassword(password),
     });
-  } else if (configuredPassword) {
-    await db.update(account).set({ password: await hashPassword(configuredPassword) }).where(eq(account.id, credential.id));
+  } else if (!credential.password || !(await verifyPassword({ hash: credential.password, password }))) {
+    await db.update(account).set({ password: await hashPassword(password) }).where(eq(account.id, credential.id));
   }
 
   return { id: DEMO_USER_ID, email: resolvedEmail };

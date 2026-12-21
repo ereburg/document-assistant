@@ -67,6 +67,7 @@ const envSchema = z.object({
   DEMO_USER_PASSWORD: optionalText,
   ENCRYPTION_KEY: optionalText,
   PREVIOUS_ENCRYPTION_KEY: optionalText,
+  PREVIOUS_ENCRYPTION_SECRET: optionalText,
   OPENROUTER_API_KEY: optionalText,
   OPENROUTER_PRIMARY_MODEL: optionalText,
   OPENROUTER_FALLBACK_MODELS: optionalText,

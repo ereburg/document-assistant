@@ -48,4 +48,13 @@ describe("ensureDemoUser", () => {
     expect(first?.password).toBeTruthy();
     expect(second?.password).toBe(first?.password);
   });
+
+  it("derives a stable fallback password across restarts without DEMO_USER_PASSWORD", async () => {
+    delete process.env.DEMO_USER_PASSWORD;
+    const { demoUserPassword } = await import("./demo-user");
+    const first = await demoUserPassword();
+    const second = await demoUserPassword();
+    expect(first).toBe(second);
+    expect(first.length).toBeGreaterThanOrEqual(32);
+  });
 });

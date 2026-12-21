@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { byokProviderIds, readByokSecret } from "@/server/byok/store";
+import { byokProviderIds, DemoReadonlyError, readByokSecret } from "@/server/byok/store";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { probeProvider } from "@/server/llm/probe";
 import { sanitizeUpstreamError } from "@/server/llm/sanitize-error";
@@ -26,8 +26,11 @@ export const POST = withApiUser(async (request, user) => {
   }
   const parsed = bodySchema.safeParse(payload);
   if (!parsed.success) return jsonError(400, "bad_request", "Проверьте поля подключения");
+  if (user.isDemo && parsed.data.provider !== "demo" && parsed.data.provider !== "ollama") {
+    return jsonError(403, "demo_readonly", "Демо-аккаунт не может проверять свои ключи.");
+  }
   try {
-    const stored = parsed.data.provider === "demo" || parsed.data.provider === "ollama" ? null : await readByokSecret(user.id, parsed.data.provider);
+    const stored = parsed.data.provider === "demo" || parsed.data.provider === "ollama" ? null : await readByokSecret(user.id, parsed.data.provider, user.isDemo);
     const apiKey = parsed.data.apiKey ?? stored?.apiKey;
     const defaultModel = parsed.data.defaultModel ?? stored?.defaultModel ?? undefined;
     const extraConfig = parsed.data.extraConfig ?? stored?.extraConfig ?? {};
@@ -41,6 +44,7 @@ export const POST = withApiUser(async (request, user) => {
       message: result.message,
     });
   } catch (error) {
+    if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может проверять свои ключи.");
     const sanitized = sanitizeUpstreamError(error);
     return jsonError(sanitized.status, sanitized.code, sanitized.message);
   }

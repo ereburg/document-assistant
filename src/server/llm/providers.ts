@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
-import { readByokSecret, type ByokProviderId } from "@/server/byok/store";
+import { DemoReadonlyError, readByokSecret, type ByokProviderId } from "@/server/byok/store";
 import type { Env } from "@/server/config/env";
 import { getEnv } from "@/server/config/env";
 import {
@@ -52,10 +52,10 @@ function demoModel(): ChatModel {
   };
 }
 
-export async function listChatProfiles(userId: string): Promise<ProfileInfo[]> {
+export async function listChatProfiles(userId: string, isDemo = false): Promise<ProfileInfo[]> {
   const profiles = listPlatformProfiles();
   const { listByokSettings } = await import("@/server/byok/store");
-  const byok = await listByokSettings(userId);
+  const byok = isDemo ? [] : await listByokSettings(userId);
   const extras: ProfileInfo[] = byok
     .filter((item) => item.isConfigured)
     .map((item) => ({
@@ -156,8 +156,9 @@ async function platformModel(profileId: "assistant-default" | "assistant-fast" |
   };
 }
 
-async function byokModel(userId: string, providerId: ByokProviderId): Promise<ChatModel> {
-  const stored = await readByokSecret(userId, providerId);
+async function byokModel(userId: string, providerId: ByokProviderId, isDemo: boolean): Promise<ChatModel> {
+  if (isDemo) throw new DemoReadonlyError();
+  const stored = await readByokSecret(userId, providerId, isDemo);
   if (!stored) throw new Error("invalid_key");
   const modelId = stored.defaultModel || defaultModelFor(providerId);
   if (providerId === "yandex") {
@@ -174,10 +175,11 @@ async function byokModel(userId: string, providerId: ByokProviderId): Promise<Ch
   }
   if (providerId === "gigachat") {
     const env = getEnv();
+    const token = await gigachatAccessToken(stored.apiKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE);
     const provider = createOpenAICompatible({
       name: "gigachat",
       baseURL: GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(stored.apiKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
+      apiKey: token,
     });
     return byokChat(`byok:${providerId}`, provider.languageModel(modelId));
   }
@@ -210,7 +212,7 @@ function byokChat(profileId: string, model: LanguageModel): ChatModel {
   };
 }
 
-export async function resolveChatModel(requested: string | null | undefined, userId: string): Promise<ChatModel> {
+export async function resolveChatModel(requested: string | null | undefined, userId: string, isDemo = false): Promise<ChatModel> {
   const env = getEnv();
   const ask = requested && requested.length > 0 ? requested : platformConfigured() ? "assistant-default" : "demo";
   if (ask === "demo" || ask === "auto") {
@@ -222,7 +224,7 @@ export async function resolveChatModel(requested: string | null | undefined, use
     return platformModel(ask);
   }
   const byok = parseByokProfile(ask);
-  if (byok) return byokModel(userId, byok as ByokProviderId);
+  if (byok) return byokModel(userId, byok as ByokProviderId, isDemo);
   if (ask === "ollama") return ollamaModel(env);
   throw new Error("unknown_profile");
 }

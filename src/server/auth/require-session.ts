@@ -1,7 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import type { SessionUserDto } from "@/entities/session/model/types";
+import type { SessionUserDto } from "@/entities/session";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getAuth } from "./auth";
 

@@ -35,4 +35,14 @@ describe("postgres rate limit", () => {
     const other = await takeRateLimit(userRateSubject("rate-user-b"), "chat");
     expect(other.ok).toBe(true);
   });
+
+  it("treats a non-positive limit as exhausted", async () => {
+    process.env.FREE_RPM_LIMIT = "0";
+    resetEnvCache();
+    await resetRateLimits();
+    const blocked = await takeRateLimit(userRateSubject("rate-user-zero"), "chat");
+    expect(blocked.ok).toBe(false);
+    process.env.FREE_RPM_LIMIT = "2";
+    resetEnvCache();
+  });
 });

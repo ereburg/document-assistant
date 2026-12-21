@@ -7,7 +7,7 @@ import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { getEnv } from "@/server/config/env";
 
-export type RateLimitBucket = "auth_demo" | "chat" | "upload" | "providers_test";
+export type RateLimitBucket = "auth_demo" | "chat" | "upload" | "providers_test" | "document_retry" | "settings_write";
 
 export type RateLimitResult =
   | { ok: true }
@@ -45,7 +45,17 @@ function retryAfter(kind: "minute" | "day", start: Date, now: Date) {
   return Math.max(1, Math.ceil((end - now.getTime()) / 1000));
 }
 
+let lastCleanupAt = 0;
+
+async function cleanupExpired(now: Date) {
+  if (now.getTime() - lastCleanupAt < 60_000) return;
+  lastCleanupAt = now.getTime();
+  const cutoff = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  await getDb().execute(sql`delete from rate_limit_counters where window_start < ${cutoff}::timestamptz`);
+}
+
 async function increment(subjectKey: string, bucket: RateLimitBucket, windowKind: "minute" | "day", start: Date, limit: number) {
+  if (limit <= 0) return false;
   const result = await getDb().execute(sql`
     insert into rate_limit_counters (subject_key, bucket, window_kind, window_start, count)
     values (${subjectKey}, ${bucket}, ${windowKind}, ${start.toISOString()}::timestamptz, 1)
@@ -62,6 +72,7 @@ function limitsFor(bucket: RateLimitBucket) {
   if (bucket === "chat") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   if (bucket === "upload") return { minute: env.FREE_RPM_LIMIT, day: env.UPLOAD_RPD_LIMIT };
   if (bucket === "providers_test") return { minute: env.FREE_RPM_LIMIT, day: env.PROBE_RPD_LIMIT };
+  if (bucket === "document_retry" || bucket === "settings_write") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   return { minute: env.DEMO_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
 }
 
@@ -69,6 +80,8 @@ function messageFor(bucket: RateLimitBucket) {
   if (bucket === "upload") return "Слишком много загрузок. Попробуйте позже.";
   if (bucket === "providers_test") return "Слишком много проверок подключения. Попробуйте позже.";
   if (bucket === "auth_demo") return "Слишком много попыток демо-входа. Попробуйте позже.";
+  if (bucket === "document_retry") return "Слишком много повторных индексаций. Попробуйте позже.";
+  if (bucket === "settings_write") return "Слишком много сохранений ключей. Попробуйте позже.";
   return "Слишком много вопросов. Попробуйте позже.";
 }
 
@@ -79,6 +92,7 @@ export async function resetRateLimits() {
 
 export async function takeRateLimit(subjectKey: string, bucket: RateLimitBucket, now = new Date()): Promise<RateLimitResult> {
   await ensureDatabase();
+  await cleanupExpired(now);
   const limits = limitsFor(bucket);
   const minuteStart = windowStart("minute", now);
   const dayStart = windowStart("day", now);

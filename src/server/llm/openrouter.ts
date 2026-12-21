@@ -42,15 +42,19 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
     for (const model of models) {
       try {
         const body = originalBody ? rewriteModel(originalBody, model) : originalBody;
+        const timeout = AbortSignal.timeout(30_000);
+        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
         const response = await fetch(url, {
           ...init,
           body,
+          signal,
           headers: {
             ...Object.fromEntries(new Headers(init?.headers).entries()),
             ...platformHeaders(apiKey),
           },
         });
         if (response.ok) return response;
+        await response.body?.cancel().catch(() => undefined);
         const status = await readErrorStatus(response);
         const error = new UpstreamHttpError(status);
         if (!isRetryableUpstream(error) || model === models.at(-1)) {
@@ -83,7 +87,10 @@ export async function openRouterEmbeddings(texts: string[], model: string, apiKe
     body: JSON.stringify({ model, input: texts }),
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new UpstreamHttpError(response.status);
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new UpstreamHttpError(response.status);
+  }
   const payload = (await response.json()) as {
     data?: Array<{ embedding?: number[] }>;
     usage?: { prompt_tokens?: number; total_tokens?: number };

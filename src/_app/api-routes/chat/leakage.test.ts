@@ -1,9 +1,10 @@
+import { toUIMessageStream } from "ai";
 import { beforeAll, describe, expect, it } from "vitest";
 import { POST as postChat } from "./post-chat";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
-import { containsUpstreamLeak } from "@/server/llm/sanitize-error";
+import { containsUpstreamLeak, sanitizeUpstreamError } from "@/server/llm/sanitize-error";
 
 function cookieHeader(responseHeaders: Headers) {
   return responseHeaders
@@ -42,5 +43,29 @@ describe("chat zero upstream leakage", () => {
     expect(response.status).toBe(400);
     expect(containsUpstreamLeak(text)).toBe(false);
     expect(text).not.toContain("sk-or-leaked");
+  });
+
+  it("sanitizes stream error parts before they reach the client", async () => {
+    const upstream = Object.assign(new Error("OpenRouter 503 https://openrouter.ai/api/v1 google/gemma sk-or-secret"), { status: 503 });
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue({ type: "error", error: upstream });
+        controller.close();
+      },
+    });
+    const ui = toUIMessageStream({
+      stream: stream as never,
+      onError: (error) => sanitizeUpstreamError(error).message,
+    });
+    const reader = ui.getReader();
+    let text = "";
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      text += JSON.stringify(next.value);
+    }
+    expect(containsUpstreamLeak(text)).toBe(false);
+    expect(text).not.toMatch(/openrouter|sk-or-|gemma|https:\/\//i);
+    expect(text).toMatch(/недоступна|request_failed|provider_unavailable|Модель/i);
   });
 });

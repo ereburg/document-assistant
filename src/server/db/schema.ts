@@ -197,5 +197,8 @@ export const rateLimitCounters = pgTable(
     windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
     count: integer("count").notNull().default(0),
   },
-  (table) => [primaryKey({ columns: [table.subjectKey, table.bucket, table.windowKind, table.windowStart] })],
+  (table) => [
+    primaryKey({ columns: [table.subjectKey, table.bucket, table.windowKind, table.windowStart] }),
+    index("rate_limit_counters_window_start_idx").on(table.windowStart),
+  ],
 );

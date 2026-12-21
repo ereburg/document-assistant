@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { GET, PUT } from "./providers";
+import { DELETE, GET, PUT } from "./providers";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { userProviderSettings } from "@/server/db/schema";
+import { getAuth } from "@/server/auth/auth";
 
 function cookieHeader(responseHeaders: Headers) {
   return responseHeaders
@@ -12,6 +13,15 @@ function cookieHeader(responseHeaders: Headers) {
     .map((cookie) => cookie.split(";")[0])
     .filter(Boolean)
     .join("; ");
+}
+
+async function signUp(email: string) {
+  const auth = await getAuth();
+  const { headers } = await auth.api.signUpEmail({
+    returnHeaders: true,
+    body: { email, password: "password1", name: "Byok User" },
+  });
+  return cookieHeader(headers);
 }
 
 describe("encrypted BYOK settings", () => {
@@ -27,8 +37,7 @@ describe("encrypted BYOK settings", () => {
   }, 60_000);
 
   it("stores a masked hint and never returns the plaintext key", async () => {
-    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST" }));
-    const cookie = cookieHeader(login.headers);
+    const cookie = await signUp(`byok-${crypto.randomUUID()}@example.com`);
     const saved = await PUT(
       new Request("http://local/api/settings/providers", {
         method: "PUT",
@@ -48,5 +57,26 @@ describe("encrypted BYOK settings", () => {
 
     const rows = await getDb().select().from(userProviderSettings);
     expect(rows.some((row) => row.encryptedApiKey.includes("sk-live-plain-secret"))).toBe(false);
+  });
+
+  it("blocks BYOK writes for the demo account and hides stored keys", async () => {
+    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.91" } }));
+    const cookie = cookieHeader(login.headers);
+    const saved = await PUT(
+      new Request("http://local/api/settings/providers", {
+        method: "PUT",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ providerId: "openai", apiKey: "sk-demo-should-fail", defaultModel: "gpt-4o-mini" }),
+      }),
+    );
+    expect(saved.status).toBe(403);
+    expect(await saved.json()).toMatchObject({ error: { code: "demo_readonly" } });
+
+    const listed = await GET(new Request("http://local/api/settings/providers", { headers: { cookie } }));
+    const body = (await listed.json()) as { providers: Array<{ isConfigured: boolean; keyHint: string | null }> };
+    expect(body.providers.every((row) => !row.isConfigured && row.keyHint === null)).toBe(true);
+
+    const removed = await DELETE(new Request("http://local/api/settings/providers?providerId=openai", { method: "DELETE", headers: { cookie } }));
+    expect(removed.status).toBe(403);
   });
 });

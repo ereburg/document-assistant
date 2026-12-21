@@ -16,6 +16,7 @@ import { getEnv } from "@/server/config/env";
 import { deliverLead } from "@/server/leads/deliver-lead";
 import { createDemoModel } from "@/server/llm/demo-model";
 import { costRub } from "@/server/llm/pricing";
+import { DemoReadonlyError } from "@/server/byok/store";
 import { resolveChatModel } from "@/server/llm/providers";
 import { sanitizeUpstreamError } from "@/server/llm/sanitize-error";
 import { assertWithinDailyLimit, DailyLimitError, recordUsage } from "@/server/llm/usage";
@@ -104,9 +105,10 @@ export const POST = withApiUser(async (request, user) => {
   let chatModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   if (sources.length > 0) {
     try {
-      chatModel = await resolveChatModel(requestedProfile, userId);
+      chatModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
       if (chatModel.profileId === "demo") chatModel = { ...chatModel, model: createDemoModel(sources) };
     } catch (error) {
+      if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
       const sanitized = sanitizeUpstreamError(error);
       logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
       return jsonError(sanitized.status, sanitized.code, sanitized.message);
@@ -192,6 +194,11 @@ export const POST = withApiUser(async (request, user) => {
         toUIMessageStream<ToolSet, ChatUIMessage>({
           stream: result.stream,
           sendReasoning: false,
+          onError: (error) => {
+            const sanitized = sanitizeUpstreamError(error);
+            logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat stream failed");
+            return sanitized.message;
+          },
           messageMetadata: ({ part }) => {
             if (part.type !== "finish") return undefined;
             const inputTokens = part.totalUsage.inputTokens ?? 0;

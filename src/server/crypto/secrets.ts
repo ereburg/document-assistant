@@ -16,12 +16,17 @@ export type EncryptedSecret = {
   keyVersion: number;
 };
 
+export type DecryptedSecret = {
+  plaintext: string;
+  usedPreviousKey: boolean;
+};
+
 function deriveKey(secret: string) {
   return Buffer.from(hkdfSync("sha256", secret, HKDF_SALT, HKDF_INFO, KEY_BYTES));
 }
 
-function currentVersion() {
-  return previousEncryptionKey() ? 2 : 1;
+export function byokAad(userId: string, providerId: string) {
+  return `${userId}:${providerId}`;
 }
 
 export function keyHintFor(secret: string) {
@@ -30,42 +35,41 @@ export function keyHintFor(secret: string) {
   return `•••${tail || "****"}`;
 }
 
-export function encryptSecret(plaintext: string, secret = encryptionKey()): EncryptedSecret {
+export async function encryptSecret(plaintext: string, aad: string, secret?: string): Promise<EncryptedSecret> {
+  const keyMaterial = secret ?? (await encryptionKey());
   const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv("aes-256-gcm", deriveKey(secret), iv);
+  const cipher = createCipheriv("aes-256-gcm", deriveKey(keyMaterial), iv);
+  cipher.setAAD(Buffer.from(aad, "utf8"));
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const authTag = cipher.getAuthTag();
   return {
     encryptedApiKey: encrypted.toString("base64"),
     iv: iv.toString("base64"),
     authTag: authTag.toString("base64"),
-    keyVersion: secret === previousEncryptionKey() ? 1 : currentVersion(),
+    keyVersion: 1,
   };
 }
 
-function decryptWith(secret: string, payload: EncryptedSecret) {
+function decryptWith(secret: string, payload: EncryptedSecret, aad: string) {
   const iv = Buffer.from(payload.iv, "base64");
   const authTag = Buffer.from(payload.authTag, "base64");
   if (iv.length !== IV_BYTES || authTag.length !== AUTH_TAG_BYTES) {
     throw new Error("invalid_ciphertext");
   }
   const decipher = createDecipheriv("aes-256-gcm", deriveKey(secret), iv);
+  decipher.setAAD(Buffer.from(aad, "utf8"));
   decipher.setAuthTag(authTag);
   const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.encryptedApiKey, "base64")), decipher.final()]);
   return decrypted.toString("utf8");
 }
 
-export function decryptSecret(payload: EncryptedSecret) {
-  const current = encryptionKey();
+export async function decryptSecret(payload: EncryptedSecret, aad: string): Promise<DecryptedSecret> {
+  const current = await encryptionKey();
   try {
-    return decryptWith(current, payload);
+    return { plaintext: decryptWith(current, payload, aad), usedPreviousKey: false };
   } catch (error) {
-    const previous = previousEncryptionKey();
+    const previous = await previousEncryptionKey();
     if (!previous) throw error;
-    return decryptWith(previous, payload);
+    return { plaintext: decryptWith(previous, payload, aad), usedPreviousKey: true };
   }
-}
-
-export function needsReencrypt(payload: EncryptedSecret) {
-  return payload.keyVersion !== currentVersion();
 }
