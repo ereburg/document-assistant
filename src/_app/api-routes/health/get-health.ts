@@ -14,7 +14,7 @@ export async function GET(request: Request) {
       await db.execute(sql`select 1`);
       const extension = await db.execute(sql`select extname from pg_extension where extname = 'vector'`);
       const vector = rowsOf(extension).length > 0;
-      const engine = databaseEngine() ?? "pglite";
+      const engine = databaseEngine() ?? "unknown";
       if (!vector) {
         logger.warn("postgres is up but the vector extension is missing");
         return Response.json({ ok: false, database: "up", vector: false, engine }, { status: 503 });
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       return Response.json({ ok: true, database: "up", vector: true, engine });
     } catch (error) {
       logger.error(safeErrorFields(error), "health check failed");
-      return Response.json({ ok: false, database: "down", vector: false, engine: databaseEngine() ?? null }, { status: 503 });
+      return Response.json({ ok: false, database: "down", vector: false, engine: databaseEngine() ?? "unknown" }, { status: 503 });
     }
   });
 }

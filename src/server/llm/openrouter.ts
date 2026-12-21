@@ -71,8 +71,10 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
         lastError = error;
       } catch (error) {
         clearTimeout(timer);
+        if (init?.signal?.aborted) throw error;
         lastError = error;
-        if (!isRetryableUpstream(error) || model === models.at(-1) || Date.now() >= deadline) throw error;
+        const timedOut = controller.signal.aborted;
+        if ((!timedOut && !isRetryableUpstream(error)) || model === models.at(-1) || Date.now() >= deadline) throw error;
       }
     }
     throw lastError instanceof Error ? lastError : new UpstreamHttpError(503);

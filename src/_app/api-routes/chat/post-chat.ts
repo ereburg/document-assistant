@@ -81,6 +81,16 @@ export const POST = withApiUser(async (request, user) => {
   const requestedProfile =
     typeof payload.profileId === "string" ? payload.profileId : typeof payload.provider === "string" ? payload.provider : null;
 
+  let resolvedModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
+  try {
+    resolvedModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
+  } catch (error) {
+    if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
+    const sanitized = sanitizeUpstreamError(error);
+    logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
+    return jsonError(sanitized.status, sanitized.code, sanitized.message);
+  }
+
   let sources: Awaited<ReturnType<typeof retrieve>>["sources"] = [];
   let retrievalMs = 0;
   let modelForLog: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
@@ -90,7 +100,6 @@ export const POST = withApiUser(async (request, user) => {
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
     onError: (error) => {
-      if (error instanceof DemoReadonlyError) return "Демо-аккаунт не может использовать свои ключи.";
       const sanitized = sanitizeUpstreamError(error);
       logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat stream failed");
       return sanitized.message;
@@ -100,27 +109,30 @@ export const POST = withApiUser(async (request, user) => {
         const found = await retrieve(question, userId, "hybrid", documentId);
         sources = found.sources;
         retrievalMs = found.latencyMs;
-        await recordUsage({
-          userId,
-          kind: "embed",
-          provider: found.provider,
-          model: found.model,
-          inputTokens: found.embeddingTokens,
-          outputTokens: 0,
-          latencyMs: found.latencyMs,
-          requestId,
-        });
+        try {
+          await recordUsage({
+            userId,
+            kind: "embed",
+            provider: found.provider,
+            model: found.model,
+            inputTokens: found.embeddingTokens,
+            outputTokens: 0,
+            latencyMs: found.latencyMs,
+            requestId,
+          });
+        } catch (error) {
+          logger.warn({ ...safeErrorFields(error), requestId }, "embedding usage was not recorded");
+        }
       } catch (error) {
         logger.error({ ...safeErrorFields(error), requestId }, "retrieval failed");
         throw new Error("Не удалось выполнить поиск по документам.");
       }
 
-      let chatModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
-      if (sources.length > 0) {
-        chatModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
-        if (chatModel.profileId === "demo") chatModel = { ...chatModel, model: createDemoModel(sources) };
+      let chatModel = resolvedModel;
+      if (sources.length > 0 && chatModel?.profileId === "demo") {
+        chatModel = { ...chatModel, model: createDemoModel(sources) };
       }
-      modelForLog = chatModel;
+      modelForLog = sources.length === 0 ? null : chatModel;
       logger.info(
         {
           requestId,

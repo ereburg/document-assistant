@@ -13,6 +13,7 @@ import { embeddedMigrations } from "./embedded-migrations";
 import { cleanupExpiredDemoUsersIfDue } from "@/server/auth/demo-user";
 import { seedDemoCorpus } from "@/server/ingest/seed-demo";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { resetEnvCache } from "@/server/config/env";
 import { clearPool, getPool, postgresPoolConfig, setPool } from "./client";
 
@@ -165,11 +166,23 @@ async function drizzleMigrationCount(pool: pg.Pool) {
 
 async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
   const client = await pool.connect();
+  const deadline = Date.now() + 10_000;
   try {
-    await client.query("select pg_advisory_lock($1)", [MIGRATION_LOCK]);
+    await client.query("set statement_timeout = 10000");
+    let locked = false;
+    while (Date.now() < deadline) {
+      const result = await client.query<{ locked: boolean }>("select pg_try_advisory_lock($1) as locked", [MIGRATION_LOCK]);
+      if (result.rows[0]?.locked) {
+        locked = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (!locked) throw new Error("migration lock timeout");
     await work();
   } finally {
     await client.query("select pg_advisory_unlock($1)", [MIGRATION_LOCK]).catch(() => undefined);
+    await client.query("set statement_timeout = 0").catch(() => undefined);
     client.release();
   }
 }
@@ -247,11 +260,10 @@ async function prepare() {
       logger.info({ engine: "postgres" }, "database ready");
       logger.info("migrations applied");
       try {
-        await seedDemoCorpus();
+        await withTimeout(seedDemoCorpus(), 8_000);
         logger.info("demo corpus seeded");
       } catch (error) {
-        logger.error("demo corpus seed failed");
-        if (productionPostgresRequired(configured)) throw error;
+        logger.error(safeErrorFields(error), "demo corpus seed failed");
       }
       await cleanupExpiredDemoUsersIfDue();
       return;
