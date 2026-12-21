@@ -3,7 +3,7 @@ import "server-only";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { ensureDemoUser } from "@/server/auth/demo-user";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
@@ -44,9 +44,13 @@ async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>>
 }
 
 export async function seedDemoCorpus() {
+  const db = getDb();
+  const ready = await db.execute(sql`select count(*)::int as count from documents where is_demo_corpus = true and status = 'ready'`);
+  const readyCount = Number((ready.rows?.[0] as { count?: number } | undefined)?.count ?? 0);
+  if (readyCount >= demoDocuments.length) return;
+
   const demoUser = await ensureDemoUser();
   const files = await demoCorpus();
-  const db = getDb();
   for (const file of files) {
     const [existing] = await db
       .select({ id: documents.id, status: documents.status })

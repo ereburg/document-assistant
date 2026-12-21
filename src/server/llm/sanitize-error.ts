@@ -60,7 +60,12 @@ export function classifyUpstreamError(error: unknown): UpstreamErrorCode {
   if (status === 429 || /rate.?limit|too many requests|quota/.test(text)) return "rate_limited";
   if (status === 401 || status === 403 || /invalid.?key|unauthorized|forbidden|ключ не принят/.test(text)) return "invalid_key";
   if (status === 413 || /context.?length|too long|maximum context/.test(text)) return "context_too_long";
-  if (status === 502 || status === 503 || status === 504 || /unavailable|timeout|econnreset|fetch failed/.test(text)) {
+  if (
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    /unavailable|timeout|econnreset|fetch failed|aborterror|timeouterror|aborted/.test(text)
+  ) {
     return "provider_unavailable";
   }
   return "request_failed";

@@ -34,16 +34,23 @@ async function readErrorStatus(response: Response) {
   return response.status;
 }
 
+const CHAT_ATTEMPT_TIMEOUT_MS = 9_000;
+const CHAT_CHAIN_BUDGET_MS = 22_000;
+
 export async function openRouterChatFetch(models: string[], apiKey = platformKey()): Promise<typeof fetch> {
   return (async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const originalBody = typeof init?.body === "string" ? init.body : undefined;
+    const deadline = Date.now() + CHAT_CHAIN_BUDGET_MS;
     let lastError: unknown;
     for (const model of models) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(CHAT_ATTEMPT_TIMEOUT_MS, remaining));
       try {
         const body = originalBody ? rewriteModel(originalBody, model) : originalBody;
-        const timeout = AbortSignal.timeout(30_000);
-        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+        const signal = init?.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
         const response = await fetch(url, {
           ...init,
           body,
@@ -53,6 +60,7 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
             ...platformHeaders(apiKey),
           },
         });
+        clearTimeout(timer);
         if (response.ok) return response;
         await response.body?.cancel().catch(() => undefined);
         const status = await readErrorStatus(response);
@@ -62,8 +70,9 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
         }
         lastError = error;
       } catch (error) {
+        clearTimeout(timer);
         lastError = error;
-        if (!isRetryableUpstream(error) || model === models.at(-1)) throw error;
+        if (!isRetryableUpstream(error) || model === models.at(-1) || Date.now() >= deadline) throw error;
       }
     }
     throw lastError instanceof Error ? lastError : new UpstreamHttpError(503);
@@ -85,7 +94,7 @@ export async function openRouterEmbeddings(texts: string[], model: string, apiKe
     method: "POST",
     headers: platformHeaders(apiKey),
     body: JSON.stringify({ model, input: texts }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(4_000),
   });
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);

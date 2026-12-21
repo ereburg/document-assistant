@@ -11,14 +11,29 @@ const globalForDb = globalThis as typeof globalThis & {
   documentAssistantPool?: pg.Pool;
 };
 
+export function postgresPoolConfig(connectionString: string): pg.PoolConfig {
+  return {
+    connectionString,
+    max: 5,
+    connectionTimeoutMillis: 8_000,
+    idleTimeoutMillis: 20_000,
+  };
+}
+
 export function setPool(pool: pg.Pool) {
   globalForDb.documentAssistantPool = pool;
+}
+
+export function clearPool() {
+  const pool = globalForDb.documentAssistantPool;
+  globalForDb.documentAssistantPool = undefined;
+  void pool?.end().catch(() => undefined);
 }
 
 export function getPool() {
   if (!globalForDb.documentAssistantPool) {
     const env = getEnv();
-    globalForDb.documentAssistantPool = new pg.Pool({ connectionString: env.DATABASE_URL });
+    globalForDb.documentAssistantPool = new pg.Pool(postgresPoolConfig(env.DATABASE_URL));
   }
   return globalForDb.documentAssistantPool;
 }
