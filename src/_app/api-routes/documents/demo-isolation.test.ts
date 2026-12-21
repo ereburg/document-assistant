@@ -1,0 +1,163 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DELETE as deleteDocument } from "./delete-document";
+import { GET as getDocument } from "./get-document";
+import { GET as listDocuments } from "./list-documents";
+import { GET as getChat } from "../chats/get-chat";
+import { POST as demoLogin } from "../auth/demo-login";
+import { ensureDatabase } from "@/server/db/bootstrap";
+import { getDb } from "@/server/db/client";
+import { DEMO_USER_ID } from "@/server/db/constants";
+import { chats, documents, user } from "@/server/db/schema";
+import { getAuth } from "@/server/auth/auth";
+import { cleanupExpiredDemoUsers } from "@/server/auth/demo-user";
+import { resetEnvCache } from "@/server/config/env";
+import { readUpload, saveUpload } from "@/server/ingest/storage";
+
+function cookieHeader(responseHeaders: Headers) {
+  return responseHeaders
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .filter(Boolean)
+    .join("; ");
+}
+
+async function loginDemo(ip: string) {
+  const response = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": ip } }));
+  expect(response.status).toBe(200);
+  const cookie = cookieHeader(response.headers);
+  const session = await (await getAuth()).api.getSession({ headers: new Headers({ cookie }) });
+  expect(session?.user.id).toBeTruthy();
+  expect(session?.user.isDemo).toBe(true);
+  return { cookie, userId: session!.user.id };
+}
+
+describe("temporary demo accounts", () => {
+  beforeAll(async () => {
+    delete process.env.DATABASE_URL;
+    process.env.DA_PGLITE_DIR = "memory://";
+    process.env.EMBEDDING_PROVIDER = "local";
+    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_URL = "http://local";
+    resetEnvCache();
+    await ensureDatabase();
+  }, 60_000);
+
+  afterAll(() => {
+    resetEnvCache();
+  });
+
+  it("gives each demo login its own user and hides the other visitor's files and chats", async () => {
+    const first = await loginDemo("203.0.113.41");
+    const second = await loginDemo("203.0.113.42");
+    expect(first.userId).not.toBe(second.userId);
+    expect(first.userId).not.toBe(DEMO_USER_ID);
+    expect(second.userId).not.toBe(DEMO_USER_ID);
+
+    const documentId = crypto.randomUUID();
+    const chatId = crypto.randomUUID();
+    const db = getDb();
+    await db.insert(documents).values({
+      id: documentId,
+      userId: first.userId,
+      isDemoCorpus: false,
+      title: "first-demo-secret.md",
+      mime: "text/markdown",
+      sizeBytes: 12,
+      status: "ready",
+    });
+    await db.insert(chats).values({
+      id: chatId,
+      externalId: "first-demo-chat",
+      userId: first.userId,
+      title: "Чат первого демо",
+    });
+
+    const foreignDocument = await getDocument(new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: second.cookie } }), {
+      params: Promise.resolve({ id: documentId }),
+    });
+    expect(foreignDocument.status).toBe(404);
+
+    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: second.cookie } }));
+    const body = (await listed.json()) as { documents: Array<{ id: string; title: string }> };
+    expect(body.documents.some((row) => row.id === documentId || row.title === "first-demo-secret.md")).toBe(false);
+
+    const foreignChat = await getChat(new Request("http://local/api/chats/first-demo-chat", { headers: { cookie: second.cookie } }), {
+      params: Promise.resolve({ id: "first-demo-chat" }),
+    });
+    expect(foreignChat.status).toBe(404);
+
+    await db.delete(documents).where(eq(documents.id, documentId));
+    await db.delete(chats).where(eq(chats.id, chatId));
+  });
+
+  it("shows clinic documents to both demo users and refuses delete", async () => {
+    const first = await loginDemo("203.0.113.43");
+    const second = await loginDemo("203.0.113.44");
+    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: first.cookie } }));
+    const body = (await listed.json()) as { documents: Array<{ id: string; demo: boolean; title: string }> };
+    const clinic = body.documents.find((row) => row.demo);
+    expect(clinic?.id).toBeTruthy();
+
+    const visible = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
+      params: Promise.resolve({ id: clinic!.id }),
+    });
+    expect(visible.status).toBe(200);
+
+    const removed = await deleteDocument(new Request(`http://local/api/documents/${clinic!.id}`, { method: "DELETE", headers: { cookie: first.cookie } }), {
+      params: Promise.resolve({ id: clinic!.id }),
+    });
+    expect(removed.status).toBe(403);
+
+    const stillThere = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
+      params: Promise.resolve({ id: clinic!.id }),
+    });
+    expect(stillThere.status).toBe(200);
+  });
+
+  it("removes expired demo accounts together with their uploads and chats", async () => {
+    const expiredId = `demo-${crypto.randomUUID()}`;
+    const documentId = crypto.randomUUID();
+    const chatId = crypto.randomUUID();
+    const db = getDb();
+    await db.insert(user).values({
+      id: expiredId,
+      name: "Демо-аккаунт",
+      email: `${expiredId}@demo.document-assistant.local`,
+      emailVerified: true,
+      role: "user",
+      isDemo: true,
+      createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+    });
+    await saveUpload(documentId, new TextEncoder().encode("expired demo file"));
+    await db.insert(documents).values({
+      id: documentId,
+      userId: expiredId,
+      isDemoCorpus: false,
+      title: "expired.md",
+      mime: "text/markdown",
+      sizeBytes: 16,
+      status: "ready",
+    });
+    await db.insert(chats).values({
+      id: chatId,
+      externalId: "expired-demo-chat",
+      userId: expiredId,
+      title: "Протухший чат",
+    });
+
+    const removed = await cleanupExpiredDemoUsers();
+    expect(removed).toBeGreaterThan(0);
+
+    const [gone] = await db.select({ id: user.id }).from(user).where(eq(user.id, expiredId));
+    expect(gone).toBeUndefined();
+    const [document] = await db.select({ id: documents.id }).from(documents).where(eq(documents.id, documentId));
+    expect(document).toBeUndefined();
+    const [chat] = await db.select({ id: chats.id }).from(chats).where(eq(chats.id, chatId));
+    expect(chat).toBeUndefined();
+    await expect(readUpload(documentId)).rejects.toThrow();
+
+    const [corpusOwner] = await db.select({ id: user.id }).from(user).where(eq(user.id, DEMO_USER_ID));
+    expect(corpusOwner?.id).toBe(DEMO_USER_ID);
+  });
+});

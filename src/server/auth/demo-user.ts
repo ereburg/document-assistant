@@ -1,19 +1,31 @@
 import "server-only";
 
-import { hkdfSync } from "node:crypto";
+import { hkdfSync, randomBytes } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, ne } from "drizzle-orm";
 import { DEMO_USER_EMAIL, DEMO_USER_ID, DEMO_USER_NAME } from "@/server/db/constants";
 import { getDb } from "@/server/db/client";
-import { account, user } from "@/server/db/schema";
+import { account, documents, user } from "@/server/db/schema";
+import { deleteUpload } from "@/server/ingest/storage";
 import { betterAuthSecret } from "./secret";
+
+export const DEMO_ACCOUNT_TTL_MS = 24 * 60 * 60 * 1000;
+
+const TEMP_DEMO_EMAIL = /^demo-[0-9a-f-]{36}@demo\.document-assistant\.local$/;
+
+let cleanupDueAt = 0;
 
 export function demoUserEmail() {
   return process.env.DEMO_USER_EMAIL?.trim() || DEMO_USER_EMAIL;
 }
 
 export function isDemoAccountEmail(email: string) {
-  return email.trim().toLowerCase() === demoUserEmail().toLowerCase();
+  const normalized = email.trim().toLowerCase();
+  return normalized === demoUserEmail().toLowerCase() || TEMP_DEMO_EMAIL.test(normalized);
+}
+
+export function demoAccountExpired(createdAt: Date, now = new Date()) {
+  return now.getTime() - createdAt.getTime() >= DEMO_ACCOUNT_TTL_MS;
 }
 
 function configuredDemoPassword() {
@@ -91,4 +103,63 @@ export async function ensureDemoUser() {
   }
 
   return { id: DEMO_USER_ID, email: resolvedEmail };
+}
+
+export async function createTemporaryDemoUser() {
+  const id = `demo-${crypto.randomUUID()}`;
+  const email = `${id}@demo.document-assistant.local`;
+  const password = randomBytes(32).toString("base64url");
+  const db = getDb();
+  await db.insert(user).values({
+    id,
+    name: DEMO_USER_NAME,
+    email,
+    emailVerified: true,
+    role: "user",
+    isDemo: true,
+  });
+  await db.insert(account).values({
+    id: crypto.randomUUID(),
+    accountId: id,
+    providerId: "credential",
+    userId: id,
+    password: await hashPassword(password),
+  });
+  return { id, email, password };
+}
+
+export async function cleanupExpiredDemoUsers(now = new Date()) {
+  const cutoff = new Date(now.getTime() - DEMO_ACCOUNT_TTL_MS);
+  const db = getDb();
+  const expired = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.isDemo, true), ne(user.id, DEMO_USER_ID), lt(user.createdAt, cutoff)));
+
+  for (const row of expired) {
+    const uploads = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(and(eq(documents.userId, row.id), eq(documents.isDemoCorpus, false)));
+    for (const upload of uploads) await deleteUpload(upload.id);
+    await db.delete(user).where(eq(user.id, row.id));
+  }
+  return expired.length;
+}
+
+export async function cleanupExpiredDemoUsersIfDue(now = new Date()) {
+  if (now.getTime() < cleanupDueAt) return 0;
+  cleanupDueAt = now.getTime() + 60_000;
+  return cleanupExpiredDemoUsers(now);
+}
+
+export async function temporaryDemoExpired(userId: string, now = new Date()) {
+  if (userId === DEMO_USER_ID) return false;
+  const [row] = await getDb()
+    .select({ createdAt: user.createdAt, isDemo: user.isDemo })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (!row?.isDemo) return false;
+  return demoAccountExpired(row.createdAt, now);
 }

@@ -1,6 +1,6 @@
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getAuth } from "@/server/auth/auth";
-import { demoUserEmail, demoUserPassword, ensureDemoUser } from "@/server/auth/demo-user";
+import { cleanupExpiredDemoUsersIfDue, createTemporaryDemoUser } from "@/server/auth/demo-user";
 import { runDemoCredentialSignIn } from "@/server/auth/demo-sign-in-gate";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
@@ -20,12 +20,13 @@ export async function POST(request: Request) {
       await ensureDatabase();
       const limited = await takeRateLimit(addressRateSubject(request.headers), "auth_demo");
       if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
-      const demo = await ensureDemoUser();
+      await cleanupExpiredDemoUsersIfDue();
+      const demo = await createTemporaryDemoUser();
       const signedIn = await runDemoCredentialSignIn(async () =>
         (await getAuth()).api.signInEmail({
           body: {
             email: demo.email,
-            password: await demoUserPassword(),
+            password: demo.password,
           },
           headers: request.headers,
           asResponse: true,
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
         ok: true,
         user: {
           name: payload?.user?.name ?? "Демо-аккаунт",
-          email: payload?.user?.email ?? demoUserEmail(),
+          email: payload?.user?.email ?? demo.email,
           isDemo: true,
         },
       });

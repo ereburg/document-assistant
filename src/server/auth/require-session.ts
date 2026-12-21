@@ -3,6 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 import type { SessionUserDto } from "@/entities/session";
 import { ensureDatabase } from "@/server/db/bootstrap";
+import { cleanupExpiredDemoUsersIfDue, temporaryDemoExpired } from "./demo-user";
 import { getAuth } from "./auth";
 
 export type SessionUser = SessionUserDto;
@@ -32,6 +33,8 @@ export async function getSessionUser(source?: Headers | Request): Promise<Sessio
   const requestHeaders = source instanceof Request ? source.headers : (source ?? (await headers()));
   const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
   if (!session?.user) return null;
+  await cleanupExpiredDemoUsersIfDue();
+  if (await temporaryDemoExpired(session.user.id)) return null;
   return asSessionUser(session.user);
 }
 
