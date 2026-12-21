@@ -19,7 +19,7 @@ import { credentialsForRequest } from "@/entities/llm-provider/model/settings-st
 import { LlmSettingsButton } from "@/features/llm-settings";
 import { ModelPicker, readDocumentScope, readProviderId } from "@/features/select-model";
 import { NewChatButton } from "@/features/new-chat";
-import { useUploadDocument } from "@/features/upload-document";
+import { UploadBusy, useUploadDocument } from "@/features/upload-document";
 import { ChatComposer } from "@/widgets/chat-composer";
 import { ChatThread } from "@/widgets/chat-thread";
 import { SourceViewer } from "@/widgets/source-viewer";
@@ -200,11 +200,15 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
       documents={documents}
       onSubmit={() => ask(input)}
       onStop={() => chat.stop()}
+      uploading={upload.busy}
       onAttach={(file) => {
+        if (upload.busy) return;
         setNotice(null);
         void upload
-          .mutateAsync({ file })
-          .then(() => setNotice("Файл принят и ставится в очередь."))
+          .uploadFile(file)
+          .then((result) => {
+            if (result) setNotice("Файл принят и ставится в очередь.");
+          })
           .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Не удалось загрузить файл"));
       }}
     />
@@ -226,7 +230,10 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
             </div>
             <h2 className="text-center text-[30px] leading-9 font-semibold tracking-[-0.02em] md:text-[30px]">Спросите по вашим документам</h2>
             <p className="mt-2 max-w-md text-center text-sm text-muted-foreground">Ответ со ссылками на фрагменты, по которым его можно проверить.</p>
-            <div className="mt-6 w-full max-w-3xl">{composer}</div>
+            <div className="mt-6 w-full max-w-3xl">
+              {upload.busy ? <UploadBusy className="mb-2" showProgress /> : null}
+              {composer}
+            </div>
             <div className="mt-4 flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
               {suggestions.map((suggestion) => {
                 const Icon = suggestion.icon;
@@ -263,6 +270,7 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
             </div>
             <div className="shrink-0 bg-gradient-to-t from-background via-background to-transparent px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
               <div className="mx-auto w-full max-w-3xl">
+                {upload.busy ? <UploadBusy className="mb-2" showProgress /> : null}
                 {notice ? <p className="mb-2 text-sm text-muted-foreground">{notice}</p> : null}
                 {composer}
               </div>
