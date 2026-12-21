@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import { documentKind, documentStatusText, documentStatusVariant, isProcessingStatus, useDocumentsQuery } from "@/entities/document";
 import type { DocumentDto } from "@/entities/document/model/types";
 import { DeleteDocumentDialog, useDeleteDocument, useRetryDocument } from "@/features/delete-document";
-import { useUploadDocument } from "@/features/upload-document";
+import { UploadBusy, useUploadDocument } from "@/features/upload-document";
+import { Spinner } from "@/shared/ui/spinner";
 import { formatBytes, formatWhen } from "@/shared/config/limits";
 import { routes } from "@/shared/config/routes";
 import { Badge } from "@/shared/ui/badge";
@@ -32,21 +33,18 @@ export function DocumentsPage() {
   const rows = documentsQuery.data ?? null;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
-  const [progress, setProgress] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DocumentDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const error = actionError ?? (documentsQuery.error instanceof Error ? documentsQuery.error.message : documentsQuery.error ? "Не удалось загрузить список документов" : null);
 
   async function send(file: File) {
+    if (upload.busy) return;
     setActionError(null);
-    setProgress(0);
     try {
-      await upload.mutateAsync({ file, onProgress: setProgress });
+      await upload.uploadFile(file);
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : "Не удалось загрузить файл");
-    } finally {
-      setProgress(null);
     }
   }
 
@@ -75,22 +73,29 @@ export function DocumentsPage() {
             <h1 className="text-2xl leading-8 font-semibold tracking-[-0.015em]">Документы</h1>
             <p className="mt-1 text-sm text-muted-foreground">База знаний, по которой ассистент отвечает и ставит ссылки на фрагменты.</p>
           </div>
-          <Button asChild>
-            <label>
-              <Upload data-icon="inline-start" />
-              Загрузить файл
-              <input
-                className="sr-only"
-                type="file"
-                accept=".pdf,.docx,.md,.markdown,application/pdf"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void send(file);
-                }}
-              />
-            </label>
-          </Button>
+          {upload.busy ? (
+            <Button type="button" disabled>
+              <Spinner data-icon="inline-start" aria-hidden />
+              Загрузка файла…
+            </Button>
+          ) : (
+            <Button asChild>
+              <label>
+                <Upload data-icon="inline-start" />
+                Загрузить файл
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept=".pdf,.docx,.md,.markdown,application/pdf"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void send(file);
+                  }}
+                />
+              </label>
+            </Button>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-4">
@@ -110,12 +115,16 @@ export function DocumentsPage() {
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
+            if (upload.busy) return;
             const file = event.dataTransfer.files[0];
             if (file) void send(file);
           }}
         >
-          <p className="text-sm text-muted-foreground">Перетащите файлы сюда. PDF, DOCX или Markdown, до 10 МБ каждый.</p>
-          {progress != null ? <Progress value={progress * 100} className="w-40" aria-label="Загрузка файла" /> : null}
+          {upload.busy ? (
+            <UploadBusy className="w-full" showProgress />
+          ) : (
+            <p className="text-sm text-muted-foreground">Перетащите файлы сюда. PDF, DOCX или Markdown, до 10 МБ каждый.</p>
+          )}
         </div>
 
         {error ? (
@@ -157,21 +166,28 @@ export function DocumentsPage() {
               <EmptyDescription>Загрузите правила, тариф или заметку. Демо-корпус клиники «Северная» уже в поиске, если база успела проиндексироваться.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button asChild>
-                <label>
-                  Выбрать файл
-                  <input
-                    className="sr-only"
-                    type="file"
-                    accept=".pdf,.docx,.md,.markdown,application/pdf"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = "";
-                      if (file) void send(file);
-                    }}
-                  />
-                </label>
-              </Button>
+              {upload.busy ? (
+                <Button type="button" disabled>
+                  <Spinner data-icon="inline-start" aria-hidden />
+                  Загрузка файла…
+                </Button>
+              ) : (
+                <Button asChild>
+                  <label>
+                    Выбрать файл
+                    <input
+                      className="sr-only"
+                      type="file"
+                      accept=".pdf,.docx,.md,.markdown,application/pdf"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) void send(file);
+                      }}
+                    />
+                  </label>
+                </Button>
+              )}
             </EmptyContent>
           </Empty>
         ) : visible.length === 0 ? (

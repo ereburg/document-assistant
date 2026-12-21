@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUp, Files, Paperclip, Square } from "lucide-react";
+import { Spinner } from "@/shared/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import type { DocumentDto } from "@/entities/document/model/types";
 import { setDocumentScope, useDocumentScope } from "@/features/select-model";
@@ -17,6 +18,7 @@ export function ChatComposer({
   busy,
   documents,
   onAttach,
+  uploading = false,
   placeholder = "Спросите по загруженным документам…",
 }: {
   value: string;
@@ -26,6 +28,7 @@ export function ChatComposer({
   busy: boolean;
   documents: DocumentDto[];
   onAttach: (file: File) => void;
+  uploading?: boolean;
   placeholder?: string;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -73,21 +76,27 @@ export function ChatComposer({
         />
       </label>
       <div className="flex items-center gap-1 px-2 pb-2">
-        <Button type="button" variant="ghost" size="icon-sm" className="rounded-full" aria-label="Прикрепить файл" asChild>
-          <label>
-            <Paperclip />
-            <input
-              className="sr-only"
-              type="file"
-              accept=".pdf,.docx,.md,.markdown,application/pdf"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) onAttach(file);
-              }}
-            />
-          </label>
-        </Button>
+        {uploading ? (
+          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full" aria-label="Прикрепить файл" aria-disabled="true" disabled>
+            <Spinner aria-hidden />
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full" aria-label="Прикрепить файл" asChild>
+            <label>
+              <Paperclip />
+              <input
+                className="sr-only"
+                type="file"
+                accept=".pdf,.docx,.md,.markdown,application/pdf"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) onAttach(file);
+                }}
+              />
+            </label>
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="ghost" size="sm" className="h-8 max-w-[220px] rounded-full px-2 font-normal text-muted-foreground">

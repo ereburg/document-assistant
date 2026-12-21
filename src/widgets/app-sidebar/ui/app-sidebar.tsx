@@ -11,7 +11,8 @@ import { documentKind, isProcessingStatus, useDocumentsQuery } from "@/entities/
 import { formatRub, usageKeys, useUsageQuery } from "@/entities/usage";
 import { NewChatButton } from "@/features/new-chat";
 import { ThemeToggle } from "@/features/toggle-theme";
-import { useUploadDocument } from "@/features/upload-document";
+import { finishUploadAfterDocuments, UploadBusy, useUploadDocument } from "@/features/upload-document";
+import { Spinner } from "@/shared/ui/spinner";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator, useSidebar } from "@/shared/ui/sidebar";
@@ -47,6 +48,7 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
   const documentsQuery = useDocumentsQuery();
   const usageQuery = useUsageQuery(1);
   const upload = useUploadDocument();
+  const uploading = upload.busy;
   const chats = chatsQuery.data ?? [];
   const documents = documentsQuery.data ?? [];
   const usage = usageQuery.data ?? null;
@@ -61,6 +63,10 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
     }
     wasProcessing.current = processing;
   }, [processing, queryClient]);
+
+  useEffect(() => {
+    if (pathname.startsWith(routes.documents)) finishUploadAfterDocuments();
+  }, [pathname]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -161,28 +167,41 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
                 </SidebarMenuItem>
               ))}
               <SidebarMenuItem>
-                <SidebarMenuButton asChild className="h-8 text-muted-foreground">
-                  <label>
-                    <Upload />
-                    <span>Загрузить файл</span>
-                    <input
-                      className="sr-only"
-                      type="file"
-                      accept=".pdf,.docx,.md,.markdown,application/pdf"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = "";
-                        if (!file) return;
-                        void upload
-                          .mutateAsync({ file })
-                          .then(() => router.push(routes.documents))
-                          .catch((error: unknown) => setUploadError(error instanceof Error ? error.message : "Не удалось загрузить файл"));
-                      }}
-                    />
-                  </label>
-                </SidebarMenuButton>
+                {uploading ? (
+                  <SidebarMenuButton type="button" className="h-8 text-muted-foreground" aria-disabled="true" disabled>
+                    <Spinner aria-hidden />
+                    <span>Загрузка файла…</span>
+                  </SidebarMenuButton>
+                ) : (
+                  <SidebarMenuButton asChild className="h-8 text-muted-foreground">
+                    <label>
+                      <Upload />
+                      <span>Загрузить файл</span>
+                      <input
+                        className="sr-only"
+                        type="file"
+                        accept=".pdf,.docx,.md,.markdown,application/pdf"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (!file || upload.busy) return;
+                          setUploadError(null);
+                          void upload
+                            .uploadFile(file, { awaitDocuments: true })
+                            .then((result) => {
+                              if (!result) return;
+                              if (pathname.startsWith(routes.documents)) finishUploadAfterDocuments();
+                              router.push(routes.documents);
+                            })
+                            .catch((error: unknown) => setUploadError(error instanceof Error ? error.message : "Не удалось загрузить файл"));
+                        }}
+                      />
+                    </label>
+                  </SidebarMenuButton>
+                )}
               </SidebarMenuItem>
             </SidebarMenu>
+            {uploading ? <UploadBusy className="px-3 pt-1" /> : null}
             {uploadError ? <p className="px-3 pt-1 text-xs text-destructive">{uploadError}</p> : null}
           </SidebarGroupContent>
         </SidebarGroup>

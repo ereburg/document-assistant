@@ -69,6 +69,97 @@ test("accepts a 5 MB PDF and rejects oversized or unsupported uploads over HTTP"
   expect(await unsupported.json()).toMatchObject({ error: { message: "Нужен PDF, DOCX или Markdown до 10 МБ" } });
 });
 
+async function holdDocumentUpload(page: import("@playwright/test").Page) {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/documents", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    await held;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ id: "held-upload", status: "queued" }),
+    });
+  });
+  return () => release?.();
+}
+
+test("shows an immediate loading state while a sidebar PDF upload is in flight", async ({ page }) => {
+  const release = await holdDocumentUpload(page);
+  await page.goto("/chat");
+  await expect(page.getByRole("heading", { name: "Спросите по вашим документам" })).toBeVisible();
+
+  await page.locator('input[type="file"]').first().setInputFiles(path.join(fixtures, "small.pdf"));
+
+  const status = page.getByRole("status", { name: "Загрузка файла" }).first();
+  await expect(status).toBeVisible();
+  await expect(status).toContainText("Загрузка файла");
+  await expect(status).toContainText("small.pdf");
+  await expect(page).toHaveURL(/\/chat$/);
+
+  const sidebarUpload = page.locator("[data-sidebar='menu-button']").filter({ hasText: "Загрузка файла" });
+  await expect(sidebarUpload).toHaveAttribute("aria-disabled", "true");
+  expect(await sidebarUpload.evaluate((element) => getComputedStyle(element).cursor)).toBe("not-allowed");
+
+  release();
+  await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
+});
+
+test("keeps the documents upload controls busy until the request finishes", async ({ page }) => {
+  const release = await holdDocumentUpload(page);
+  await page.goto("/documents");
+  await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
+
+  await page.locator('input[type="file"]').nth(1).setInputFiles(path.join(fixtures, "small.pdf"));
+
+  const status = page.getByRole("status", { name: "Загрузка файла" }).first();
+  await expect(status).toBeVisible();
+  const uploadButton = page.getByRole("main").getByRole("button", { name: "Загрузка файла" });
+  await expect(uploadButton).toBeDisabled();
+  expect(await uploadButton.evaluate((element) => getComputedStyle(element).cursor)).toBe("not-allowed");
+
+  release();
+  await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
+  await expect(page.locator("[data-slot='button']").filter({ hasText: "Загрузить файл" })).toBeVisible();
+});
+
+test("shows chat attach loading and clears it after an upload error", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/documents", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    await held;
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { message: "Не удалось принять файл. Попробуйте ещё раз." } }),
+    });
+  });
+
+  await page.goto("/chat");
+  await page.locator("[aria-label='Прикрепить файл'] input[type='file']").setInputFiles(path.join(fixtures, "small.pdf"));
+
+  const status = page.getByRole("status", { name: "Загрузка файла" }).first();
+  await expect(status).toBeVisible();
+  await expect(page.locator("[aria-label='Прикрепить файл']")).toHaveAttribute("aria-disabled", "true");
+
+  release?.();
+  await expect(page.getByText("Не удалось принять файл. Попробуйте ещё раз.")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
+  await expect(page.locator("[aria-label='Прикрепить файл']")).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("switches between documents and expenses without a loading skeleton", async ({ page }) => {
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
