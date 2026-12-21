@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/shared/lib/cn"
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
 
 function Collapsible({
@@ -9,11 +10,13 @@ function Collapsible({
 }
 
 function CollapsibleTrigger({
+  className,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
   return (
     <CollapsiblePrimitive.CollapsibleTrigger
       data-slot="collapsible-trigger"
+      className={cn("cursor-pointer disabled:cursor-not-allowed", className)}
       {...props}
     />
   )

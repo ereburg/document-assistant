@@ -157,6 +157,92 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+/* Tailwind v4 Preflight leaves buttons on cursor: default. Restore pointer for enabled controls. */
+@layer base {
+  :where(
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="combobox"],
+    [role="treeitem"],
+    a[href],
+    summary,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    input[type="image"],
+    input[type="color"],
+    input[type="range"],
+    select,
+    label:has(input[type="file"]),
+    label:has(input[type="checkbox"]),
+    label:has(input[type="radio"]),
+    label:has(button),
+    label:has([role="combobox"]),
+    label:has([role="button"])
+  ):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([data-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :where(
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="combobox"],
+    [role="treeitem"],
+    summary,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    input[type="image"],
+    input[type="color"],
+    input[type="range"],
+    input[type="text"],
+    input[type="password"],
+    input[type="search"],
+    input[type="email"],
+    input[type="url"],
+    input[type="tel"],
+    input[type="number"],
+    input:not([type]),
+    select,
+    textarea
+  ):is(:disabled, [aria-disabled="true"], [data-disabled], [data-disabled="true"]) {
+    cursor: not-allowed;
+  }
+
+  :where(
+    label:has(input:disabled),
+    label:has(select:disabled),
+    label:has(textarea:disabled),
+    label:has(button:disabled),
+    label:has([aria-disabled="true"]),
+    label:has([data-disabled])
+  ) {
+    cursor: not-allowed;
+  }
+}
+
 form[data-composer] textarea,
 form[data-composer] textarea:focus,
 form[data-composer] textarea:focus-visible {
