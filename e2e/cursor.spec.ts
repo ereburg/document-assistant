@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { loginAsDemo } from "./login";
 
 async function cursorOf(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -15,6 +16,7 @@ async function expectPointer(locator: Locator) {
 
 test.describe("interactive cursors", () => {
   test("chat controls use pointer, text, and not-allowed cursors", async ({ page }) => {
+    await loginAsDemo(page);
     await page.goto("/chat");
     await expect(page.getByRole("heading", { name: "Спросите по вашим документам" })).toBeVisible();
 
@@ -59,6 +61,7 @@ test.describe("interactive cursors", () => {
   });
 
   test("documents and expenses controls use pointer and text cursors", async ({ page }) => {
+    await loginAsDemo(page);
     await page.goto("/documents");
     await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
 
@@ -80,6 +83,7 @@ test.describe("interactive cursors", () => {
   });
 
   test("enabled send button uses pointer after typing", async ({ page }) => {
+    await loginAsDemo(page);
     await page.goto("/chat");
     const input = page.getByRole("textbox", { name: "Вопрос" });
     await input.fill("тест");

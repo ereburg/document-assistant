@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
-import { DEMO_SESSION_ID } from "@/server/db/constants";
+import { ensureDemoUser } from "@/server/auth/demo-user";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
 import { demoDocuments, type DemoDocument } from "./demo-sources";
@@ -41,13 +41,14 @@ async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>>
 }
 
 export async function seedDemoCorpus() {
+  const demoUser = await ensureDemoUser();
   const files = await demoCorpus();
   const db = getDb();
   for (const file of files) {
     const ready = await db
       .select({ id: documents.id })
       .from(documents)
-      .where(and(eq(documents.sessionId, DEMO_SESSION_ID), eq(documents.title, file.name), eq(documents.status, "ready")));
+      .where(and(eq(documents.userId, demoUser.id), eq(documents.isDemoCorpus, true), eq(documents.title, file.name), eq(documents.status, "ready")));
     if (ready.length > 0) continue;
 
     const bytes = file.bytes;
@@ -57,7 +58,8 @@ export async function seedDemoCorpus() {
     await saveUpload(id, bytes);
     await db.insert(documents).values({
       id,
-      sessionId: DEMO_SESSION_ID,
+      userId: demoUser.id,
+      isDemoCorpus: true,
       title: file.name,
       mime: detected.mime,
       sizeBytes: bytes.byteLength,

@@ -5,6 +5,7 @@ import { withRequest } from "@/server/observability/request-context";
 import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { z } from "zod";
 import { jsonError } from "../lib/json-error";
+import { requireApiUser } from "../lib/require-api-user";
 
 const bodySchema = z.object({
   provider: z.enum(providerIds),
@@ -13,6 +14,8 @@ const bodySchema = z.object({
 
 export async function POST(request: Request) {
   return withRequest(request, async () => {
+    const auth = await requireApiUser(request);
+    if (auth.response) return auth.response;
     const budget = takeVisitorBudget(visitorAddressKey(request.headers), "probe");
     if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
     let payload: unknown = null;

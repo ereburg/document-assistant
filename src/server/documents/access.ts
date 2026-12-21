@@ -1,7 +1,6 @@
-import { DEMO_SESSION_ID } from "@/server/db/constants";
-
 export type DocumentAccess = {
-  sessionId: string;
+  userId: string;
+  isDemoCorpus?: boolean;
   status?: string;
 };
 
@@ -13,13 +12,10 @@ const retryMessage = "Повторить можно только свой док
 const missingMessage = "Документ не найден";
 const demoMessage = "Демо-корпус только для чтения.";
 
-export function documentMutationDecision(document: DocumentAccess | null, callerSessionId: string, action: "retry" | "delete"): AccessDecision {
-  if (callerSessionId === DEMO_SESSION_ID) {
-    return { ok: false, status: 403, code: "demo_readonly", message: demoMessage };
-  }
+export function documentMutationDecision(document: DocumentAccess | null, callerUserId: string, action: "retry" | "delete"): AccessDecision {
   if (!document) return { ok: false, status: 404, code: "not_found", message: action === "retry" ? retryMessage : missingMessage };
-  if (document.sessionId === DEMO_SESSION_ID) return { ok: false, status: 403, code: "demo_readonly", message: demoMessage };
-  if (document.sessionId !== callerSessionId) {
+  if (document.isDemoCorpus) return { ok: false, status: 403, code: "demo_readonly", message: demoMessage };
+  if (document.userId !== callerUserId) {
     return { ok: false, status: 404, code: "not_found", message: action === "retry" ? retryMessage : missingMessage };
   }
   if (action === "retry" && document.status !== "failed") {

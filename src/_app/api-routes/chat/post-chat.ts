@@ -31,9 +31,9 @@ import { latestUserText } from "@/server/rag/question";
 import { retrieve } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId, withRequest } from "@/server/observability/request-context";
-import { getSessionId } from "@/server/session/get-session";
 import { addVisitorSpend, assertVisitorSpend, takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
+import { requireApiUser } from "../lib/require-api-user";
 
 function approvalSecret() {
   const env = getEnv();
@@ -74,7 +74,9 @@ export async function POST(request: Request) {
     if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
     const longQuestion = questionTooLong(question);
     if (longQuestion) return jsonError(400, "bad_request", longQuestion);
-    const sessionId = await getSessionId();
+    const auth = await requireApiUser(request);
+    if (auth.response) return auth.response;
+    const userId = auth.user.id;
     const visitorKey = visitorAddressKey(request.headers);
     const budget = takeVisitorBudget(visitorKey, "chat");
     if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
@@ -86,7 +88,7 @@ export async function POST(request: Request) {
       return price;
     };
     try {
-      await assertWithinDailyLimit(sessionId);
+      await assertWithinDailyLimit(userId);
     } catch (error) {
       if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
       throw error;
@@ -95,11 +97,11 @@ export async function POST(request: Request) {
     let sources: Awaited<ReturnType<typeof retrieve>>["sources"] = [];
     let retrievalMs = 0;
     try {
-      const found = await retrieve(question, sessionId, "hybrid", documentId);
+      const found = await retrieve(question, userId, "hybrid", documentId);
       sources = found.sources;
       retrievalMs = found.latencyMs;
       await charge({
-        sessionId,
+        userId,
         kind: "embed",
         provider: found.provider,
         model: found.model,
@@ -172,7 +174,7 @@ export async function POST(request: Request) {
                 execute: async (input) =>
                   deliverLead({
                     ...input,
-                    sessionId,
+                    userId,
                     externalChatId: payload.id as string,
                     requestId,
                   }),
@@ -221,7 +223,7 @@ export async function POST(request: Request) {
           const outputTokens = assistant?.metadata?.outputTokens ?? 0;
           if (modelForLog && (inputTokens > 0 || outputTokens > 0 || wasAborted)) {
             await charge({
-              sessionId,
+              userId,
               kind: "chat",
               provider: modelForLog.providerId,
               model: modelForLog.modelId,
@@ -233,7 +235,7 @@ export async function POST(request: Request) {
           }
           await persistChat({
             externalId: payload.id as string,
-            sessionId,
+            userId,
             title: question,
             history: finalMessages,
             sources,

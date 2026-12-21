@@ -23,7 +23,7 @@ export async function processDocument(documentId: string, requestId: string) {
     .update(documents)
     .set({ status: "parsing", error: null })
     .where(and(eq(documents.id, documentId), eq(documents.status, "queued")))
-    .returning({ id: documents.id, title: documents.title, sessionId: documents.sessionId });
+    .returning({ id: documents.id, title: documents.title, userId: documents.userId });
   const document = claimed[0];
   if (!document) return;
 
@@ -55,6 +55,7 @@ export async function processDocument(documentId: string, requestId: string) {
           if (!embedding) throw new Error("Модель не вернула эмбеддинг для фрагмента");
           return {
             documentId,
+            userId: document.userId,
             idx: offset + index,
             content: draft.content,
             heading: draft.heading,
@@ -69,7 +70,7 @@ export async function processDocument(documentId: string, requestId: string) {
 
     await db.update(documents).set({ status: "ready", error: null, pageCount: pages.length }).where(eq(documents.id, documentId));
     await recordUsage({
-      sessionId: document.sessionId,
+      userId: document.userId,
       kind: "embed",
       provider: embedder.id,
       model: embedder.model,

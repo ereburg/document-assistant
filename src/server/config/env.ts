@@ -55,6 +55,14 @@ const envSchema = z.object({
   CHUNK_OVERLAP: numberFromEnv(150),
   EMBED_BATCH_SIZE: numberFromEnv(16),
   TOOL_APPROVAL_SECRET: optionalText,
+  BETTER_AUTH_SECRET: optionalText,
+  BETTER_AUTH_URL: optionalText,
+  GITHUB_CLIENT_ID: optionalText,
+  GITHUB_CLIENT_SECRET: optionalText,
+  GOOGLE_CLIENT_ID: optionalText,
+  GOOGLE_CLIENT_SECRET: optionalText,
+  DEMO_USER_EMAIL: optionalText,
+  DEMO_USER_PASSWORD: optionalText,
 });
 
 export type Env = z.infer<typeof envSchema>;
