@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isClientReady, llmSettingsSchema, type LlmSettings, type ServerProviderId } from "./settings";
+import { isClientReady, llmSettingsSchema, officialEndpointFromSettings, type LlmSettings, type ServerProviderId } from "./settings";
 
 const storageKey = "da-llm-settings";
 const eventName = "da-llm-settings";
@@ -19,7 +19,7 @@ export function readLlmSettings(): LlmSettings {
   }
   try {
     const parsed = llmSettingsSchema.safeParse(JSON.parse(raw));
-    cachedSettings = parsed.success ? parsed.data : {};
+    cachedSettings = parsed.success ? migrateSettings(parsed.data) : {};
   } catch {
     cachedSettings = {};
   }
@@ -41,6 +41,18 @@ export function useLlmSettings() {
   return useSyncExternalStore(subscribe, readLlmSettings, () => emptySettings);
 }
 
+function migrateSettings(settings: LlmSettings): LlmSettings {
+  if (!settings.openaiCompatible) return settings;
+  return {
+    ...settings,
+    openaiCompatible: {
+      endpoint: officialEndpointFromSettings(settings.openaiCompatible),
+      apiKey: settings.openaiCompatible.apiKey,
+      model: settings.openaiCompatible.model,
+    },
+  };
+}
+
 export function saveLlmSettings(settings: LlmSettings) {
   const parsed = llmSettingsSchema.parse(settings);
   const raw = JSON.stringify(parsed);
@@ -56,15 +68,27 @@ export function credentialsForRequest(providerId: string): LlmSettings | undefin
     const picked: LlmSettings = {};
     if (isClientReady(settings, "yandex") && settings.yandex) picked.yandex = settings.yandex;
     if (isClientReady(settings, "gigachat") && settings.gigachat) picked.gigachat = settings.gigachat;
-    if (isClientReady(settings, "openai-compatible") && settings.openaiCompatible) picked.openaiCompatible = settings.openaiCompatible;
-    if (isClientReady(settings, "ollama") && settings.ollama) picked.ollama = settings.ollama;
+    if (isClientReady(settings, "openai-compatible") && settings.openaiCompatible) {
+      picked.openaiCompatible = {
+        endpoint: settings.openaiCompatible.endpoint,
+        apiKey: settings.openaiCompatible.apiKey,
+        model: settings.openaiCompatible.model,
+      };
+    }
     return Object.keys(picked).length > 0 ? picked : undefined;
   }
   const id = providerId as ServerProviderId;
   if (!isClientReady(settings, id)) return undefined;
   if (id === "yandex" && settings.yandex) return { yandex: settings.yandex };
   if (id === "gigachat" && settings.gigachat) return { gigachat: settings.gigachat };
-  if (id === "openai-compatible" && settings.openaiCompatible) return { openaiCompatible: settings.openaiCompatible };
-  if (id === "ollama" && settings.ollama) return { ollama: settings.ollama };
+  if (id === "openai-compatible" && settings.openaiCompatible) {
+    return {
+      openaiCompatible: {
+        endpoint: settings.openaiCompatible.endpoint,
+        apiKey: settings.openaiCompatible.apiKey,
+        model: settings.openaiCompatible.model,
+      },
+    };
+  }
   return undefined;
 }

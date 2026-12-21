@@ -4,7 +4,14 @@ import type { LanguageModel } from "ai";
 import { resolveProviderChoice, type EnvProviderFlags, type LlmSettings } from "@/entities/llm-provider/model/settings";
 import type { Env } from "@/server/config/env";
 import { getEnv } from "@/server/config/env";
-import { allowProviderLoopback, assertFetchableUrl, guardedFetch } from "./safe-url";
+import {
+  configuredOllamaBaseUrl,
+  GIGACHAT_AUTH_URL,
+  GIGACHAT_BASE_URL,
+  officialOpenAiCompatibleBaseUrl,
+  YANDEX_BASE_URL,
+} from "./provider-endpoints";
+import { guardedFetch } from "./safe-url";
 
 export const providerIds = ["demo", "yandex", "gigachat", "openai-compatible", "ollama"] as const;
 export type ProviderId = (typeof providerIds)[number];
@@ -33,7 +40,7 @@ export function envProviderFlags(env: Env = getEnv()): EnvProviderFlags {
     yandex: Boolean(env.YANDEX_API_KEY && env.YANDEX_FOLDER_ID),
     gigachat: Boolean(env.GIGACHAT_AUTH_KEY),
     openaiCompatible: Boolean(env.OPENAI_COMPATIBLE_API_KEY && env.OPENAI_COMPATIBLE_BASE_URL),
-    ollama: Boolean(process.env.OLLAMA_BASE_URL?.trim()),
+    ollama: Boolean(configuredOllamaBaseUrl()),
   };
 }
 
@@ -110,7 +117,7 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
     if (!env.YANDEX_API_KEY || !env.YANDEX_FOLDER_ID) throw new Error("YandexGPT не настроен: нужны YANDEX_API_KEY и YANDEX_FOLDER_ID");
     const provider = createOpenAICompatible({
       name: "yandex",
-      baseURL: "https://llm.api.cloud.yandex.net/v1",
+      baseURL: YANDEX_BASE_URL,
       apiKey: env.YANDEX_API_KEY,
       headers: {
         "x-folder-id": env.YANDEX_FOLDER_ID,
@@ -126,8 +133,8 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
     if (!authKey) throw new Error("GigaChat не настроен");
     const provider = createOpenAICompatible({
       name: "gigachat",
-      baseURL: env.GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(authKey, env.GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
+      baseURL: GIGACHAT_BASE_URL,
+      apiKey: () => gigachatAccessToken(authKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
     });
     return {
       providerId: id,
@@ -156,9 +163,11 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
     };
   }
 
+  const baseURL = configuredOllamaBaseUrl();
+  if (!baseURL) throw new Error("Ollama доступна при локальном или самостоятельном запуске");
   const provider = createOpenAICompatible({
     name: "ollama",
-    baseURL: env.OLLAMA_BASE_URL,
+    baseURL,
     apiKey: "ollama",
   });
   return {
@@ -175,7 +184,7 @@ function buildClientModel(id: ProviderId, settings: LlmSettings, env: Env): Chat
     const { apiKey, folderId, model } = settings.yandex;
     const provider = createOpenAICompatible({
       name: "yandex",
-      baseURL: "https://llm.api.cloud.yandex.net/v1",
+      baseURL: YANDEX_BASE_URL,
       apiKey,
       headers: { "x-folder-id": folderId, Authorization: `Api-Key ${apiKey}` },
     });
@@ -186,25 +195,18 @@ function buildClientModel(id: ProviderId, settings: LlmSettings, env: Env): Chat
     const { authKey, model } = settings.gigachat;
     const provider = createOpenAICompatible({
       name: "gigachat",
-      baseURL: env.GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(authKey, env.GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
+      baseURL: GIGACHAT_BASE_URL,
+      apiKey: () => gigachatAccessToken(authKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
     });
     return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
   }
   if (id === "openai-compatible" && settings.openaiCompatible) {
-    const { baseURL, apiKey, model } = settings.openaiCompatible;
-    assertFetchableUrl(baseURL, false);
+    const { apiKey, model } = settings.openaiCompatible;
+    const baseURL = officialOpenAiCompatibleBaseUrl(settings.openaiCompatible);
     const provider = createOpenAICompatible({ name: "openai-compatible", baseURL, apiKey, fetch: guardedFetch(false) });
     return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
   }
-  if (id === "ollama" && settings.ollama) {
-    const { baseURL, model } = settings.ollama;
-    const loopback = allowProviderLoopback();
-    assertFetchableUrl(baseURL, loopback);
-    const provider = createOpenAICompatible({ name: "ollama", baseURL, apiKey: "ollama", fetch: guardedFetch(loopback) });
-    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: false, supportsUsage: false };
-  }
-  throw new Error(id === "ollama" ? "Укажите адрес в настройках" : "Укажите ключ в настройках");
+  throw new Error(id === "ollama" ? "Ollama доступна при локальном или самостоятельном запуске" : "Укажите ключ в настройках");
 }
 
 export function resolveChatModel(requested?: string | null, client?: LlmSettings | null): ChatModel {

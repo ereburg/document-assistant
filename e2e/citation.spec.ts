@@ -21,7 +21,7 @@ test("open the documents table and ask a question with a citation", async ({ pag
   await expect.poll(async () => composer.evaluate((node) => getComputedStyle(node).borderTopColor)).toBe(composerBorder);
   await expect(composer).toHaveAttribute("data-keyboard-focus", "false");
   await page.getByRole("button", { name: "Модель" }).click();
-  await expect(page.getByText("Укажите адрес в настройках")).toBeVisible();
+  await expect(page.getByText("Ollama доступна при локальном или самостоятельном запуске")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "До которого часа открыта запись?" }).click();
   await expect(page.getByRole("button", { name: /Цитата/ }).first()).toBeVisible({ timeout: 60_000 });

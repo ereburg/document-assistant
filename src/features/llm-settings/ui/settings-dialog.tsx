@@ -2,11 +2,18 @@
 
 import { Settings } from "lucide-react";
 import { useState } from "react";
-import { isClientReady, type LlmSettings, type ServerProviderId } from "@/entities/llm-provider/model/settings";
+import {
+  isClientReady,
+  officialEndpointFromSettings,
+  type LlmSettings,
+  type OpenAiCompatibleEndpointId,
+  type ServerProviderId,
+} from "@/entities/llm-provider/model/settings";
 import { readLlmSettings, saveLlmSettings } from "@/entities/llm-provider/model/settings-store";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { testProvider } from "../api/test-provider";
 
 const editors: Array<{ id: ServerProviderId; label: string }> = [
@@ -18,9 +25,7 @@ const editors: Array<{ id: ServerProviderId; label: string }> = [
 ];
 
 type Draft = {
-  ollamaBase: string;
-  ollamaModel: string;
-  openaiBase: string;
+  openaiEndpoint: OpenAiCompatibleEndpointId;
   openaiKey: string;
   openaiModel: string;
   yandexKey: string;
@@ -30,11 +35,13 @@ type Draft = {
   gigachatModel: string;
 };
 
+function endpointFrom(settings: LlmSettings): OpenAiCompatibleEndpointId {
+  return officialEndpointFromSettings(settings.openaiCompatible);
+}
+
 function draftFrom(settings: LlmSettings): Draft {
   return {
-    ollamaBase: settings.ollama?.baseURL ?? "http://localhost:11434/v1",
-    ollamaModel: settings.ollama?.model ?? "",
-    openaiBase: settings.openaiCompatible?.baseURL ?? "",
+    openaiEndpoint: endpointFrom(settings),
     openaiKey: settings.openaiCompatible?.apiKey ?? "",
     openaiModel: settings.openaiCompatible?.model ?? "",
     yandexKey: settings.yandex?.apiKey ?? "",
@@ -47,11 +54,8 @@ function draftFrom(settings: LlmSettings): Draft {
 
 function settingsFrom(draft: Draft): LlmSettings {
   const settings: LlmSettings = {};
-  if (draft.ollamaBase.trim() && draft.ollamaModel.trim()) {
-    settings.ollama = { baseURL: draft.ollamaBase.trim(), model: draft.ollamaModel.trim() };
-  }
-  if (draft.openaiBase.trim() && draft.openaiKey.trim() && draft.openaiModel.trim()) {
-    settings.openaiCompatible = { baseURL: draft.openaiBase.trim(), apiKey: draft.openaiKey.trim(), model: draft.openaiModel.trim() };
+  if (draft.openaiKey.trim() && draft.openaiModel.trim()) {
+    settings.openaiCompatible = { endpoint: draft.openaiEndpoint, apiKey: draft.openaiKey.trim(), model: draft.openaiModel.trim() };
   }
   if (draft.yandexKey.trim() && draft.yandexFolder.trim() && draft.yandexModel.trim()) {
     settings.yandex = { apiKey: draft.yandexKey.trim(), folderId: draft.yandexFolder.trim(), model: draft.yandexModel.trim() };
@@ -83,7 +87,7 @@ export function LlmSettingsButton() {
   function save() {
     try {
       const settings = settingsFrom(draft);
-      if (provider !== "demo" && !isClientReady(settings, provider)) {
+      if (provider !== "demo" && provider !== "ollama" && !isClientReady(settings, provider)) {
         setStatus("Заполните все поля выбранного провайдера");
         return;
       }
@@ -101,15 +105,15 @@ export function LlmSettingsButton() {
       return;
     }
     const settings = settingsFrom(draft);
-    if (!isClientReady(settings, provider)) {
-      setStatus(provider === "ollama" ? "Укажите адрес и модель" : "Укажите ключ и модель");
+    if (provider !== "ollama" && !isClientReady(settings, provider)) {
+      setStatus("Укажите ключ и модель");
       return;
     }
     setPending(true);
     setModels([]);
     const section: LlmSettings =
       provider === "ollama"
-        ? { ollama: settings.ollama }
+        ? {}
         : provider === "openai-compatible"
           ? { openaiCompatible: settings.openaiCompatible }
           : provider === "yandex"
@@ -145,7 +149,7 @@ export function LlmSettingsButton() {
           <DialogDescription>Ключи хранятся только в этом браузере и уходят на сервер вместе с вопросом. В базу и логи они не пишутся.</DialogDescription>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Демо отвечает без ключей. На опубликованном демо адрес localhost — это сервер приложения, а не ваш компьютер. Своя Ollama на localhost работает, только когда приложение запущено локально.
+          Демо отвечает без ключей. Облачные модели ходят только на официальные адреса провайдеров. Ollama доступна при локальном или самостоятельном запуске.
         </p>
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Провайдер">
           {editors.map((item) => (
@@ -168,16 +172,29 @@ export function LlmSettingsButton() {
         <div className="flex flex-col gap-3">
           {provider === "demo" ? <p className="text-sm text-muted-foreground">Демо отвечает по найденным фрагментам и не просит ключ. Выберите «Демо» в списке моделей.</p> : null}
           {provider === "ollama" ? (
-            <>
-              <Field label="Адрес" value={draft.ollamaBase} placeholder="http://localhost:11434/v1" onChange={(value) => update({ ollamaBase: value })} />
-              <Field label="Модель" value={draft.ollamaModel} placeholder="qwen2.5:7b" onChange={(value) => update({ ollamaModel: value })} />
-            </>
+            <p className="text-sm text-muted-foreground">
+              Ollama включается на сервере переменной OLLAMA_BASE_URL, обычно при локальном запуске или в Docker Compose. На опубликованном демо она выключена, и произвольный адрес из браузера сервер не запрашивает. Если Ollama настроена, выберите её в списке моделей.
+            </p>
           ) : null}
           {provider === "openai-compatible" ? (
             <>
-              <Field label="Адрес" value={draft.openaiBase} placeholder="https://openrouter.ai/api/v1" onChange={(value) => update({ openaiBase: value })} />
+              <label className="flex flex-col gap-1 text-sm">
+                Провайдер
+                <Select value={draft.openaiEndpoint} onValueChange={(value) => update({ openaiEndpoint: value as OpenAiCompatibleEndpointId })}>
+                  <SelectTrigger className="w-full" aria-label="Официальный адрес">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="openrouter">OpenRouter</SelectItem>
+                    <SelectItem value="openai">OpenAI</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+              <p className="text-sm text-muted-foreground">
+                {draft.openaiEndpoint === "openai" ? "Сервер обращается только к https://api.openai.com/v1." : "Сервер обращается только к https://openrouter.ai/api/v1."}
+              </p>
               <Field label="Ключ" value={draft.openaiKey} secret onChange={(value) => update({ openaiKey: value })} />
-              <Field label="Модель" value={draft.openaiModel} placeholder="openai/gpt-4o-mini" onChange={(value) => update({ openaiModel: value })} />
+              <Field label="Модель" value={draft.openaiModel} placeholder={draft.openaiEndpoint === "openai" ? "gpt-4o-mini" : "openai/gpt-4o-mini"} onChange={(value) => update({ openaiModel: value })} />
             </>
           ) : null}
           {provider === "yandex" ? (
@@ -197,9 +214,9 @@ export function LlmSettingsButton() {
         {models.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {models.map((model) => (
-              <button key={model} type="button" className="rounded-full border border-border px-2 py-1 text-xs" onClick={() => update({ ollamaModel: model })}>
+              <span key={model} className="rounded-full border border-border px-2 py-1 text-xs">
                 {model}
-              </button>
+              </span>
             ))}
           </div>
         ) : null}
