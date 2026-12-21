@@ -1,10 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { documentKind, documentStatusText, documentStatusVariant } from "@/entities/document";
-import type { ChunkDto } from "@/entities/document-chunk/model/types";
-import { readApiError } from "@/shared/api/errors";
+import { documentKind, documentStatusText, documentStatusVariant, useDocumentQuery } from "@/entities/document";
 import { formatBytes, formatWhen } from "@/shared/config/limits";
 import { routes } from "@/shared/config/routes";
 import { setDocumentScope } from "@/features/select-model";
@@ -12,47 +9,11 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 
-type Payload = {
-  document: {
-    id: string;
-    title: string;
-    mime: string;
-    sizeBytes: number;
-    status: string;
-    error: string | null;
-    pageCount: number | null;
-    demo: boolean;
-    createdAt: string;
-  };
-  chunks: ChunkDto[];
-};
-
 export function DocumentDetailPage({ id }: { id: string }) {
-  const [payload, setPayload] = useState<Payload | null>(null);
-  const [missing, setMissing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/documents/${id}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 404) {
-          setMissing(true);
-          return null;
-        }
-        if (!response.ok) throw new Error(await readApiError(response, "Не удалось открыть документ"));
-        return (await response.json()) as Payload;
-      })
-      .then((body) => {
-        if (!cancelled && body) setPayload(body);
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : "Не удалось открыть документ");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  const documentQuery = useDocumentQuery(id);
+  const payload = documentQuery.data;
+  const missing = payload === null;
+  const error = documentQuery.error instanceof Error ? documentQuery.error.message : documentQuery.error ? "Не удалось открыть документ" : null;
 
   if (missing) {
     return (
@@ -78,7 +39,7 @@ export function DocumentDetailPage({ id }: { id: string }) {
             <EmptyTitle>Не удалось открыть документ</EmptyTitle>
             <EmptyDescription>{error}</EmptyDescription>
           </EmptyHeader>
-          <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+          <Button type="button" variant="outline" onClick={() => void documentQuery.refetch()}>
             Повторить
           </Button>
         </Empty>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { UsageSummary } from "@/entities/usage/model/types";
 import { formatRub } from "@/entities/usage/lib/format-rub";
-import { readApiError } from "@/shared/api/errors";
+import { useUsageQuery } from "@/entities/usage";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/shared/ui/chart";
@@ -36,29 +36,9 @@ const chartConfig = {
 
 export function ExpensesPage() {
   const [days, setDays] = useState<(typeof periods)[number]["id"]>(7);
-  const [summary, setSummary] = useState<UsageSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/usage?days=${days}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(await readApiError(response, "Не удалось загрузить расходы"));
-        return (await response.json()) as UsageSummary;
-      })
-      .then((body) => {
-        if (!cancelled) {
-          setSummary(body);
-          setError(null);
-        }
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : "Не удалось загрузить расходы");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [days]);
+  const usageQuery = useUsageQuery(days);
+  const summary = usageQuery.data ?? null;
+  const error = usageQuery.error instanceof Error ? usageQuery.error.message : usageQuery.error ? "Не удалось загрузить расходы" : null;
 
   const share = summary && summary.limit > 0 ? Math.min(100, (summary.today / summary.limit) * 100) : 0;
   const average = summary && summary.periodRequests > 0 ? summary.periodCost / summary.periodRequests : 0;
@@ -141,7 +121,7 @@ export function ExpensesPage() {
               <Breakdown title="По типу запроса" rows={summary.byKind} />
             </div>
           </>
-        ) : (
+        ) : error ? null : (
           <div className="h-40 animate-pulse rounded-xl bg-muted" aria-label="Загружаю расходы" />
         )}
       </div>

@@ -3,15 +3,15 @@
 import { FileText, Receipt, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import type { ChatSummaryDto } from "@/entities/chat/model/types";
-import type { DocumentDto } from "@/entities/document/model/types";
-import { documentKind } from "@/entities/document/model/status";
-import { formatRub } from "@/entities/usage/lib/format-rub";
-import type { UsageSummary } from "@/entities/usage/model/types";
+import { useChatsQuery } from "@/entities/chat";
+import { documentKind, isProcessingStatus, useDocumentsQuery } from "@/entities/document";
+import { formatRub, usageKeys, useUsageQuery } from "@/entities/usage";
 import { NewChatButton } from "@/features/new-chat";
 import { ThemeToggle } from "@/features/toggle-theme";
-import { uploadDocument } from "@/features/upload-document";
+import { useUploadDocument } from "@/features/upload-document";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator, useSidebar } from "@/shared/ui/sidebar";
@@ -43,31 +43,24 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
-  const [chats, setChats] = useState<ChatSummaryDto[]>([]);
-  const [documents, setDocuments] = useState<DocumentDto[]>([]);
-  const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const chatsQuery = useChatsQuery();
+  const documentsQuery = useDocumentsQuery();
+  const usageQuery = useUsageQuery(1);
+  const upload = useUploadDocument();
+  const chats = chatsQuery.data ?? [];
+  const documents = documentsQuery.data ?? [];
+  const usage = usageQuery.data ?? null;
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const processing = documents.some((document) => isProcessingStatus(document.status));
+  const wasProcessing = useRef(false);
 
   useEffect(() => {
-    let stop = false;
-    async function load() {
-      const [chatResponse, documentResponse, usageResponse] = await Promise.all([
-        fetch("/api/chats", { cache: "no-store" }),
-        fetch("/api/documents", { cache: "no-store" }),
-        fetch("/api/usage?days=1", { cache: "no-store" }),
-      ]);
-      if (stop) return;
-      if (chatResponse.ok) setChats(((await chatResponse.json()) as { chats: ChatSummaryDto[] }).chats);
-      if (documentResponse.ok) setDocuments(((await documentResponse.json()) as { documents: DocumentDto[] }).documents);
-      if (usageResponse.ok) setUsage((await usageResponse.json()) as UsageSummary);
+    if (wasProcessing.current && !processing) {
+      void queryClient.invalidateQueries({ queryKey: usageKeys.all });
     }
-    void load();
-    const timer = window.setInterval(() => void load(), 4000);
-    return () => {
-      stop = true;
-      window.clearInterval(timer);
-    };
-  }, [pathname]);
+    wasProcessing.current = processing;
+  }, [processing, queryClient]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -180,7 +173,8 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
                         const file = event.target.files?.[0];
                         event.target.value = "";
                         if (!file) return;
-                        void uploadDocument(file)
+                        void upload
+                          .mutateAsync({ file })
                           .then(() => router.push(routes.documents))
                           .catch((error: unknown) => setUploadError(error instanceof Error ? error.message : "Не удалось загрузить файл"));
                       }}
