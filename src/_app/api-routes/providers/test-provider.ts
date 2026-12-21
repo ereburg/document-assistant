@@ -3,7 +3,7 @@ import { byokProviderIds, DemoReadonlyError, readByokSecret } from "@/server/byo
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { probeProvider } from "@/server/llm/probe";
 import { sanitizeUpstreamError } from "@/server/llm/sanitize-error";
-import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -15,7 +15,7 @@ const bodySchema = z.object({
 });
 
 export const POST = withApiUser(async (request, user) => {
-  const limited = await takeRateLimit(userRateSubject(user.id), "providers_test");
+  const limited = await takeActorRateLimit(request.headers, user.id, "providers_test");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   let payload: unknown = null;
   try {

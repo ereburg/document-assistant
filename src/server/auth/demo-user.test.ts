@@ -5,7 +5,7 @@ import { getDb } from "@/server/db/client";
 import { DEMO_USER_ID } from "@/server/db/constants";
 import { account, user } from "@/server/db/schema";
 import { resetEnvCache } from "@/server/config/env";
-import { ensureDemoUser } from "./demo-user";
+import { ensureDemoUser, isDemoAccountEmail, isReservedDemoEmail, temporaryDemoEmail } from "./demo-user";
 
 describe("ensureDemoUser", () => {
   beforeAll(async () => {
@@ -47,6 +47,14 @@ describe("ensureDemoUser", () => {
       .where(eq(account.userId, DEMO_USER_ID));
     expect(first?.password).toBeTruthy();
     expect(second?.password).toBe(first?.password);
+  });
+
+  it("treats every address on the reserved demo domain as a demo account", () => {
+    const email = temporaryDemoEmail("demo-11111111-1111-4111-8111-111111111111");
+    expect(email).toBe("demo-11111111-1111-4111-8111-111111111111@demo.document-assistant.local");
+    expect(isReservedDemoEmail("Visitor@Demo.Document-Assistant.Local")).toBe(true);
+    expect(isDemoAccountEmail("visitor@demo.document-assistant.local")).toBe(true);
+    expect(isDemoAccountEmail("visitor@example.com")).toBe(false);
   });
 
   it("derives a stable fallback password across restarts without DEMO_USER_PASSWORD", async () => {

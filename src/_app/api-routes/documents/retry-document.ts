@@ -6,7 +6,7 @@ import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
 import { processDocument } from "@/server/ingest/process";
 import { currentRequestId } from "@/server/observability/request-context";
-import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -18,8 +18,8 @@ class RetryRejected extends Error {
   }
 }
 
-export const POST = withApiUser(async (_request, user, context: { params: Promise<{ id: string }> }) => {
-  const limited = await takeRateLimit(userRateSubject(user.id), "document_retry");
+export const POST = withApiUser(async (request, user, context: { params: Promise<{ id: string }> }) => {
+  const limited = await takeActorRateLimit(request.headers, user.id, "document_retry");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   const parsed = paramsSchema.safeParse(await context.params);
   if (!parsed.success) return jsonError(400, "bad_id", "Некорректный идентификатор");
@@ -31,6 +31,14 @@ export const POST = withApiUser(async (_request, user, context: { params: Promis
         .from(documents)
         .where(eq(documents.id, parsed.data.id))
         .limit(1);
+      if (document?.isDemoCorpus) {
+        throw new RetryRejected({
+          ok: false,
+          status: 403,
+          code: "demo_readonly",
+          message: "Демо-корпус только для чтения.",
+        });
+      }
       const decision = documentMutationDecision(document ?? null, user.id, "retry");
       if (!decision.ok) throw new RetryRejected(decision);
       await tx.delete(chunks).where(and(eq(chunks.documentId, parsed.data.id), eq(chunks.userId, user.id)));

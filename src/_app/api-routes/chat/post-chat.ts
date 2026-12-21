@@ -30,7 +30,7 @@ import { latestUserText } from "@/server/rag/question";
 import { retrieve } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId } from "@/server/observability/request-context";
-import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -69,7 +69,7 @@ export const POST = withApiUser(async (request, user) => {
   const longQuestion = questionTooLong(question);
   if (longQuestion) return jsonError(400, "bad_request", longQuestion);
   const userId = user.id;
-  const limited = await takeRateLimit(userRateSubject(userId), "chat");
+  const limited = await takeActorRateLimit(request.headers, userId, "chat");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   try {
     await assertWithinDailyLimit(userId);

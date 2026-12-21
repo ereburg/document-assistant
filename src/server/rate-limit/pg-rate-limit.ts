@@ -7,7 +7,7 @@ import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { getEnv } from "@/server/config/env";
 
-export type RateLimitBucket = "auth_demo" | "chat" | "upload" | "providers_test" | "document_retry" | "settings_write";
+export type RateLimitBucket = "auth_demo" | "auth_signup" | "chat" | "upload" | "providers_test" | "document_retry" | "settings_write";
 
 export type RateLimitResult =
   | { ok: true }
@@ -73,6 +73,7 @@ function limitsFor(bucket: RateLimitBucket) {
   if (bucket === "upload") return { minute: env.FREE_RPM_LIMIT, day: env.UPLOAD_RPD_LIMIT };
   if (bucket === "providers_test") return { minute: env.FREE_RPM_LIMIT, day: env.PROBE_RPD_LIMIT };
   if (bucket === "document_retry" || bucket === "settings_write") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
+  if (bucket === "auth_signup") return { minute: env.DEMO_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   return { minute: env.DEMO_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
 }
 
@@ -80,9 +81,20 @@ function messageFor(bucket: RateLimitBucket) {
   if (bucket === "upload") return "Слишком много загрузок. Попробуйте позже.";
   if (bucket === "providers_test") return "Слишком много проверок подключения. Попробуйте позже.";
   if (bucket === "auth_demo") return "Слишком много попыток демо-входа. Попробуйте позже.";
+  if (bucket === "auth_signup") return "Слишком много регистраций. Попробуйте позже.";
   if (bucket === "document_retry") return "Слишком много повторных индексаций. Попробуйте позже.";
   if (bucket === "settings_write") return "Слишком много сохранений ключей. Попробуйте позже.";
   return "Слишком много вопросов. Попробуйте позже.";
+}
+
+export async function takeActorRateLimit(
+  headers: { get(name: string): string | null },
+  userId: string,
+  bucket: RateLimitBucket,
+): Promise<RateLimitResult> {
+  const byAddress = await takeRateLimit(addressRateSubject(headers), bucket);
+  if (!byAddress.ok) return byAddress;
+  return takeRateLimit(userRateSubject(userId), bucket);
 }
 
 export async function resetRateLimits() {

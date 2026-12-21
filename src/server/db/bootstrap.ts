@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { embeddedMigrations } from "./embedded-migrations";
+import { cleanupExpiredDemoUsersIfDue } from "@/server/auth/demo-user";
 import { seedDemoCorpus } from "@/server/ingest/seed-demo";
 import { logger } from "@/server/observability/logger";
 import { resetEnvCache } from "@/server/config/env";
@@ -178,6 +179,7 @@ async function startEmbeddedDatabase() {
   logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
   await seedDemoCorpus();
   logger.info("demo corpus seeded");
+  await cleanupExpiredDemoUsersIfDue();
 }
 
 async function prepare() {
@@ -191,6 +193,7 @@ async function prepare() {
       logger.info("migrations applied");
       await withTimeout(seedDemoCorpus(), 8000);
       logger.info("demo corpus seeded");
+      await cleanupExpiredDemoUsersIfDue();
       return;
     } catch {
       logger.error("postgres setup failed, switching to embedded database");
