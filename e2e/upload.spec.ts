@@ -23,10 +23,10 @@ test("uploads a 3-5 MB PDF and rejects oversized or unsupported files", async ({
   await expect(page.getByText("Не удалось принять файл. Проверьте формат и размер до 10 МБ.")).toHaveCount(0);
 
   await page.locator('input[type="file"]').first().setInputFiles(path.join(fixtures, "too-big.pdf"));
-  await expect(page.getByText("Файл больше 10 МБ. Выберите документ до 10 МБ.")).toBeVisible();
+  await expect(page.getByText("Файл больше 10 МБ. Выберите документ до 10 МБ.").first()).toBeVisible();
 
   await page.locator('input[type="file"]').first().setInputFiles(path.join(fixtures, "notes.txt"));
-  await expect(page.getByText("Нужен PDF, DOCX или Markdown до 10 МБ")).toBeVisible();
+  await expect(page.getByText("Нужен PDF, DOCX или Markdown до 10 МБ").first()).toBeVisible();
 });
 
 test("accepts a 5 MB PDF and rejects oversized or unsupported uploads over HTTP", async ({ request }) => {
@@ -109,6 +109,13 @@ test("shows an immediate loading state while a sidebar PDF upload is in flight",
   release();
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
+  const successToast = page.getByRole("dialog", { name: "Файл «small.pdf» загружен" });
+  await expect(successToast).toBeVisible();
+  await expect(successToast.getByText("Отправлен на индексацию")).toBeVisible();
+  await successToast.hover();
+  const closeToast = successToast.getByRole("button", { name: "Закрыть уведомление" });
+  await expect(closeToast).toBeVisible();
+  expect(await closeToast.evaluate((element) => getComputedStyle(element).cursor)).toBe("pointer");
 });
 
 test("keeps the documents upload controls busy until the request finishes", async ({ page }) => {
@@ -155,9 +162,42 @@ test("shows chat attach loading and clears it after an upload error", async ({ p
   await expect(page.locator("[aria-label='Прикрепить файл']")).toHaveAttribute("aria-disabled", "true");
 
   release?.();
-  await expect(page.getByText("Не удалось принять файл. Попробуйте ещё раз.")).toBeVisible();
+  await expect(page.getByText("Не удалось принять файл. Попробуйте ещё раз.").first()).toBeVisible();
   await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
   await expect(page.locator("[aria-label='Прикрепить файл']")).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("shows a success toast that stays visible after redirecting to documents", async ({ page }) => {
+  const release = await holdDocumentUpload(page);
+  await page.goto("/chat");
+  await page.locator('input[type="file"]').first().setInputFiles(path.join(fixtures, "small.pdf"));
+  await expect(page.getByRole("status", { name: "Загрузка файла" }).first()).toBeVisible();
+  release();
+  await expect(page).toHaveURL(/\/documents$/);
+  const successToast = page.getByRole("dialog", { name: "Файл «small.pdf» загружен" });
+  await expect(successToast).toBeVisible();
+  await expect(successToast.getByText("Отправлен на индексацию")).toBeVisible();
+});
+
+test("shows an error toast when upload fails", async ({ page }) => {
+  await page.route("**/api/documents", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { message: "Не удалось принять файл. Попробуйте ещё раз." } }),
+    });
+  });
+
+  await page.goto("/documents");
+  await page.locator('input[type="file"]').nth(1).setInputFiles(path.join(fixtures, "small.pdf"));
+  const errorToast = page.getByRole("dialog", { name: "Не удалось принять файл. Попробуйте ещё раз." });
+  await expect(errorToast).toBeVisible();
+  await errorToast.hover();
+  await expect(errorToast.getByRole("button", { name: "Закрыть уведомление" })).toBeVisible();
 });
 
 test("switches between documents and expenses without a loading skeleton", async ({ page }) => {

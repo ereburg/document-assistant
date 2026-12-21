@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { documentKeys } from "@/entities/document";
+import { toast } from "@/shared/ui/toast";
 import { uploadDocument } from "../api/upload-document";
 import {
   beginUpload,
@@ -35,9 +36,18 @@ export function useUploadDocument() {
       });
       if (options?.awaitDocuments) markUploadAwaitingDocuments();
       else finishUpload();
+      toast.add({
+        type: "success",
+        title: `Файл «${file.name}» загружен`,
+        description: "Отправлен на индексацию",
+      });
       return result;
     } catch (error) {
       finishUpload();
+      toast.add({
+        type: "error",
+        title: error instanceof Error ? error.message : "Не удалось загрузить файл",
+      });
       throw error;
     }
   }
