@@ -81,7 +81,8 @@ describe("visitor-supplied provider URLs", () => {
       const fake = await listenFakeProvider();
       try {
         const result = await probeProvider("ollama", {
-          ollama: { baseURL: fake.baseURL, model: "qwen2.5:7b" },
+          extraConfig: { baseURL: fake.baseURL },
+          defaultModel: "qwen2.5:7b",
         });
         expect(fake.hits).toEqual([]);
         expect(result.ok).toBe(false);
@@ -92,8 +93,10 @@ describe("visitor-supplied provider URLs", () => {
   });
 
   it("does not resolve a visitor OpenAI-compatible URL during probe", async () => {
-    await probeProvider("openai-compatible", {
-      openaiCompatible: { baseURL: attackerUrl, apiKey: "super-secret-key", model: "gpt-4o-mini" },
+    await probeProvider("openai", {
+      apiKey: "super-secret-key",
+      defaultModel: "gpt-4o-mini",
+      extraConfig: { baseURL: attackerUrl },
     });
     expect(lookups).not.toContain(attackerHost);
     expect(lookups.every((host) => officialHosts.has(host))).toBe(true);
@@ -105,9 +108,7 @@ describe("visitor-supplied provider URLs", () => {
       const fake = await listenFakeProvider();
       try {
         try {
-          const chat = resolveChatModel("ollama", {
-            ollama: { baseURL: fake.baseURL, model: "qwen2.5:7b" },
-          });
+          const chat = await resolveChatModel("ollama", "visitor");
           if (chat.model) {
             await generateText({ model: chat.model, prompt: "ping" }).catch(() => undefined);
           }
@@ -124,9 +125,7 @@ describe("visitor-supplied provider URLs", () => {
   it("does not resolve a visitor OpenAI-compatible URL when the chat model runs", async () => {
     withDatabase();
     try {
-      const chat = resolveChatModel("openai-compatible", {
-        openaiCompatible: { baseURL: attackerUrl, apiKey: "super-secret-key", model: "gpt-4o-mini" },
-      });
+      const chat = await resolveChatModel("byok:openai", "visitor");
       if (chat.model) {
         await generateText({ model: chat.model, prompt: "ping" }).catch(() => undefined);
       }
@@ -145,7 +144,8 @@ describe("visitor-supplied provider URLs", () => {
     delete process.env.CURSOR_APP_ID;
     try {
       const result = await probeProvider("ollama", {
-        ollama: { baseURL: "https://visitor-ssrf.example/v1", model: "qwen2.5:7b" },
+        extraConfig: { baseURL: "https://visitor-ssrf.example/v1" },
+        defaultModel: "qwen2.5:7b",
       });
       expect(fake.hits).toEqual(["/api/tags"]);
       expect(result.ok).toBe(true);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAuthProvidersQuery } from "@/entities/session";
+import { useAuthProvidersQuery, type OAuthProvider } from "@/entities/session";
 import { authClient } from "@/shared/api/auth-client";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
@@ -9,12 +9,12 @@ import { toast } from "@/shared/ui/toast";
 
 export function OAuthButtons() {
   const providers = useAuthProvidersQuery();
-  const [pending, setPending] = useState<"github" | "google" | null>(null);
+  const [pending, setPending] = useState<OAuthProvider | null>(null);
   const github = providers.data?.github ?? false;
   const google = providers.data?.google ?? false;
   if (!github && !google) return null;
 
-  async function start(provider: "github" | "google") {
+  async function start(provider: OAuthProvider) {
     setPending(provider);
     const { error } = await authClient.signIn.social({
       provider,

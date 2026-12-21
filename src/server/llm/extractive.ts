@@ -1,3 +1,5 @@
+import "server-only";
+
 import { NO_ANSWER } from "@/entities/chat-message/model/no-answer";
 import type { LeadInput } from "@/entities/lead/model/types";
 import type { CitationSource } from "@/entities/source/model/types";

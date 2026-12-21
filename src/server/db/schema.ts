@@ -1,3 +1,5 @@
+import "server-only";
+
 import {
   boolean,
   customType,
@@ -6,8 +8,10 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
@@ -59,7 +63,8 @@ export const chunks = pgTable(
     heading: text("heading"),
     page: integer("page"),
     tokenCount: integer("token_count").notNull(),
-    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }).notNull(),
+    embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+    embeddingModel: text("embedding_model"),
     tsv: tsvector("tsv"),
     injectionFlag: boolean("injection_flag").notNull().default(false),
   },
@@ -158,4 +163,39 @@ export const usageLogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("usage_logs_user_created_idx").on(table.userId, table.createdAt)],
+);
+
+export const userProviderSettings = pgTable(
+  "user_provider_settings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    providerId: text("provider_id").notNull(),
+    encryptedApiKey: text("encrypted_api_key").notNull(),
+    iv: text("iv").notNull(),
+    authTag: text("auth_tag").notNull(),
+    keyVersion: integer("key_version").notNull().default(1),
+    keyHint: text("key_hint").notNull(),
+    defaultModel: text("default_model"),
+    extraConfig: jsonb("extra_config"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("user_provider_settings_user_provider_idx").on(table.userId, table.providerId),
+    index("user_provider_settings_user_idx").on(table.userId),
+  ],
+);
+
+export const rateLimitCounters = pgTable(
+  "rate_limit_counters",
+  {
+    subjectKey: text("subject_key").notNull(),
+    bucket: text("bucket").notNull(),
+    windowKind: text("window_kind").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.subjectKey, table.bucket, table.windowKind, table.windowStart] })],
 );

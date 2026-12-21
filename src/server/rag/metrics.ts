@@ -1,3 +1,5 @@
+import "server-only";
+
 export type RankedChunk = {
   content: string;
   documentTitle: string;

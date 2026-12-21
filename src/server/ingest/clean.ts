@@ -1,3 +1,5 @@
+import "server-only";
+
 const PAGE_MARKER = /^(?:страница|page)\s+\d+(?:\s*(?:из|of)\s*\d+)?$/i;
 const ONLY_NUMBER = /^\d{1,4}$/;
 

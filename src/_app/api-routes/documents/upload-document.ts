@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { MAX_USER_DOCUMENTS, sessionDocumentRoom } from "@/shared/config/limits";
+import { sessionDocumentRoom } from "@/shared/config/limits";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
@@ -15,9 +15,8 @@ import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observabilit
 import { currentRequestId } from "@/server/observability/request-context";
 import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
 import { storedDocumentCount } from "@/server/documents/stored-count";
-import { takePersistentQuota } from "@/server/session/upload-quota";
-import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
-import { jsonError } from "../lib/json-error";
+import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
 const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
@@ -38,11 +37,8 @@ export const POST = withApiUser(async (request, user) => {
       }
       const room = sessionDocumentRoom(await storedDocumentCount(userId));
       if (!room.ok) return jsonError(429, "session_document_limit", room.message);
-      const address = visitorAddressKey(request.headers);
-      const budget = takeVisitorBudget(address, "upload");
-      if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
-      const persisted = await takePersistentQuota("upload", address, MAX_USER_DOCUMENTS);
-      if (!persisted) return jsonError(429, "rate_limit", `С этого адреса сегодня можно загрузить не больше ${MAX_USER_DOCUMENTS} файлов. Попробуйте завтра.`);
+      const limited = await takeRateLimit(userRateSubject(userId), "upload");
+      if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
       const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
       const file = form.get("file");
       if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");

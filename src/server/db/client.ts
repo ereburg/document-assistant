@@ -1,3 +1,5 @@
+import "server-only";
+
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { getEnv } from "../config/env";

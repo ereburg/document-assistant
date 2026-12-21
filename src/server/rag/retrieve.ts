@@ -1,4 +1,6 @@
-import { and, cosineDistance, desc, eq, gt, sql } from "drizzle-orm";
+import "server-only";
+
+import { and, cosineDistance, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
@@ -8,7 +10,7 @@ import { tokenize } from "@/server/llm/extractive";
 import { reciprocalRankFusion } from "./rrf";
 import type { CitationSource } from "./types";
 
-export type RetrieveMode = "vector" | "hybrid";
+export type RetrieveMode = "vector" | "hybrid" | "fts-fallback";
 
 export type RetrievalResult = {
   sources: CitationSource[];
@@ -49,6 +51,35 @@ function toSource(hit: Hit, index: number): CitationSource {
   };
 }
 
+async function textSearch(userId: string, question: string, documentId: string | null | undefined, limit: number) {
+  const tokens = tokenize(question).slice(0, 12);
+  const tsQuery = tokens.length
+    ? sql.join(
+        tokens.map((token) => sql`plainto_tsquery('russian', ${token})`),
+        sql` || `,
+      )
+    : null;
+  if (!tsQuery) return [] as Hit[];
+  const db = getDb();
+  const textRows = await db
+    .select({
+      chunkId: chunks.id,
+      documentId: documents.id,
+      documentTitle: documents.title,
+      heading: chunks.heading,
+      page: chunks.page,
+      content: chunks.content,
+      flagged: chunks.injectionFlag,
+      score: sql<number>`ts_rank_cd(${chunks.tsv}, (${tsQuery}))`,
+    })
+    .from(chunks)
+    .innerJoin(documents, eq(chunks.documentId, documents.id))
+    .where(and(readyFilter(userId, documentId), sql`${chunks.tsv} @@ (${tsQuery})`))
+    .orderBy(desc(sql`ts_rank_cd(${chunks.tsv}, (${tsQuery}))`))
+    .limit(limit);
+  return textRows.map((row) => ({ ...row, score: Number(row.score) }));
+}
+
 export async function retrieve(
   question: string,
   userId: string,
@@ -58,67 +89,54 @@ export async function retrieve(
   const env = getEnv();
   const embedder = getEmbeddingProvider();
   const started = Date.now();
-  const embedded = await embedder.embedQuery(question);
-  const similarity = sql<number>`1 - (${cosineDistance(chunks.embedding, embedded.embedding)})`;
+  const embedded = mode === "fts-fallback" ? { embedding: null, tokens: 0, degraded: true } : await embedder.embedQuery(question);
   const db = getDb();
-  const vectorRows = await db
-    .select({
-      chunkId: chunks.id,
-      documentId: documents.id,
-      documentTitle: documents.title,
-      heading: chunks.heading,
-      page: chunks.page,
-      content: chunks.content,
-      flagged: chunks.injectionFlag,
-      score: similarity,
-    })
-    .from(chunks)
-    .innerJoin(documents, eq(chunks.documentId, documents.id))
-    .where(and(readyFilter(userId, documentId), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
-    .orderBy(desc(similarity))
-    .limit(env.RETRIEVAL_TOP_K);
+  let vectorHits: Hit[] = [];
+  if (embedded.embedding) {
+    const similarity = sql<number>`1 - (${cosineDistance(chunks.embedding, embedded.embedding)})`;
+    const vectorRows = await db
+      .select({
+        chunkId: chunks.id,
+        documentId: documents.id,
+        documentTitle: documents.title,
+        heading: chunks.heading,
+        page: chunks.page,
+        content: chunks.content,
+        flagged: chunks.injectionFlag,
+        score: similarity,
+      })
+      .from(chunks)
+      .innerJoin(documents, eq(chunks.documentId, documents.id))
+      .where(and(readyFilter(userId, documentId), isNotNull(chunks.embedding), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
+      .orderBy(desc(similarity))
+      .limit(env.RETRIEVAL_TOP_K);
+    vectorHits = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
+  }
 
-  const vectorHits: Hit[] = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
+  const useHybrid = mode !== "vector";
+  const textHits = useHybrid || !embedded.embedding ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K) : [];
   let hits = vectorHits;
+  let resolvedMode: RetrieveMode = embedded.embedding ? mode : "fts-fallback";
 
-  if (mode === "hybrid") {
-    const tokens = tokenize(question).slice(0, 12);
-    const tsQuery = tokens.length
-      ? sql.join(
-          tokens.map((token) => sql`plainto_tsquery('russian', ${token})`),
-          sql` || `,
-        )
-      : null;
-    const textRows = tsQuery
-      ? await db
-          .select({
-            chunkId: chunks.id,
-            documentId: documents.id,
-            documentTitle: documents.title,
-            heading: chunks.heading,
-            page: chunks.page,
-            content: chunks.content,
-            flagged: chunks.injectionFlag,
-            score: sql<number>`ts_rank(${chunks.tsv}, (${tsQuery}))`,
-          })
-          .from(chunks)
-          .innerJoin(documents, eq(chunks.documentId, documents.id))
-          .where(and(readyFilter(userId, documentId), sql`${chunks.tsv} @@ (${tsQuery})`))
-          .orderBy(desc(sql`ts_rank(${chunks.tsv}, (${tsQuery}))`))
-          .limit(env.RETRIEVAL_TOP_K)
-      : [];
-    const fused = reciprocalRankFusion(
-      [vectorHits, textRows].map((leg) => leg.map((row) => ({ id: row.chunkId, item: { ...row, score: Number(row.score) } }))),
-    );
-    hits = fused.slice(0, env.RETRIEVAL_TOP_K).map((entry) => ({ ...entry.item, score: entry.score }));
+  if ((useHybrid || !embedded.embedding) && (vectorHits.length > 0 || textHits.length > 0)) {
+    if (vectorHits.length > 0 && textHits.length > 0) {
+      const fused = reciprocalRankFusion(
+        [vectorHits, textHits].map((leg) => leg.map((row) => ({ id: row.chunkId, item: row }))),
+      );
+      hits = fused.slice(0, env.RETRIEVAL_TOP_K).map((entry) => ({ ...entry.item, score: entry.score }));
+      resolvedMode = "hybrid";
+    } else if (textHits.length > 0) {
+      hits = textHits.slice(0, env.RETRIEVAL_TOP_K);
+      resolvedMode = vectorHits.length === 0 ? "fts-fallback" : "hybrid";
+    }
   }
 
   return {
     sources: hits.map(toSource),
     embeddingTokens: embedded.tokens,
     latencyMs: Date.now() - started,
-    provider: embedder.id,
-    model: embedder.model,
-    mode,
+    provider: embedded.embedding ? embedder.id : "fts",
+    model: embedded.embedding ? embedder.model : "fts",
+    mode: resolvedMode,
   };
 }

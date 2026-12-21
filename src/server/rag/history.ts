@@ -1,3 +1,5 @@
+import "server-only";
+
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { ChatSummaryDto } from "@/entities/chat/model/types";
 import type { ChatUIMessage } from "@/entities/chat-message/model/types";

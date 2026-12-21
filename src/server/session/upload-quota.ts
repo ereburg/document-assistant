@@ -1,3 +1,5 @@
+import "server-only";
+
 import { sql } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";

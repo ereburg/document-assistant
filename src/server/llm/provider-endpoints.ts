@@ -1,3 +1,5 @@
+import "server-only";
+
 export const YANDEX_BASE_URL = "https://llm.api.cloud.yandex.net/v1";
 export const GIGACHAT_AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
 export const GIGACHAT_BASE_URL = "https://api.giga.chat/v1";

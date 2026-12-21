@@ -1,3 +1,5 @@
+import "server-only";
+
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { chats, messageCitations, messages } from "@/server/db/schema";

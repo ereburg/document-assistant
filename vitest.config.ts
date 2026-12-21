@@ -6,6 +6,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     passWithNoTests: true,
+    fileParallelism: false,
   },
   resolve: {
     alias: {

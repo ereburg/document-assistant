@@ -15,7 +15,6 @@ import { humanizeMessage } from "@/shared/api/errors";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent } from "@/shared/ui/sheet";
-import { credentialsForRequest } from "@/entities/llm-provider/model/settings-store";
 import { LlmSettingsButton } from "@/features/llm-settings";
 import { ModelPicker, readDocumentScope, readProviderId } from "@/features/select-model";
 import { NewChatButton } from "@/features/new-chat";
@@ -113,12 +112,10 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
         body: () => {
-          const provider = readProviderId();
-          const credentials = credentialsForRequest(provider);
+          const profileId = readProviderId();
           return {
-            provider,
+            profileId,
             documentId: readDocumentScope() === "all" ? null : readDocumentScope(),
-            ...(credentials ? { credentials } : {}),
           };
         },
       }),

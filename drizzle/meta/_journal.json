@@ -29,6 +29,13 @@
       "when": 1797859219950,
       "tag": "0003_better_auth_and_user_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797868380000,
+      "tag": "0004_wave2_rag_byok_rate_limit",
+      "breakpoints": true
     }
   ]
 }

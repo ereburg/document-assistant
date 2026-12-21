@@ -1,16 +1,10 @@
-import { providerHint } from "@/entities/llm-provider/model/settings";
-import { listProviders } from "@/server/llm/providers";
+import { listChatProfiles } from "@/server/llm/providers";
 import { withApiUser } from "../lib/require-api-user";
 
-export const GET = withApiUser(async () => {
-  const providers = listProviders().map((provider) => ({
-    id: provider.id,
-    label: provider.label,
-    configured: provider.configured,
-    supportsTools: provider.supportsTools,
-    supportsUsage: provider.supportsUsage,
-    demo: provider.id === "demo",
-    hint: provider.configured ? undefined : providerHint(provider.id),
-  }));
-  return Response.json({ providers, demo: !providers.some((provider) => provider.id !== "demo" && provider.configured) });
+export const GET = withApiUser(async (_request, user) => {
+  const providers = await listChatProfiles(user.id);
+  return Response.json({
+    providers,
+    demo: !providers.some((provider) => provider.id.startsWith("assistant-") && provider.configured),
+  });
 });

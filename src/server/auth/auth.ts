@@ -4,9 +4,12 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import type { OAuthProvider } from "@/entities/session/model/types";
 import { getDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { isDemoAccountEmail } from "./demo-user";
+
+const trustedOAuthProviders: OAuthProvider[] = ["github", "google"];
 import { isDemoCredentialSignInAllowed } from "./demo-sign-in-gate";
 import { socialProvidersConfig } from "./providers";
 import { betterAuthSecret, betterAuthUrl } from "./secret";
@@ -28,7 +31,7 @@ function createAuth() {
     account: {
       accountLinking: {
         enabled: true,
-        trustedProviders: ["github", "google"],
+        trustedProviders: trustedOAuthProviders,
         requireLocalEmailVerified: true,
       },
     },

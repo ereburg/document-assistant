@@ -1,3 +1,5 @@
+import "server-only";
+
 export const RRF_K = 60;
 
 export function reciprocalRankFusion<T>(legs: { id: string; item: T }[][], k = RRF_K): { id: string; item: T; score: number }[] {

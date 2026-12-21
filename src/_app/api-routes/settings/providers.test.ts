@@ -1,0 +1,52 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { GET, PUT } from "./providers";
+import { POST as demoLogin } from "../auth/demo-login";
+import { ensureDatabase } from "@/server/db/bootstrap";
+import { resetEnvCache } from "@/server/config/env";
+import { getDb } from "@/server/db/client";
+import { userProviderSettings } from "@/server/db/schema";
+
+function cookieHeader(responseHeaders: Headers) {
+  return responseHeaders
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .filter(Boolean)
+    .join("; ");
+}
+
+describe("encrypted BYOK settings", () => {
+  beforeAll(async () => {
+    delete process.env.DATABASE_URL;
+    process.env.DA_PGLITE_DIR = "memory://";
+    process.env.EMBEDDING_PROVIDER = "local";
+    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.ENCRYPTION_KEY = "c".repeat(32);
+    process.env.BETTER_AUTH_URL = "http://local";
+    resetEnvCache();
+    await ensureDatabase();
+  }, 60_000);
+
+  it("stores a masked hint and never returns the plaintext key", async () => {
+    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST" }));
+    const cookie = cookieHeader(login.headers);
+    const saved = await PUT(
+      new Request("http://local/api/settings/providers", {
+        method: "PUT",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ providerId: "openai", apiKey: "sk-live-plain-secret", defaultModel: "gpt-4o-mini" }),
+      }),
+    );
+    expect(saved.status).toBe(200);
+    const savedBody = await saved.json();
+    expect(JSON.stringify(savedBody)).not.toContain("sk-live-plain-secret");
+    expect(savedBody).toMatchObject({ providerId: "openai", isConfigured: true, keyHint: "•••cret" });
+
+    const listed = await GET(new Request("http://local/api/settings/providers", { headers: { cookie } }));
+    const body = await listed.json();
+    expect(JSON.stringify(body)).not.toContain("sk-live-plain-secret");
+    expect(JSON.stringify(body)).not.toMatch(/encryptedApiKey|authTag|"iv"/);
+
+    const rows = await getDb().select().from(userProviderSettings);
+    expect(rows.some((row) => row.encryptedApiKey.includes("sk-live-plain-secret"))).toBe(false);
+  });
+});

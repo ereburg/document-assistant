@@ -1,3 +1,5 @@
+import "server-only";
+
 export function humanizeServerError(error: unknown, fallback: string) {
   const message = error instanceof Error ? error.message : "";
   if (!message || /failed query|drizzle/i.test(message)) return fallback;

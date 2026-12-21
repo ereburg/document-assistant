@@ -1,3 +1,5 @@
+import "server-only";
+
 import http from "node:http";
 import https from "node:https";
 import { lookup } from "node:dns/promises";

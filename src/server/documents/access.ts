@@ -1,3 +1,5 @@
+import "server-only";
+
 export type DocumentAccess = {
   userId: string;
   isDemoCorpus?: boolean;

@@ -2,6 +2,9 @@ import type { UIMessage } from "ai";
 import type { CitationSource } from "@/entities/source/@x/chat-message";
 
 export type ChatMetadata = {
+  profileId?: string;
+  profileLabel?: string;
+  isFree?: boolean;
   provider?: string;
   model?: string;
   inputTokens?: number;

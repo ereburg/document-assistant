@@ -1,9 +1,12 @@
+import "server-only";
+
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+
+import { and, eq, isNotNull } from "drizzle-orm";
 import { ensureDemoUser } from "@/server/auth/demo-user";
 import { getDb } from "@/server/db/client";
-import { documents } from "@/server/db/schema";
+import { chunks, documents } from "@/server/db/schema";
 import { demoDocuments, type DemoDocument } from "./demo-sources";
 import { detectDocumentKind } from "./detect";
 import { processDocument } from "./process";
@@ -45,26 +48,39 @@ export async function seedDemoCorpus() {
   const files = await demoCorpus();
   const db = getDb();
   for (const file of files) {
-    const ready = await db
-      .select({ id: documents.id })
+    const [existing] = await db
+      .select({ id: documents.id, status: documents.status })
       .from(documents)
-      .where(and(eq(documents.userId, demoUser.id), eq(documents.isDemoCorpus, true), eq(documents.title, file.name), eq(documents.status, "ready")));
-    if (ready.length > 0) continue;
+      .where(and(eq(documents.userId, demoUser.id), eq(documents.isDemoCorpus, true), eq(documents.title, file.name)))
+      .limit(1);
+    if (existing?.status === "ready") {
+      const [embedded] = await db
+        .select({ id: chunks.id })
+        .from(chunks)
+        .where(and(eq(chunks.documentId, existing.id), isNotNull(chunks.embedding)))
+        .limit(1);
+      if (embedded) continue;
+    }
 
     const bytes = file.bytes;
     const detected = detectDocumentKind(bytes, file.name);
     if (!detected) continue;
-    const id = crypto.randomUUID();
+    const id = existing?.id ?? crypto.randomUUID();
     await saveUpload(id, bytes);
-    await db.insert(documents).values({
-      id,
-      userId: demoUser.id,
-      isDemoCorpus: true,
-      title: file.name,
-      mime: detected.mime,
-      sizeBytes: bytes.byteLength,
-      status: "queued",
-    });
+    if (existing) {
+      await db.delete(chunks).where(eq(chunks.documentId, id));
+      await db.update(documents).set({ status: "queued", error: null, mime: detected.mime, sizeBytes: bytes.byteLength }).where(eq(documents.id, id));
+    } else {
+      await db.insert(documents).values({
+        id,
+        userId: demoUser.id,
+        isDemoCorpus: true,
+        title: file.name,
+        mime: detected.mime,
+        sizeBytes: bytes.byteLength,
+        status: "queued",
+      });
+    }
     await processDocument(id, "seed");
   }
 }

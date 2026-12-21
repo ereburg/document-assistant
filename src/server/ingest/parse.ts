@@ -1,3 +1,5 @@
+import "server-only";
+
 import { extractText, getDocumentProxy } from "unpdf";
 import { cleanText } from "./clean";
 import { docxToText } from "./docx-text";

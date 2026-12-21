@@ -1,31 +1,35 @@
+import "server-only";
+
 import { createHash } from "node:crypto";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
-import { resolveProviderChoice, type EnvProviderFlags, type LlmSettings } from "@/entities/llm-provider/model/settings";
+import { readByokSecret, type ByokProviderId } from "@/server/byok/store";
 import type { Env } from "@/server/config/env";
 import { getEnv } from "@/server/config/env";
 import {
   configuredOllamaBaseUrl,
   GIGACHAT_AUTH_URL,
   GIGACHAT_BASE_URL,
-  officialOpenAiCompatibleBaseUrl,
+  OPENAI_BASE_URL,
+  OPENROUTER_BASE_URL,
   YANDEX_BASE_URL,
 } from "./provider-endpoints";
-import { guardedFetch } from "./safe-url";
-
-export const providerIds = ["demo", "yandex", "gigachat", "openai-compatible", "ollama"] as const;
-export type ProviderId = (typeof providerIds)[number];
-
-export type ProviderInfo = {
-  id: ProviderId;
-  label: string;
-  configured: boolean;
-  supportsTools: boolean;
-  supportsUsage: boolean;
-};
+import { openRouterChatFetch } from "./openrouter";
+import {
+  isPlatformProfile,
+  listPlatformProfiles,
+  modelChainFor,
+  parseByokProfile,
+  platformConfigured,
+  profileLabel,
+  type ProfileInfo,
+} from "./profiles";
 
 export type ChatModel = {
-  providerId: ProviderId;
+  profileId: string;
+  profileLabel: string;
+  isFree: boolean;
+  providerId: string;
   modelId: string;
   model: LanguageModel | null;
   supportsTools: boolean;
@@ -35,55 +39,53 @@ export type ChatModel = {
 type TokenCache = { token: string; expiresAt: number };
 const gigachatTokens = new Map<string, TokenCache>();
 
-export function envProviderFlags(env: Env = getEnv()): EnvProviderFlags {
+function demoModel(): ChatModel {
   return {
-    yandex: Boolean(env.YANDEX_API_KEY && env.YANDEX_FOLDER_ID),
-    gigachat: Boolean(env.GIGACHAT_AUTH_KEY),
-    openaiCompatible: Boolean(env.OPENAI_COMPATIBLE_API_KEY && env.OPENAI_COMPATIBLE_BASE_URL),
-    ollama: Boolean(configuredOllamaBaseUrl()),
+    profileId: "demo",
+    profileLabel: "Демо",
+    isFree: true,
+    providerId: "demo",
+    modelId: "demo",
+    model: null,
+    supportsTools: true,
+    supportsUsage: true,
   };
 }
 
-function demoModel(): ChatModel {
-  return { providerId: "demo", modelId: "demo", model: null, supportsTools: true, supportsUsage: true };
-}
-
-export function listProviders(env: Env = getEnv()): ProviderInfo[] {
+export async function listChatProfiles(userId: string): Promise<ProfileInfo[]> {
+  const profiles = listPlatformProfiles();
+  const { listByokSettings } = await import("@/server/byok/store");
+  const byok = await listByokSettings(userId);
+  const extras: ProfileInfo[] = byok
+    .filter((item) => item.isConfigured)
+    .map((item) => ({
+      id: `byok:${item.providerId}`,
+      label: item.defaultModel ? `Свой ключ · ${item.providerId}` : `Свой ключ · ${item.providerId}`,
+      configured: true,
+      isFree: false,
+      supportsTools: true,
+      supportsUsage: true,
+    }));
+  const ollama = Boolean(configuredOllamaBaseUrl());
   return [
+    ...profiles,
+    ...extras,
     {
       id: "demo",
       label: "Демо",
       configured: true,
-      supportsTools: true,
-      supportsUsage: true,
-    },
-    {
-      id: "yandex",
-      label: "YandexGPT",
-      configured: Boolean(env.YANDEX_API_KEY && env.YANDEX_FOLDER_ID),
-      supportsTools: true,
-      supportsUsage: true,
-    },
-    {
-      id: "gigachat",
-      label: "GigaChat",
-      configured: Boolean(env.GIGACHAT_AUTH_KEY),
-      supportsTools: true,
-      supportsUsage: true,
-    },
-    {
-      id: "openai-compatible",
-      label: "OpenAI-compatible",
-      configured: Boolean(env.OPENAI_COMPATIBLE_API_KEY && env.OPENAI_COMPATIBLE_BASE_URL),
+      isFree: true,
       supportsTools: true,
       supportsUsage: true,
     },
     {
       id: "ollama",
       label: "Ollama",
-      configured: envProviderFlags(env).ollama,
+      configured: ollama,
+      isFree: true,
       supportsTools: false,
       supportsUsage: false,
+      hint: ollama ? undefined : "Ollama доступна при локальном или самостоятельном запуске",
     },
   ];
 }
@@ -103,75 +105,28 @@ async function gigachatAccessToken(authKey: string, authUrl: string, scope: stri
     body: `scope=${encodeURIComponent(scope)}`,
     signal: AbortSignal.timeout(8_000),
   });
-  if (!response.ok) throw new Error("GigaChat не выдал токен");
+  if (!response.ok) throw new Error("token_unavailable");
   const payload = (await response.json()) as { access_token?: string; expires_at?: number };
-  if (!payload.access_token) throw new Error("GigaChat не вернул токен");
+  if (!payload.access_token) throw new Error("token_unavailable");
   const rawExpiry = payload.expires_at ?? Date.now() + 30 * 60 * 1000;
   const expiresAt = rawExpiry < 1_000_000_000_000 ? rawExpiry * 1000 : rawExpiry;
   gigachatTokens.set(cacheKey, { token: payload.access_token, expiresAt });
   return payload.access_token;
 }
 
-function buildModel(id: ProviderId, env: Env): ChatModel {
-  if (id === "yandex") {
-    if (!env.YANDEX_API_KEY || !env.YANDEX_FOLDER_ID) throw new Error("YandexGPT не настроен: нужны YANDEX_API_KEY и YANDEX_FOLDER_ID");
-    const provider = createOpenAICompatible({
-      name: "yandex",
-      baseURL: YANDEX_BASE_URL,
-      apiKey: env.YANDEX_API_KEY,
-      headers: {
-        "x-folder-id": env.YANDEX_FOLDER_ID,
-        Authorization: `Api-Key ${env.YANDEX_API_KEY}`,
-      },
-    });
-    const modelId = `gpt://${env.YANDEX_FOLDER_ID}/${env.YANDEX_MODEL}`;
-    return { providerId: id, modelId, model: provider.languageModel(modelId), supportsTools: true, supportsUsage: true };
-  }
-
-  if (id === "gigachat") {
-    const authKey = env.GIGACHAT_AUTH_KEY;
-    if (!authKey) throw new Error("GigaChat не настроен");
-    const provider = createOpenAICompatible({
-      name: "gigachat",
-      baseURL: GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(authKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
-    });
-    return {
-      providerId: id,
-      modelId: env.GIGACHAT_MODEL,
-      model: provider.languageModel(env.GIGACHAT_MODEL),
-      supportsTools: true,
-      supportsUsage: true,
-    };
-  }
-
-  if (id === "openai-compatible") {
-    if (!env.OPENAI_COMPATIBLE_API_KEY || !env.OPENAI_COMPATIBLE_BASE_URL) {
-      throw new Error("OpenAI-compatible не настроен: нужны OPENAI_COMPATIBLE_BASE_URL и OPENAI_COMPATIBLE_API_KEY");
-    }
-    const provider = createOpenAICompatible({
-      name: "openai-compatible",
-      baseURL: env.OPENAI_COMPATIBLE_BASE_URL,
-      apiKey: env.OPENAI_COMPATIBLE_API_KEY,
-    });
-    return {
-      providerId: id,
-      modelId: env.OPENAI_COMPATIBLE_MODEL,
-      model: provider.languageModel(env.OPENAI_COMPATIBLE_MODEL),
-      supportsTools: true,
-      supportsUsage: true,
-    };
-  }
-
+function ollamaModel(env: Env): ChatModel {
   const baseURL = configuredOllamaBaseUrl();
-  if (!baseURL) throw new Error("Ollama доступна при локальном или самостоятельном запуске");
+  if (!baseURL) throw new Error("ollama_unavailable");
   const provider = createOpenAICompatible({
     name: "ollama",
     baseURL,
     apiKey: "ollama",
   });
   return {
-    providerId: id,
+    profileId: "ollama",
+    profileLabel: "Ollama",
+    isFree: true,
+    providerId: "ollama",
     modelId: env.OLLAMA_MODEL,
     model: provider.languageModel(env.OLLAMA_MODEL),
     supportsTools: false,
@@ -179,42 +134,99 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
   };
 }
 
-function buildClientModel(id: ProviderId, settings: LlmSettings, env: Env): ChatModel {
-  if (id === "yandex" && settings.yandex) {
-    const { apiKey, folderId, model } = settings.yandex;
+async function platformModel(profileId: "assistant-default" | "assistant-fast" | "assistant-deep"): Promise<ChatModel> {
+  const chain = modelChainFor(profileId);
+  const primary = chain[0];
+  if (!primary) throw new Error("platform_unconfigured");
+  const provider = createOpenAICompatible({
+    name: "platform",
+    baseURL: OPENROUTER_BASE_URL,
+    apiKey: getEnv().OPENROUTER_API_KEY,
+    fetch: await openRouterChatFetch(chain),
+  });
+  return {
+    profileId,
+    profileLabel: profileLabel(profileId),
+    isFree: true,
+    providerId: profileId,
+    modelId: profileId,
+    model: provider.languageModel(primary),
+    supportsTools: true,
+    supportsUsage: true,
+  };
+}
+
+async function byokModel(userId: string, providerId: ByokProviderId): Promise<ChatModel> {
+  const stored = await readByokSecret(userId, providerId);
+  if (!stored) throw new Error("invalid_key");
+  const modelId = stored.defaultModel || defaultModelFor(providerId);
+  if (providerId === "yandex") {
+    const folderId = stored.extraConfig.folderId;
+    if (!folderId) throw new Error("invalid_key");
     const provider = createOpenAICompatible({
       name: "yandex",
       baseURL: YANDEX_BASE_URL,
-      apiKey,
-      headers: { "x-folder-id": folderId, Authorization: `Api-Key ${apiKey}` },
+      apiKey: stored.apiKey,
+      headers: { "x-folder-id": folderId, Authorization: `Api-Key ${stored.apiKey}` },
     });
-    const modelId = `gpt://${folderId}/${model}`;
-    return { providerId: id, modelId, model: provider.languageModel(modelId), supportsTools: true, supportsUsage: true };
+    const yandexModel = `gpt://${folderId}/${modelId}`;
+    return byokChat(`byok:${providerId}`, provider.languageModel(yandexModel));
   }
-  if (id === "gigachat" && settings.gigachat) {
-    const { authKey, model } = settings.gigachat;
+  if (providerId === "gigachat") {
+    const env = getEnv();
     const provider = createOpenAICompatible({
       name: "gigachat",
       baseURL: GIGACHAT_BASE_URL,
-      apiKey: () => gigachatAccessToken(authKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
+      apiKey: () => gigachatAccessToken(stored.apiKey, GIGACHAT_AUTH_URL, env.GIGACHAT_SCOPE),
     });
-    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
+    return byokChat(`byok:${providerId}`, provider.languageModel(modelId));
   }
-  if (id === "openai-compatible" && settings.openaiCompatible) {
-    const { apiKey, model } = settings.openaiCompatible;
-    const baseURL = officialOpenAiCompatibleBaseUrl(settings.openaiCompatible);
-    const provider = createOpenAICompatible({ name: "openai-compatible", baseURL, apiKey, fetch: guardedFetch(false) });
-    return { providerId: id, modelId: model, model: provider.languageModel(model), supportsTools: true, supportsUsage: true };
-  }
-  throw new Error(id === "ollama" ? "Ollama доступна при локальном или самостоятельном запуске" : "Укажите ключ в настройках");
+  const baseURL = providerId === "openai" ? OPENAI_BASE_URL : OPENROUTER_BASE_URL;
+  const provider = createOpenAICompatible({
+    name: "byok",
+    baseURL,
+    apiKey: stored.apiKey,
+  });
+  return byokChat(`byok:${providerId}`, provider.languageModel(modelId));
 }
 
-export function resolveChatModel(requested?: string | null, client?: LlmSettings | null): ChatModel {
+function defaultModelFor(providerId: ByokProviderId) {
+  if (providerId === "yandex") return "yandexgpt/latest";
+  if (providerId === "gigachat") return "GigaChat";
+  if (providerId === "openai") return "gpt-4o-mini";
+  return "openai/gpt-4o-mini";
+}
+
+function byokChat(profileId: string, model: LanguageModel): ChatModel {
+  return {
+    profileId,
+    profileLabel: "Свой ключ",
+    isFree: false,
+    providerId: profileId,
+    modelId: profileId,
+    model,
+    supportsTools: true,
+    supportsUsage: true,
+  };
+}
+
+export async function resolveChatModel(requested: string | null | undefined, userId: string): Promise<ChatModel> {
   const env = getEnv();
-  const ask = requested && requested.length > 0 ? requested : env.LLM_PROVIDER;
-  const choice = resolveProviderChoice(ask, envProviderFlags(env), client);
-  if (!choice.ok) throw new Error(choice.message);
-  if (choice.id === "demo") return demoModel();
-  if (choice.source === "client") return buildClientModel(choice.id, client ?? {}, env);
-  return buildModel(choice.id, env);
+  const ask = requested && requested.length > 0 ? requested : platformConfigured() ? "assistant-default" : "demo";
+  if (ask === "demo" || ask === "auto") {
+    if (ask === "auto" && platformConfigured()) return platformModel("assistant-default");
+    if (ask === "demo" || !platformConfigured()) return demoModel();
+  }
+  if (isPlatformProfile(ask)) {
+    if (!platformConfigured()) return demoModel();
+    return platformModel(ask);
+  }
+  const byok = parseByokProfile(ask);
+  if (byok) return byokModel(userId, byok as ByokProviderId);
+  if (ask === "ollama") return ollamaModel(env);
+  throw new Error("unknown_profile");
+}
+
+export function listProviders() {
+  return listPlatformProfiles();
 }
