@@ -3,6 +3,9 @@ import { z } from "zod";
 export const providerIds = ["demo", "yandex", "gigachat", "openai-compatible", "ollama"] as const;
 export type ServerProviderId = (typeof providerIds)[number];
 
+export const openaiCompatibleEndpointIds = ["openai", "openrouter"] as const;
+export type OpenAiCompatibleEndpointId = (typeof openaiCompatibleEndpointIds)[number];
+
 const httpUrl = z
   .string()
   .trim()
@@ -14,13 +17,16 @@ export const llmSettingsSchema = z
   .object({
     ollama: z
       .object({
-        baseURL: httpUrl,
-        model: z.string().trim().min(1).max(120),
+        // Accepted only so old browser payloads still parse. The server never fetches this URL.
+        baseURL: httpUrl.optional(),
+        model: z.string().trim().min(1).max(120).optional(),
       })
       .optional(),
     openaiCompatible: z
       .object({
-        baseURL: httpUrl,
+        endpoint: z.enum(openaiCompatibleEndpointIds).optional(),
+        // Accepted only so old browser payloads still parse. The server maps known hosts and ignores the rest.
+        baseURL: httpUrl.optional(),
         apiKey: z.string().trim().min(1).max(500),
         model: z.string().trim().min(1).max(120),
       })
@@ -43,6 +49,18 @@ export const llmSettingsSchema = z
 
 export type LlmSettings = z.infer<typeof llmSettingsSchema>;
 
+export function officialEndpointFromSettings(settings: LlmSettings["openaiCompatible"]): OpenAiCompatibleEndpointId {
+  if (settings?.endpoint === "openai" || settings?.endpoint === "openrouter") return settings.endpoint;
+  if (settings?.baseURL) {
+    try {
+      if (new URL(settings.baseURL).hostname === "api.openai.com") return "openai";
+    } catch {
+      return "openrouter";
+    }
+  }
+  return "openrouter";
+}
+
 export type EnvProviderFlags = {
   yandex: boolean;
   gigachat: boolean;
@@ -54,18 +72,18 @@ export type ProviderResolution =
   | { ok: true; id: ServerProviderId; source: "client" | "env" | "demo" }
   | { ok: false; message: string };
 
-const clientOrder = ["yandex", "gigachat", "openai-compatible", "ollama"] as const;
+const clientOrder = ["yandex", "gigachat", "openai-compatible"] as const;
 
 export function providerHint(id: ServerProviderId) {
-  if (id === "ollama") return "Укажите адрес в настройках";
+  if (id === "ollama") return "Ollama доступна при локальном или самостоятельном запуске";
   if (id === "demo") return undefined;
   return "Укажите ключ в настройках";
 }
 
 export function isClientReady(settings: LlmSettings | null | undefined, id: ServerProviderId) {
   if (!settings) return false;
-  if (id === "ollama") return Boolean(settings.ollama?.baseURL && settings.ollama.model);
-  if (id === "openai-compatible") return Boolean(settings.openaiCompatible?.baseURL && settings.openaiCompatible.apiKey && settings.openaiCompatible.model);
+  if (id === "ollama") return false;
+  if (id === "openai-compatible") return Boolean(settings.openaiCompatible?.apiKey && settings.openaiCompatible.model);
   if (id === "yandex") return Boolean(settings.yandex?.apiKey && settings.yandex.folderId && settings.yandex.model);
   if (id === "gigachat") return Boolean(settings.gigachat?.authKey && settings.gigachat.model);
   return false;
