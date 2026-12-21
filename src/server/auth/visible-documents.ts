@@ -1,3 +1,5 @@
+import "server-only";
+
 import { eq, or } from "drizzle-orm";
 import { documents } from "@/server/db/schema";
 

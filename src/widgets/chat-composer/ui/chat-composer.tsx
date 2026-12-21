@@ -98,12 +98,14 @@ export function ChatComposer({
           </Button>
         )}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="h-8 max-w-[220px] rounded-full px-2 font-normal text-muted-foreground">
-              <Files data-icon="inline-start" />
-              <span className="truncate">{current}</span>
-            </Button>
-          </DropdownMenuTrigger>
+          <DropdownMenuTrigger
+            render={
+              <Button type="button" variant="ghost" size="sm" className="h-8 max-w-[220px] rounded-full px-2 font-normal text-muted-foreground">
+                <Files data-icon="inline-start" />
+                <span className="truncate">{current}</span>
+              </Button>
+            }
+          />
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuRadioGroup value={scope} onValueChange={setDocumentScope}>
               <DropdownMenuRadioItem value="all">Все документы</DropdownMenuRadioItem>

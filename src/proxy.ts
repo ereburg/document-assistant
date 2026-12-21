@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readAuthSessionCookie } from "@/server/auth/session-cookie";
 
-const publicPagePrefixes = ["/login", "/register"];
-
 function isPublicPath(pathname: string) {
   if (pathname === "/api/health") return true;
   if (pathname.startsWith("/api/auth/")) return true;
-  return publicPagePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return pathname === "/login" || pathname.startsWith("/login/") || pathname === "/register" || pathname.startsWith("/register/");
 }
 
 export async function proxy(request: NextRequest) {
@@ -22,12 +20,6 @@ export async function proxy(request: NextRequest) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", pathname);
     const redirect = NextResponse.redirect(login);
-    redirect.headers.set("x-request-id", requestId);
-    return redirect;
-  }
-
-  if (sessionCookie && publicPagePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
-    const redirect = NextResponse.redirect(new URL("/chat", request.url));
     redirect.headers.set("x-request-id", requestId);
     return redirect;
   }

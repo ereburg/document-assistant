@@ -2,9 +2,12 @@ import "server-only";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
+import { isDemoAccountEmail } from "./demo-user";
+import { isDemoCredentialSignInAllowed } from "./demo-sign-in-gate";
 import { socialProvidersConfig } from "./providers";
 import { betterAuthSecret, betterAuthUrl } from "./secret";
 
@@ -44,6 +47,24 @@ function createAuth() {
           input: false,
         },
       },
+    },
+    advanced: {
+      useSecureCookies: process.env.NODE_ENV === "production",
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: "lax",
+      },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email" && ctx.path !== "/sign-up/email") return;
+        const email = typeof ctx.body?.email === "string" ? ctx.body.email : "";
+        if (!isDemoAccountEmail(email)) return;
+        if (ctx.path === "/sign-in/email" && isDemoCredentialSignInAllowed()) return;
+        throw new APIError("FORBIDDEN", {
+          message: "Demo account cannot be used with email sign-in",
+        });
+      }),
     },
     trustedOrigins: [betterAuthUrl()],
     plugins: [nextCookies()],

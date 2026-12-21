@@ -1,17 +1,12 @@
 import "server-only";
 
-export type EnabledAuthProviders = {
-  emailPassword: true;
-  github: boolean;
-  google: boolean;
-  demo: true;
-};
+import type { AuthProvidersDto } from "@/entities/session/model/types";
 
 function pairConfigured(id: string | undefined, secret: string | undefined) {
   return Boolean(id?.trim() && secret?.trim());
 }
 
-export function enabledAuthProviders(): EnabledAuthProviders {
+export function enabledAuthProviders(): AuthProvidersDto {
   return {
     emailPassword: true,
     github: pairConfigured(process.env.GITHUB_CLIENT_ID, process.env.GITHUB_CLIENT_SECRET),

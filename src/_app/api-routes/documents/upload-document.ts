@@ -1,7 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { MAX_USER_DOCUMENTS, sessionDocumentRoom } from "@/shared/config/limits";
-import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
@@ -13,28 +12,24 @@ import { saveUpload } from "@/server/ingest/storage";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
-import { currentRequestId, withRequest } from "@/server/observability/request-context";
+import { currentRequestId } from "@/server/observability/request-context";
 import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
 import { storedDocumentCount } from "@/server/documents/stored-count";
 import { takePersistentQuota } from "@/server/session/upload-quota";
 import { takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
-import { requireApiUser } from "../lib/require-api-user";
+import { withApiUser } from "../lib/require-api-user";
 
 const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
 
-export async function POST(request: Request) {
-  return withRequest(request, async () => {
-    await ensureDatabase();
+export const POST = withApiUser(async (request, user) => {
     const env = getEnv();
     const announced = announcedBody(request.headers.get("content-length"), env.MAX_UPLOAD_BYTES);
     // Hosted proxies often drop Content-Length and forward a chunked body.
     // Size is enforced while the stream is read, so a missing header is not a format error.
     if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
     try {
-      const auth = await requireApiUser(request);
-      if (auth.response) return auth.response;
-      const userId = auth.user.id;
+      const userId = user.id;
       try {
         await assertWithinDailyLimit(userId);
       } catch (error) {
@@ -87,5 +82,4 @@ export async function POST(request: Request) {
       if (error instanceof z.ZodError) return jsonError(400, "bad_filename", "Некорректное имя файла.");
       return jsonError(400, "upload_failed", "Не удалось принять файл. Попробуйте ещё раз.");
     }
-  });
-}
+});

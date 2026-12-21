@@ -1,22 +1,29 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { DEMO_USER_EMAIL, DEMO_USER_ID, DEMO_USER_NAME } from "@/server/db/constants";
 import { getDb } from "@/server/db/client";
 import { account, user } from "@/server/db/schema";
-import { betterAuthSecret } from "./secret";
+
+const globalForDemo = globalThis as typeof globalThis & {
+  documentAssistantDemoPassword?: string;
+};
 
 export function demoUserEmail() {
   return process.env.DEMO_USER_EMAIL?.trim() || DEMO_USER_EMAIL;
 }
 
+export function isDemoAccountEmail(email: string) {
+  return email.trim().toLowerCase() === demoUserEmail().toLowerCase();
+}
+
 export async function demoUserPassword() {
   const configured = process.env.DEMO_USER_PASSWORD?.trim() ?? "";
   if (configured.length >= 8) return configured;
-  const digest = createHash("sha256").update(`demo-login:${await betterAuthSecret()}`).digest("base64url");
-  return digest.slice(0, 24);
+  globalForDemo.documentAssistantDemoPassword ??= randomBytes(32).toString("base64url");
+  return globalForDemo.documentAssistantDemoPassword;
 }
 
 export async function ensureDemoUser() {
@@ -55,7 +62,7 @@ export async function ensureDemoUser() {
       userId,
       password: passwordHash,
     });
-  } else if (process.env.DEMO_USER_PASSWORD?.trim()) {
+  } else {
     await db.update(account).set({ password: passwordHash }).where(eq(account.id, credential.id));
   }
 

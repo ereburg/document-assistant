@@ -12,7 +12,6 @@ import {
 } from "ai";
 import { z } from "zod";
 import { llmSettingsSchema, type LlmSettings } from "@/entities/llm-provider/model/settings";
-import { ensureDatabase } from "@/server/db/bootstrap";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { getEnv } from "@/server/config/env";
 import { deliverLead } from "@/server/leads/deliver-lead";
@@ -30,19 +29,17 @@ import { chatTooLarge, questionTooLong } from "@/server/rag/limits";
 import { latestUserText } from "@/server/rag/question";
 import { retrieve } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
-import { currentRequestId, withRequest } from "@/server/observability/request-context";
+import { currentRequestId } from "@/server/observability/request-context";
 import { addVisitorSpend, assertVisitorSpend, takeVisitorBudget, visitorAddressKey } from "@/server/session/visitor-budget";
 import { jsonError } from "../lib/json-error";
-import { requireApiUser } from "../lib/require-api-user";
+import { withApiUser } from "../lib/require-api-user";
 
 function approvalSecret() {
   const env = getEnv();
   return env.TOOL_APPROVAL_SECRET ?? createHash("sha256").update(env.DATABASE_URL).digest("hex");
 }
 
-export async function POST(request: Request) {
-  return withRequest(request, async () => {
-    await ensureDatabase();
+export const POST = withApiUser(async (request, user) => {
     const requestId = currentRequestId() ?? crypto.randomUUID();
     let aborted = false;
     request.signal.addEventListener("abort", () => {
@@ -74,9 +71,7 @@ export async function POST(request: Request) {
     if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
     const longQuestion = questionTooLong(question);
     if (longQuestion) return jsonError(400, "bad_request", longQuestion);
-    const auth = await requireApiUser(request);
-    if (auth.response) return auth.response;
-    const userId = auth.user.id;
+    const userId = user.id;
     const visitorKey = visitorAddressKey(request.headers);
     const budget = takeVisitorBudget(visitorKey, "chat");
     if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
@@ -260,5 +255,4 @@ export async function POST(request: Request) {
     });
 
     return createUIMessageStreamResponse({ stream });
-  });
-}
+});

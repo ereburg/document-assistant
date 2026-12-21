@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { getAuth } from "./auth";
-import { ensureDemoUser } from "./demo-user";
+import { demoUserPassword, ensureDemoUser } from "./demo-user";
 
 describe("email auth flow", () => {
   beforeAll(async () => {
@@ -36,5 +36,15 @@ describe("email auth flow", () => {
     const second = await ensureDemoUser();
     expect(second.id).toBe(first.id);
     expect(second.email).toBe(first.email);
+  });
+
+  it("rejects public email sign-in for the demo account", async () => {
+    await ensureDemoUser();
+    const auth = await getAuth();
+    await expect(
+      auth.api.signInEmail({
+        body: { email: "demo@document-assistant.local", password: await demoUserPassword() },
+      }),
+    ).rejects.toThrow();
   });
 });

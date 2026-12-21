@@ -1,0 +1,15 @@
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { getSessionUser } from "@/server/auth/require-session";
+
+export async function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
+  const user = await getSessionUser();
+  if (user) redirect("/chat");
+  return children;
+}
+
+export async function RequireAuthenticated({ children }: { children: ReactNode }) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  return children;
+}

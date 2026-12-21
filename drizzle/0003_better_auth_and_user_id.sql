@@ -62,12 +62,14 @@ ALTER TABLE "documents" ADD COLUMN "is_demo_corpus" boolean DEFAULT false NOT NU
 ALTER TABLE "leads" ADD COLUMN "user_id" text;--> statement-breakpoint
 ALTER TABLE "messages" ADD COLUMN "user_id" text;--> statement-breakpoint
 ALTER TABLE "usage_logs" ADD COLUMN "user_id" text;--> statement-breakpoint
-UPDATE "documents" SET "user_id" = 'demo', "is_demo_corpus" = ("session_id" = 'demo') WHERE "user_id" IS NULL;--> statement-breakpoint
-UPDATE "chunks" SET "user_id" = "documents"."user_id" FROM "documents" WHERE "chunks"."document_id" = "documents"."id" AND "chunks"."user_id" IS NULL;--> statement-breakpoint
-UPDATE "chats" SET "user_id" = 'demo' WHERE "user_id" IS NULL;--> statement-breakpoint
-UPDATE "messages" SET "user_id" = "chats"."user_id" FROM "chats" WHERE "messages"."chat_id" = "chats"."id" AND "messages"."user_id" IS NULL;--> statement-breakpoint
-UPDATE "usage_logs" SET "user_id" = 'demo' WHERE "user_id" IS NULL;--> statement-breakpoint
-UPDATE "leads" SET "user_id" = COALESCE((SELECT "chats"."user_id" FROM "chats" WHERE "chats"."id" = "leads"."chat_id"), 'demo') WHERE "user_id" IS NULL;--> statement-breakpoint
+UPDATE "documents" SET "user_id" = 'demo', "is_demo_corpus" = true WHERE "session_id" = 'demo';--> statement-breakpoint
+DELETE FROM "documents" WHERE "session_id" <> 'demo';--> statement-breakpoint
+UPDATE "chunks" SET "user_id" = "documents"."user_id" FROM "documents" WHERE "chunks"."document_id" = "documents"."id";--> statement-breakpoint
+DELETE FROM "chunks" WHERE "user_id" IS NULL;--> statement-breakpoint
+DELETE FROM "messages";--> statement-breakpoint
+DELETE FROM "chats";--> statement-breakpoint
+DELETE FROM "usage_logs";--> statement-breakpoint
+DELETE FROM "leads";--> statement-breakpoint
 ALTER TABLE "chats" ALTER COLUMN "user_id" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "chunks" ALTER COLUMN "user_id" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "documents" ALTER COLUMN "user_id" SET NOT NULL;--> statement-breakpoint

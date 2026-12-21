@@ -12,6 +12,9 @@ function withTypeScriptExtension(file) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "server-only") {
+    return nextResolve(pathToFileURL(path.join(root, "src/server/test-server-only.ts")).href, context);
+  }
   if (specifier.startsWith("@/")) {
     const file = withTypeScriptExtension(path.join(root, "src", specifier.slice(2)));
     return nextResolve(pathToFileURL(file).href, context);

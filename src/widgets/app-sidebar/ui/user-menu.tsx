@@ -20,25 +20,27 @@ export function UserMenu() {
   }
   if (!user) return null;
 
-  const isDemo = sessionIsDemo(user as { isDemo?: boolean });
+  const isDemo = sessionIsDemo(user);
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2 px-1 py-1.5" aria-label="Меню пользователя">
-          <Avatar size="sm">
-            {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-            <AvatarFallback>{initialOf(user.name, user.email)}</AvatarFallback>
-          </Avatar>
-          <span className="min-w-0 flex-1 text-left">
-            <span className="flex items-center gap-1">
-              <span className="truncate text-xs font-medium">{user.name || "Пользователь"}</span>
-              {isDemo ? <Badge variant="secondary">Демо</Badge> : null}
+      <DropdownMenuTrigger
+        render={
+          <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2 px-1 py-1.5" aria-label="Меню пользователя">
+            <Avatar size="sm">
+              {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+              <AvatarFallback>{initialOf(user.name, user.email)}</AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1 text-left">
+              <span className="flex items-center gap-1">
+                <span className="truncate text-xs font-medium">{user.name || "Пользователь"}</span>
+                {isDemo ? <Badge variant="secondary">Демо</Badge> : null}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
             </span>
-            <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
-          </span>
-        </Button>
-      </DropdownMenuTrigger>
+          </Button>
+        }
+      />
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel className="font-normal">
           <span className="flex items-center gap-1">

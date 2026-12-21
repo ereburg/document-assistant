@@ -289,15 +289,15 @@ function DocumentTableRow({ row, onDelete, onRetry }: { row: DocumentDto; onDele
       <TableCell className="font-mono text-xs">{row.chunkCount || "—"}</TableCell>
       <TableCell>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Действия с ${row.title}`}>
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
+          <DropdownMenuTrigger
+            render={
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Действия с ${row.title}`}>
+                <MoreHorizontal />
+              </Button>
+            }
+          />
           <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild>
-              <Link href={`${routes.chat}?doc=${row.id}`}>Спросить по документу</Link>
-            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${routes.chat}?doc=${row.id}`} />}>Спросить по документу</DropdownMenuItem>
             {row.status === "failed" && !row.demo ? <DropdownMenuItem onClick={onRetry}>Повторить</DropdownMenuItem> : null}
             {row.demo ? null : (
               <DropdownMenuItem variant="destructive" onClick={onDelete}>

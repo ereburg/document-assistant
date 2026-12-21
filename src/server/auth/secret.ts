@@ -1,11 +1,11 @@
 import "server-only";
 
-const encoder = new TextEncoder();
-
 let secretPromise: Promise<string> | undefined;
+let ephemeralSecret: string | undefined;
 
 export function resetAuthSecretCache() {
   secretPromise = undefined;
+  ephemeralSecret = undefined;
 }
 
 export function betterAuthSecret() {
@@ -13,20 +13,22 @@ export function betterAuthSecret() {
   return secretPromise;
 }
 
+function isProductionRuntime() {
+  return process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build";
+}
+
 async function resolveBetterAuthSecret() {
   const configured = process.env.BETTER_AUTH_SECRET?.trim() ?? "";
   if (configured.length >= 32) return configured;
-  if (process.env.NODE_ENV === "production" && configured.length > 0) {
-    throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
+  if (isProductionRuntime()) {
+    throw new Error("BETTER_AUTH_SECRET must be set and at least 32 characters in production");
   }
-  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-  if (databaseUrl.length >= 16 && !databaseUrl.includes("embedded@127.0.0.1")) {
-    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(`da-better-auth-v1:${databaseUrl}`));
-    return bytesToBase64Url(digest);
+  if (!ephemeralSecret) {
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    ephemeralSecret = bytesToBase64Url(bytes);
   }
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return bytesToBase64Url(bytes);
+  return ephemeralSecret;
 }
 
 export function betterAuthUrl() {

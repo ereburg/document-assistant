@@ -18,7 +18,7 @@ export function SignOutMenuItem() {
   }
 
   return (
-    <DropdownMenuItem disabled={pending} onSelect={() => void signOut()}>
+    <DropdownMenuItem disabled={pending} onClick={() => void signOut()}>
       {pending ? "Выходим…" : "Выйти"}
     </DropdownMenuItem>
   );
