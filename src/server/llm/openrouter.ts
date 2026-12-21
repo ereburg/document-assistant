@@ -30,6 +30,12 @@ function platformHeaders(apiKey: string) {
   };
 }
 
+function mergeHeaders(initHeaders: HeadersInit | undefined, extra: Record<string, string>) {
+  const headers = new Headers(initHeaders);
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
+  return headers;
+}
+
 async function readErrorStatus(response: Response) {
   return response.status;
 }
@@ -55,10 +61,7 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
           ...init,
           body,
           signal,
-          headers: {
-            ...Object.fromEntries(new Headers(init?.headers).entries()),
-            ...platformHeaders(apiKey),
-          },
+          headers: mergeHeaders(init?.headers, platformHeaders(apiKey)),
         });
         clearTimeout(timer);
         if (response.ok) return response;
@@ -121,10 +124,7 @@ export function byokOpenRouterFetch(apiKey: string): typeof fetch {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     return fetch(url, {
       ...init,
-      headers: {
-        ...Object.fromEntries(new Headers(init?.headers).entries()),
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: mergeHeaders(init?.headers, { Authorization: `Bearer ${apiKey}` }),
     });
   }) as typeof fetch;
 }
