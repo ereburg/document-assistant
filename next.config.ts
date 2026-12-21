@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "12mb",
   },
   outputFileTracingIncludes: {
-    "/*": ["./eval/docs/**/*", "./drizzle/**/*.sql", "./node_modules/@electric-sql/pglite/dist/**/*", "./node_modules/@electric-sql/pglite-pgvector/dist/**/*"],
+    "/*": ["./eval/docs/**/*", "./drizzle/**/*", "./node_modules/@electric-sql/pglite/dist/**/*", "./node_modules/@electric-sql/pglite-pgvector/dist/**/*"],
   },
 };
 

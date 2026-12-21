@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { ensureDatabase } from "@/server/db/bootstrap";
+import { databaseEngine, ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { logger } from "@/server/observability/logger";
@@ -14,14 +14,20 @@ export async function GET(request: Request) {
       await db.execute(sql`select 1`);
       const extension = await db.execute(sql`select extname from pg_extension where extname = 'vector'`);
       const vector = rowsOf(extension).length > 0;
+      const engine = databaseEngine() ?? "unknown";
       if (!vector) {
         logger.warn("postgres is up but the vector extension is missing");
-        return Response.json({ ok: false, database: "up", vector: false }, { status: 503 });
+        return Response.json({ ok: false, database: "up", vector: false, engine }, { status: 503 });
       }
-      return Response.json({ ok: true, database: "up", vector: true });
+      const configured = process.env.DATABASE_URL?.trim() ?? "";
+      if (process.env.NODE_ENV === "production" && configured && engine !== "postgres") {
+        logger.error({ engine }, "production database is not postgres");
+        return Response.json({ ok: false, database: "up", vector: true, engine }, { status: 503 });
+      }
+      return Response.json({ ok: true, database: "up", vector: true, engine });
     } catch (error) {
       logger.error(safeErrorFields(error), "health check failed");
-      return Response.json({ ok: false, database: "down", vector: false }, { status: 503 });
+      return Response.json({ ok: false, database: "down", vector: false, engine: databaseEngine() ?? "unknown" }, { status: 503 });
     }
   });
 }

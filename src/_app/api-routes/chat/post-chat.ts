@@ -78,57 +78,24 @@ export const POST = withApiUser(async (request, user) => {
     throw error;
   }
 
-  let sources: Awaited<ReturnType<typeof retrieve>>["sources"] = [];
-  let retrievalMs = 0;
-  try {
-    const found = await retrieve(question, userId, "hybrid", documentId);
-    sources = found.sources;
-    retrievalMs = found.latencyMs;
-    await recordUsage({
-      userId,
-      kind: "embed",
-      provider: found.provider,
-      model: found.model,
-      inputTokens: found.embeddingTokens,
-      outputTokens: 0,
-      latencyMs: found.latencyMs,
-      requestId,
-    });
-  } catch (error) {
-    logger.error({ ...safeErrorFields(error), requestId }, "retrieval failed");
-    return jsonError(503, "retrieval_failed", "Не удалось выполнить поиск по документам.");
-  }
-
   const requestedProfile =
     typeof payload.profileId === "string" ? payload.profileId : typeof payload.provider === "string" ? payload.provider : null;
 
-  let chatModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
-  if (sources.length > 0) {
-    try {
-      chatModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
-      if (chatModel.profileId === "demo") chatModel = { ...chatModel, model: createDemoModel(sources) };
-    } catch (error) {
-      if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
-      const sanitized = sanitizeUpstreamError(error);
-      logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
-      return jsonError(sanitized.status, sanitized.code, sanitized.message);
-    }
+  let resolvedModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
+  try {
+    resolvedModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
+  } catch (error) {
+    if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
+    const sanitized = sanitizeUpstreamError(error);
+    logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
+    return jsonError(sanitized.status, sanitized.code, sanitized.message);
   }
 
+  let sources: Awaited<ReturnType<typeof retrieve>>["sources"] = [];
+  let retrievalMs = 0;
+  let modelForLog: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   const started = Date.now();
   const messages = payload.messages as ChatUIMessage[];
-  const modelForLog = chatModel;
-  logger.info(
-    {
-      requestId,
-      profileId: chatModel?.profileId ?? "none",
-      chunks: sources.length,
-      chunkIds: sources.map((source) => source.chunkId),
-      retrievalMs,
-      mode: "hybrid",
-    },
-    "chat retrieval",
-  );
 
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
@@ -138,6 +105,46 @@ export const POST = withApiUser(async (request, user) => {
       return sanitized.message;
     },
     execute: async ({ writer }) => {
+      try {
+        const found = await retrieve(question, userId, "hybrid", documentId);
+        sources = found.sources;
+        retrievalMs = found.latencyMs;
+        try {
+          await recordUsage({
+            userId,
+            kind: "embed",
+            provider: found.provider,
+            model: found.model,
+            inputTokens: found.embeddingTokens,
+            outputTokens: 0,
+            latencyMs: found.latencyMs,
+            requestId,
+          });
+        } catch (error) {
+          logger.warn({ ...safeErrorFields(error), requestId }, "embedding usage was not recorded");
+        }
+      } catch (error) {
+        logger.error({ ...safeErrorFields(error), requestId }, "retrieval failed");
+        throw new Error("Не удалось выполнить поиск по документам.");
+      }
+
+      let chatModel = resolvedModel;
+      if (sources.length > 0 && chatModel?.profileId === "demo") {
+        chatModel = { ...chatModel, model: createDemoModel(sources) };
+      }
+      modelForLog = sources.length === 0 ? null : chatModel;
+      logger.info(
+        {
+          requestId,
+          profileId: chatModel?.profileId ?? "none",
+          chunks: sources.length,
+          chunkIds: sources.map((source) => source.chunkId),
+          retrievalMs,
+          mode: "hybrid",
+        },
+        "chat retrieval",
+      );
+
       writer.write({ type: "data-citations", data: sources });
       if (!chatModel?.model || sources.length === 0) {
         const metadata: ChatMetadata = {

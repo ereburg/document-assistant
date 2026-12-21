@@ -13,12 +13,26 @@ import { embeddedMigrations } from "./embedded-migrations";
 import { cleanupExpiredDemoUsersIfDue } from "@/server/auth/demo-user";
 import { seedDemoCorpus } from "@/server/ingest/seed-demo";
 import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { resetEnvCache } from "@/server/config/env";
-import { setPool } from "./client";
+import { clearPool, getPool, postgresPoolConfig, setPool } from "./client";
+
+const MIGRATION_LOCK = 87421016;
 
 const globalState = globalThis as typeof globalThis & {
   documentAssistantReady?: Promise<void>;
+  documentAssistantEngine?: "postgres" | "pglite";
 };
+
+export function databaseEngine() {
+  return globalState.documentAssistantEngine;
+}
+
+export function resetDatabaseBootstrapForTests() {
+  globalState.documentAssistantReady = undefined;
+  globalState.documentAssistantEngine = undefined;
+  clearPool();
+}
 
 // Not a credential. PGlite does not authenticate, and this URL is never dialed.
 const PLACEHOLDER_URL = "postgres://embedded@127.0.0.1:1/assistant";
@@ -39,31 +53,16 @@ function withTimeout<T>(work: Promise<T>, ms: number) {
   });
 }
 
-async function postgresHasVector(url: string) {
-  const pool = new pg.Pool({
-    connectionString: url,
-    connectionTimeoutMillis: 2000,
-    query_timeout: 2000,
-    statement_timeout: 2000,
-    max: 1,
-  });
+async function postgresHasVector() {
+  const pool = getPool();
   const probe = (async () => {
-    const client = await pool.connect();
-    try {
-      await client.query("create extension if not exists vector");
-      const found = await client.query("select extname from pg_extension where extname = 'vector'");
-      return found.rows.length > 0;
-    } finally {
-      client.release();
-    }
+    const found = await pool.query("select 1 from pg_extension where extname = 'vector'");
+    if (found.rows.length > 0) return true;
+    await pool.query("create extension if not exists vector");
+    const created = await pool.query("select 1 from pg_extension where extname = 'vector'");
+    return created.rows.length > 0;
   })();
-  try {
-    return await withTimeout(probe, 2500);
-  } catch {
-    return false;
-  } finally {
-    void pool.end().catch(() => undefined);
-  }
+  return withTimeout(probe, 7_000);
 }
 
 function pgliteDir() {
@@ -146,10 +145,58 @@ async function migrationFiles() {
   return embeddedMigrations;
 }
 
+async function drizzleJournalPresent() {
+  try {
+    await readFile(path.join(process.cwd(), "drizzle/meta/_journal.json"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function drizzleMigrationCount(pool: pg.Pool) {
+  const tables = await pool.query<{ drizzle: string | null; pub: string | null }>(
+    "select to_regclass('drizzle.__drizzle_migrations') as drizzle, to_regclass('public.__drizzle_migrations') as pub",
+  );
+  const table = tables.rows[0]?.drizzle ? "drizzle.__drizzle_migrations" : tables.rows[0]?.pub ? "public.__drizzle_migrations" : null;
+  if (!table) return 0;
+  const count = await pool.query<{ count: string }>(`select count(*)::text as count from ${table}`);
+  return Number(count.rows[0]?.count ?? 0);
+}
+
+async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
+  const client = await pool.connect();
+  const deadline = Date.now() + 10_000;
+  try {
+    await client.query("set statement_timeout = 10000");
+    let locked = false;
+    while (Date.now() < deadline) {
+      const result = await client.query<{ locked: boolean }>("select pg_try_advisory_lock($1) as locked", [MIGRATION_LOCK]);
+      if (result.rows[0]?.locked) {
+        locked = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (!locked) throw new Error("migration lock timeout");
+    await work();
+  } finally {
+    await client.query("select pg_advisory_unlock($1)", [MIGRATION_LOCK]).catch(() => undefined);
+    await client.query("set statement_timeout = 0").catch(() => undefined);
+    client.release();
+  }
+}
+
 async function applySqlFiles(pool: pg.Pool) {
   await pool.query("create table if not exists schema_migrations (name text primary key)");
   const files = await migrationFiles();
   const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name));
+  if (done.size === 0 && (await drizzleMigrationCount(pool)) >= files.length) {
+    for (const file of files) {
+      await pool.query("insert into schema_migrations (name) values ($1) on conflict do nothing", [file.name]);
+      done.add(file.name);
+    }
+  }
   for (const file of files) {
     if (done.has(file.name)) continue;
     const client = await pool.connect();
@@ -170,34 +217,61 @@ async function applySqlFiles(pool: pg.Pool) {
   }
 }
 
+async function migratePostgres(pool: pg.Pool) {
+  await withMigrationLock(pool, async () => {
+    const files = await migrationFiles();
+    const journal = await drizzleJournalPresent();
+    const applied = (await drizzleMigrationCount(pool)) >= files.length;
+    if (!journal || applied) {
+      await applySqlFiles(pool);
+      return;
+    }
+    await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    await applySqlFiles(pool);
+  });
+}
+
 async function startEmbeddedDatabase() {
   if (!process.env.DATABASE_URL?.trim()) process.env.DATABASE_URL = PLACEHOLDER_URL;
   resetEnvCache();
   const pool = await startPglite();
   setPool(pool);
   await applySqlFiles(pool);
+  globalState.documentAssistantEngine = "pglite";
   logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
   await seedDemoCorpus();
   logger.info("demo corpus seeded");
   await cleanupExpiredDemoUsersIfDue();
 }
 
+function productionPostgresRequired(configured: string) {
+  return process.env.NODE_ENV === "production" && configured.length > 0;
+}
+
 async function prepare() {
   const configured = process.env.DATABASE_URL?.trim() ?? "";
-  if (configured && (await postgresHasVector(configured))) {
-    const pool = new pg.Pool({ connectionString: configured });
+  if (configured) {
+    const pool = new pg.Pool(postgresPoolConfig(configured));
     try {
       setPool(pool);
-      await withTimeout(migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") }), 8000);
+      if (!(await postgresHasVector())) throw new Error("postgres vector extension is unavailable");
+      await migratePostgres(pool);
+      globalState.documentAssistantEngine = "postgres";
       logger.info({ engine: "postgres" }, "database ready");
       logger.info("migrations applied");
-      await withTimeout(seedDemoCorpus(), 8000);
-      logger.info("demo corpus seeded");
+      try {
+        await withTimeout(seedDemoCorpus(), 8_000);
+        logger.info("demo corpus seeded");
+      } catch (error) {
+        logger.error(safeErrorFields(error), "demo corpus seed failed");
+      }
       await cleanupExpiredDemoUsersIfDue();
       return;
-    } catch {
+    } catch (error) {
+      clearPool();
+      globalState.documentAssistantEngine = undefined;
+      if (productionPostgresRequired(configured)) throw error;
       logger.error("postgres setup failed, switching to embedded database");
-      void pool.end().catch(() => undefined);
     }
   }
   await startEmbeddedDatabase();
