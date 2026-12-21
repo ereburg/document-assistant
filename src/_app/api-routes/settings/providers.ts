@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { byokProviderIds, deleteByokSettings, emptyByokSettings, listByokSettings, saveByokSettings, DemoReadonlyError } from "@/server/byok/store";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
-import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -25,7 +25,7 @@ export const GET = withApiUser(async (_request, user) => {
 
 export const PUT = withApiUser(async (request, user) => {
   if (user.isDemo) return demoReadonly();
-  const limited = await takeRateLimit(userRateSubject(user.id), "settings_write");
+  const limited = await takeActorRateLimit(request.headers, user.id, "settings_write");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   let payload: unknown = null;
   try {
@@ -54,6 +54,8 @@ export const PUT = withApiUser(async (request, user) => {
 
 export const DELETE = withApiUser(async (request, user) => {
   if (user.isDemo) return demoReadonly();
+  const limited = await takeActorRateLimit(request.headers, user.id, "settings_write");
+  if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   const url = new URL(request.url);
   const providerId = url.searchParams.get("providerId") ?? "";
   try {

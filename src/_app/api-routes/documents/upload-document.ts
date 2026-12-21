@@ -15,7 +15,7 @@ import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observabilit
 import { currentRequestId } from "@/server/observability/request-context";
 import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
 import { storedDocumentCount } from "@/server/documents/stored-count";
-import { takeRateLimit, userRateSubject } from "@/server/rate-limit/pg-rate-limit";
+import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -37,7 +37,7 @@ export const POST = withApiUser(async (request, user) => {
       }
       const room = sessionDocumentRoom(await storedDocumentCount(userId));
       if (!room.ok) return jsonError(429, "session_document_limit", room.message);
-      const limited = await takeRateLimit(userRateSubject(userId), "upload");
+      const limited = await takeActorRateLimit(request.headers, userId, "upload");
       if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
       const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
       const file = form.get("file");
