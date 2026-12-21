@@ -30,4 +30,20 @@ describe("public demo credential sign-in", () => {
     expect(response.ok).toBe(false);
     expect(response.status).toBeGreaterThanOrEqual(400);
   });
+
+  it("rejects email sign-up on the reserved demo domain", async () => {
+    const response = await (await getAuth()).handler(
+      new Request("http://local/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Visitor",
+          email: "visitor@demo.document-assistant.local",
+          password: "password1",
+        }),
+      }),
+    );
+    expect(response.ok).toBe(false);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+  });
 });

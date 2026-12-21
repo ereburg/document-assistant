@@ -31,6 +31,14 @@ export const POST = withApiUser(async (request, user, context: { params: Promise
         .from(documents)
         .where(eq(documents.id, parsed.data.id))
         .limit(1);
+      if (document?.isDemoCorpus) {
+        throw new RetryRejected({
+          ok: false,
+          status: 403,
+          code: "demo_readonly",
+          message: "Демо-корпус только для чтения.",
+        });
+      }
       const decision = documentMutationDecision(document ?? null, user.id, "retry");
       if (!decision.ok) throw new RetryRejected(decision);
       await tx.delete(chunks).where(and(eq(chunks.documentId, parsed.data.id), eq(chunks.userId, user.id)));

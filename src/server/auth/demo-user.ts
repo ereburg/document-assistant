@@ -7,21 +7,31 @@ import { DEMO_USER_EMAIL, DEMO_USER_ID, DEMO_USER_NAME } from "@/server/db/const
 import { getDb } from "@/server/db/client";
 import { account, documents, user } from "@/server/db/schema";
 import { deleteUpload } from "@/server/ingest/storage";
+import { logger } from "@/server/observability/logger";
+import { safeErrorFields } from "@/server/observability/safe-error";
 import { betterAuthSecret } from "./secret";
 
 export const DEMO_ACCOUNT_TTL_MS = 24 * 60 * 60 * 1000;
-
-const TEMP_DEMO_EMAIL = /^demo-[0-9a-f-]{36}@demo\.document-assistant\.local$/;
+export const DEMO_EMAIL_DOMAIN = "demo.document-assistant.local";
 
 let cleanupDueAt = 0;
+let cleanupInFlight: Promise<number> | null = null;
 
 export function demoUserEmail() {
   return process.env.DEMO_USER_EMAIL?.trim() || DEMO_USER_EMAIL;
 }
 
+export function temporaryDemoEmail(id: string) {
+  return `${id}@${DEMO_EMAIL_DOMAIN}`;
+}
+
+export function isReservedDemoEmail(email: string) {
+  return email.trim().toLowerCase().endsWith(`@${DEMO_EMAIL_DOMAIN}`);
+}
+
 export function isDemoAccountEmail(email: string) {
   const normalized = email.trim().toLowerCase();
-  return normalized === demoUserEmail().toLowerCase() || TEMP_DEMO_EMAIL.test(normalized);
+  return normalized === demoUserEmail().toLowerCase() || isReservedDemoEmail(normalized);
 }
 
 export function demoAccountExpired(createdAt: Date, now = new Date()) {
@@ -107,23 +117,26 @@ export async function ensureDemoUser() {
 
 export async function createTemporaryDemoUser() {
   const id = `demo-${crypto.randomUUID()}`;
-  const email = `${id}@demo.document-assistant.local`;
+  const email = temporaryDemoEmail(id);
   const password = randomBytes(32).toString("base64url");
+  const passwordHash = await hashPassword(password);
   const db = getDb();
-  await db.insert(user).values({
-    id,
-    name: DEMO_USER_NAME,
-    email,
-    emailVerified: true,
-    role: "user",
-    isDemo: true,
-  });
-  await db.insert(account).values({
-    id: crypto.randomUUID(),
-    accountId: id,
-    providerId: "credential",
-    userId: id,
-    password: await hashPassword(password),
+  await db.transaction(async (tx) => {
+    await tx.insert(user).values({
+      id,
+      name: DEMO_USER_NAME,
+      email,
+      emailVerified: true,
+      role: "user",
+      isDemo: true,
+    });
+    await tx.insert(account).values({
+      id: crypto.randomUUID(),
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: passwordHash,
+    });
   });
   return { id, email, password };
 }
@@ -136,21 +149,41 @@ export async function cleanupExpiredDemoUsers(now = new Date()) {
     .from(user)
     .where(and(eq(user.isDemo, true), ne(user.id, DEMO_USER_ID), lt(user.createdAt, cutoff)));
 
+  let removed = 0;
   for (const row of expired) {
-    const uploads = await db
-      .select({ id: documents.id })
-      .from(documents)
-      .where(and(eq(documents.userId, row.id), eq(documents.isDemoCorpus, false)));
-    for (const upload of uploads) await deleteUpload(upload.id);
-    await db.delete(user).where(eq(user.id, row.id));
+    try {
+      const uploads = await db
+        .select({ id: documents.id })
+        .from(documents)
+        .where(and(eq(documents.userId, row.id), eq(documents.isDemoCorpus, false)));
+      for (const upload of uploads) {
+        try {
+          await deleteUpload(upload.id);
+        } catch (error) {
+          logger.warn({ ...safeErrorFields(error), documentId: upload.id }, "expired demo upload cleanup failed");
+        }
+      }
+      await db.delete(user).where(eq(user.id, row.id));
+      removed += 1;
+    } catch (error) {
+      logger.warn({ ...safeErrorFields(error), userId: row.id }, "expired demo account cleanup failed");
+    }
   }
-  return expired.length;
+  return removed;
 }
 
-export async function cleanupExpiredDemoUsersIfDue(now = new Date()) {
-  if (now.getTime() < cleanupDueAt) return 0;
-  cleanupDueAt = now.getTime() + 60_000;
-  return cleanupExpiredDemoUsers(now);
+export function cleanupExpiredDemoUsersIfDue(now = new Date()) {
+  if (cleanupInFlight) return cleanupInFlight;
+  if (now.getTime() < cleanupDueAt) return Promise.resolve(0);
+  cleanupInFlight = cleanupExpiredDemoUsers(now)
+    .then((removed) => {
+      cleanupDueAt = Date.now() + 60_000;
+      return removed;
+    })
+    .finally(() => {
+      cleanupInFlight = null;
+    });
+  return cleanupInFlight;
 }
 
 export async function temporaryDemoExpired(userId: string, now = new Date()) {

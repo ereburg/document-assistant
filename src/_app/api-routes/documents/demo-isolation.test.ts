@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DELETE as deleteDocument } from "./delete-document";
 import { GET as getDocument } from "./get-document";
 import { GET as listDocuments } from "./list-documents";
+import { POST as retryDocument } from "./retry-document";
 import { GET as getChat } from "../chats/get-chat";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
@@ -108,6 +109,11 @@ describe("temporary demo accounts", () => {
       params: Promise.resolve({ id: clinic!.id }),
     });
     expect(removed.status).toBe(403);
+
+    const retried = await retryDocument(new Request(`http://local/api/documents/${clinic!.id}/retry`, { method: "POST", headers: { cookie: first.cookie } }), {
+      params: Promise.resolve({ id: clinic!.id }),
+    });
+    expect(retried.status).toBe(403);
 
     const stillThere = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
       params: Promise.resolve({ id: clinic!.id }),
