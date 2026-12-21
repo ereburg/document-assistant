@@ -3,10 +3,10 @@
 import { MoreHorizontal, Search, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { documentKind, documentStatusText, documentStatusVariant, isProcessingStatus } from "@/entities/document";
+import { documentKind, documentStatusText, documentStatusVariant, isProcessingStatus, useDocumentsQuery } from "@/entities/document";
 import type { DocumentDto } from "@/entities/document/model/types";
-import { DeleteDocumentDialog, deleteDocument, retryDocument } from "@/features/delete-document";
-import { uploadDocument } from "@/features/upload-document";
+import { DeleteDocumentDialog, useDeleteDocument, useRetryDocument } from "@/features/delete-document";
+import { useUploadDocument } from "@/features/upload-document";
 import { formatBytes, formatWhen } from "@/shared/config/limits";
 import { routes } from "@/shared/config/routes";
 import { Badge } from "@/shared/ui/badge";
@@ -16,7 +16,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Input } from "@/shared/ui/input";
 import { Progress } from "@/shared/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
-import { useDocumentsList } from "../model/use-documents-list";
 
 const filters = [
   { id: "all", label: "Все" },
@@ -26,22 +25,26 @@ const filters = [
 ] as const;
 
 export function DocumentsPage() {
-  const { rows, error, reload, setError } = useDocumentsList();
+  const documentsQuery = useDocumentsQuery();
+  const upload = useUploadDocument();
+  const remove = useDeleteDocument();
+  const retry = useRetryDocument();
+  const rows = documentsQuery.data ?? null;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
   const [progress, setProgress] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DocumentDto | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const error = actionError ?? (documentsQuery.error instanceof Error ? documentsQuery.error.message : documentsQuery.error ? "Не удалось загрузить список документов" : null);
 
   async function send(file: File) {
-    setError(null);
+    setActionError(null);
     setProgress(0);
     try {
-      await uploadDocument(file, setProgress);
-      await reload();
+      await upload.mutateAsync({ file, onProgress: setProgress });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Не удалось загрузить файл");
+      setActionError(reason instanceof Error ? reason.message : "Не удалось загрузить файл");
     } finally {
       setProgress(null);
     }
@@ -118,7 +121,7 @@ export function DocumentsPage() {
         {error ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 px-4 py-3" role="alert">
             <p className="text-sm">{error}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void reload()}>
+            <Button type="button" variant="outline" size="sm" onClick={() => void documentsQuery.refetch()}>
               Повторить
             </Button>
           </div>
@@ -142,8 +145,8 @@ export function DocumentsPage() {
           </div>
         </div>
 
-        {rows === null ? (
-          <div className="h-40 animate-pulse rounded-xl bg-muted" aria-label="Загружаю документы" />
+        {!rows ? (
+          error ? null : <div className="h-40 animate-pulse rounded-xl bg-muted" aria-label="Загружаю документы" />
         ) : rows.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>
@@ -198,7 +201,9 @@ export function DocumentsPage() {
                       key={row.id}
                       row={row}
                       onDelete={() => setPendingDelete(row)}
-                      onRetry={() => void retryDocument(row.id).then(reload).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Не удалось повторить"))}
+                      onRetry={() =>
+                        void retry.mutateAsync(row.id).catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Не удалось повторить"))
+                      }
                     />
                   ))}
                 </TableBody>
@@ -223,18 +228,14 @@ export function DocumentsPage() {
       <DeleteDocumentDialog
         title={pendingDelete?.title ?? null}
         open={Boolean(pendingDelete)}
-        pending={deleting}
+        pending={remove.isPending}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         onConfirm={() => {
           if (!pendingDelete) return;
-          setDeleting(true);
-          void deleteDocument(pendingDelete.id)
-            .then(async () => {
-              setPendingDelete(null);
-              await reload();
-            })
-            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Не удалось удалить документ"))
-            .finally(() => setDeleting(false));
+          void remove
+            .mutateAsync(pendingDelete.id)
+            .then(() => setPendingDelete(null))
+            .catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Не удалось удалить документ"));
         }}
       />
     </div>

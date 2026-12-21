@@ -1,14 +1,17 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { FileText, Calendar, Clock, Phone, Wallet } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { chatKeys, fetchChat } from "@/entities/chat";
 import type { ChatUIMessage } from "@/entities/chat-message/model/types";
-import type { DocumentDto } from "@/entities/document/model/types";
+import { useDocumentsQuery } from "@/entities/document";
 import type { CitationSource } from "@/entities/source/model/types";
-import { humanizeMessage, readApiError } from "@/shared/api/errors";
+import { usageKeys } from "@/entities/usage";
+import { humanizeMessage } from "@/shared/api/errors";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent } from "@/shared/ui/sheet";
@@ -16,7 +19,7 @@ import { credentialsForRequest } from "@/entities/llm-provider/model/settings-st
 import { LlmSettingsButton } from "@/features/llm-settings";
 import { ModelPicker, readDocumentScope, readProviderId } from "@/features/select-model";
 import { NewChatButton } from "@/features/new-chat";
-import { uploadDocument } from "@/features/upload-document";
+import { useUploadDocument } from "@/features/upload-document";
 import { ChatComposer } from "@/widgets/chat-composer";
 import { ChatThread } from "@/widgets/chat-thread";
 import { SourceViewer } from "@/widgets/source-viewer";
@@ -40,39 +43,28 @@ export function ChatScreen() {
   const params = useParams<{ chatId?: string }>();
   const routeId = typeof params.chatId === "string" ? params.chatId : null;
   const [draftId, setDraftId] = useState(() => crypto.randomUUID());
-  const [remote, setRemote] = useState<ChatUIMessage[] | null>(() => (routeId ? (recallChat(routeId) ?? null) : []));
-  const [loadError, setLoadError] = useState<string | null>(null);
   const router = useRouter();
+  const cached = routeId ? recallChat(routeId) : undefined;
+  const chatQuery = useQuery({
+    queryKey: chatKeys.detail(routeId ?? "draft"),
+    queryFn: async () => {
+      if (!routeId) return [] as ChatUIMessage[];
+      const body = await fetchChat(routeId);
+      return body.messages as ChatUIMessage[];
+    },
+    enabled: Boolean(routeId) && !cached,
+    initialData: routeId ? cached : [],
+  });
+  const remote = !routeId ? [] : (cached ?? chatQuery.data ?? null);
+  const loadError = chatQuery.error instanceof Error ? chatQuery.error.message : chatQuery.error ? "Не удалось открыть чат" : null;
 
   useEffect(() => {
     function reset() {
       setDraftId(crypto.randomUUID());
-      setRemote([]);
-      setLoadError(null);
     }
     window.addEventListener("da-new-chat", reset);
     return () => window.removeEventListener("da-new-chat", reset);
   }, []);
-
-  useEffect(() => {
-    if (!routeId || recallChat(routeId)) return;
-    let cancelled = false;
-    fetch(`/api/chats/${encodeURIComponent(routeId)}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 404) return { messages: [] as ChatUIMessage[] };
-        if (!response.ok) throw new Error(await readApiError(response, "Не удалось открыть чат"));
-        return (await response.json()) as { messages: ChatUIMessage[] };
-      })
-      .then((body) => {
-        if (!cancelled) setRemote(body.messages);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : "Не удалось открыть чат");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [routeId]);
 
   const id = routeId ?? draftId;
   if (loadError) {
@@ -107,11 +99,15 @@ function useNarrow() {
 function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMessage[]; persisted: boolean }) {
   const router = useRouter();
   const mobile = useNarrow();
+  const queryClient = useQueryClient();
+  const documentsQuery = useDocumentsQuery();
+  const upload = useUploadDocument();
   const [input, setInput] = useState("");
-  const [documents, setDocuments] = useState<DocumentDto[]>([]);
+  const documents = documentsQuery.data ?? [];
   const [notice, setNotice] = useState<string | null>(null);
   const [active, setActive] = useState<CitationSource | null>(null);
   const [activeList, setActiveList] = useState<CitationSource[]>([]);
+  const wasBusy = useRef(false);
   const transport = useMemo(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
@@ -146,17 +142,13 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
   }, [chat.messages.length, chat.status, id, persisted, router]);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/documents", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { documents?: DocumentDto[] } | null) => {
-        if (!cancelled && body?.documents) setDocuments(body.documents);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [notice]);
+    const busy = chat.status === "submitted" || chat.status === "streaming";
+    if (wasBusy.current && chat.status === "ready") {
+      void queryClient.invalidateQueries({ queryKey: usageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: chatKeys.all });
+    }
+    wasBusy.current = busy;
+  }, [chat.status, queryClient]);
 
   const readyDocs = documents.filter((document) => document.status === "ready");
   const fragments = readyDocs.reduce((sum, document) => sum + document.chunkCount, 0);
@@ -210,7 +202,8 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
       onStop={() => chat.stop()}
       onAttach={(file) => {
         setNotice(null);
-        void uploadDocument(file)
+        void upload
+          .mutateAsync({ file })
           .then(() => setNotice("Файл принят и ставится в очередь."))
           .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Не удалось загрузить файл"));
       }}

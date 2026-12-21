@@ -1,4 +1,5 @@
 export const MAX_USER_DOCUMENTS = 8;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 // Daily address quota stays at MAX_USER_DOCUMENTS. This caps rows kept for one session
 // so a long-lived cookie cannot accumulate an unbounded corpus.

@@ -18,5 +18,5 @@ export function payloadTooLargeMessage() {
 
 export function isPayloadTooLarge(error: unknown) {
   const message = error instanceof Error ? error.message : "";
-  return /formdata|failed to parse body|payload too large|request body exceeded|body exceeded/i.test(message);
+  return /formdata|failed to parse body|payload too large|request body exceeded|body exceeded|FUNCTION_PAYLOAD_TOO_LARGE/i.test(message);
 }

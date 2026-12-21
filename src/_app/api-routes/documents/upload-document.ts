@@ -9,6 +9,7 @@ import { getEnv } from "@/server/config/env";
 import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
 import { processDocument } from "@/server/ingest/process";
+import { BodyTooLargeError, InvalidUploadFormError, readUploadForm } from "@/server/ingest/read-upload-form";
 import { saveUpload } from "@/server/ingest/storage";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
@@ -28,7 +29,8 @@ export async function POST(request: Request) {
     await ensureDatabase();
     const env = getEnv();
     const announced = announcedBody(request.headers.get("content-length"), env.MAX_UPLOAD_BYTES);
-    if (announced === "missing") return jsonError(400, "bad_request", "Не удалось принять файл. Проверьте формат и размер до 10 МБ.");
+    // Hosted proxies often drop Content-Length and forward a chunked body.
+    // Size is enforced while the stream is read, so a missing header is not a format error.
     if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
     try {
       const sessionId = await getSessionId();
@@ -46,10 +48,11 @@ export async function POST(request: Request) {
       if (!budget.ok) return jsonError(429, "rate_limit", budget.message);
       const persisted = await takePersistentQuota("upload", address, MAX_USER_DOCUMENTS);
       if (!persisted) return jsonError(429, "rate_limit", `С этого адреса сегодня можно загрузить не больше ${MAX_USER_DOCUMENTS} файлов. Попробуйте завтра.`);
-      const form = await request.formData();
+      const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
       const file = form.get("file");
       if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");
-      if (file.size <= 0 || file.size > env.MAX_UPLOAD_BYTES) {
+      if (file.size <= 0) return jsonError(400, "empty_file", "Файл пустой. Выберите PDF, DOCX или Markdown.");
+      if (file.size > env.MAX_UPLOAD_BYTES) {
         return jsonError(413, "payload_too_large", payloadTooLargeMessage());
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -74,8 +77,14 @@ export async function POST(request: Request) {
       return Response.json({ id, status: "queued" }, { status: 201 });
     } catch (error) {
       logger.error(safeErrorFields(error), "document upload failed");
-      if (isPayloadTooLarge(error)) return jsonError(413, "payload_too_large", payloadTooLargeMessage());
-      return jsonError(400, "upload_failed", "Не удалось принять файл. Проверьте формат и размер до 10 МБ.");
+      if (error instanceof BodyTooLargeError || isPayloadTooLarge(error)) {
+        return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+      }
+      if (error instanceof InvalidUploadFormError) {
+        return jsonError(400, "invalid_form", "Не удалось прочитать файл. Отправьте PDF, DOCX или Markdown ещё раз.");
+      }
+      if (error instanceof z.ZodError) return jsonError(400, "bad_filename", "Некорректное имя файла.");
+      return jsonError(400, "upload_failed", "Не удалось принять файл. Попробуйте ещё раз.");
     }
   });
 }

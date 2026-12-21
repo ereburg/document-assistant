@@ -16,6 +16,9 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       EMBEDDING_PROVIDER: "local",
+      SESSION_SECRET: "playwright-session-secret-32chars-min",
+      DA_PGLITE_DIR: `/tmp/da-playwright-pglite-${process.pid}`,
+      UPLOADS_DIR: `/tmp/da-playwright-uploads-${process.pid}`,
     },
   },
 });
