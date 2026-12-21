@@ -1,3 +1,5 @@
+import "server-only";
+
 export function announcedBody(header: string | null, maxBytes: number) {
   if (!header) return "unknown" as const;
   const length = Number(header);

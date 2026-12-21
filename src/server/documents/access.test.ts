@@ -13,6 +13,7 @@ describe("documentMutationDecision", () => {
 
   it("allows retry only for the owner's failed document", () => {
     expect(documentMutationDecision({ userId: owner, status: failedStatus() }, owner, "retry")).toEqual({ ok: true });
+    expect(documentMutationDecision({ userId: owner, status: "queued" }, owner, "retry")).toEqual({ ok: true });
     expect(documentMutationDecision({ userId: owner, status: "ready" }, owner, "retry")).toMatchObject({ ok: false, status: 404 });
     expect(documentMutationDecision({ userId: stranger, status: "failed" }, owner, "retry")).toMatchObject({
       ok: false,

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";

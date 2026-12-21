@@ -1,3 +1,5 @@
+import "server-only";
+
 export type DocumentAccess = {
   userId: string;
   isDemoCorpus?: boolean;
@@ -8,7 +10,7 @@ export type AccessDecision =
   | { ok: true }
   | { ok: false; status: number; code: string; message: string };
 
-const retryMessage = "Повторить можно только свой документ со статусом «ошибка».";
+const retryMessage = "Повторить можно только свой документ со статусом «ошибка» или «в очереди».";
 const missingMessage = "Документ не найден";
 const demoMessage = "Демо-корпус только для чтения.";
 
@@ -18,7 +20,7 @@ export function documentMutationDecision(document: DocumentAccess | null, caller
   if (document.userId !== callerUserId) {
     return { ok: false, status: 404, code: "not_found", message: action === "retry" ? retryMessage : missingMessage };
   }
-  if (action === "retry" && document.status !== "failed") {
+  if (action === "retry" && document.status !== "failed" && document.status !== "queued") {
     return { ok: false, status: 404, code: "not_found", message: retryMessage };
   }
   return { ok: true };

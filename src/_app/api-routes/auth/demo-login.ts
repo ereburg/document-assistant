@@ -5,7 +5,8 @@ import { runDemoCredentialSignIn } from "@/server/auth/demo-sign-in-gate";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { withRequest } from "@/server/observability/request-context";
-import { jsonError } from "../lib/json-error";
+import { addressRateSubject, takeRateLimit } from "@/server/rate-limit/pg-rate-limit";
+import { jsonError, rateLimitedError } from "../lib/json-error";
 
 function forwardSetCookies(from: Response, to: Response) {
   const cookies = typeof from.headers.getSetCookie === "function" ? from.headers.getSetCookie() : [];
@@ -17,11 +18,13 @@ export async function POST(request: Request) {
   return withRequest(request, async () => {
     try {
       await ensureDatabase();
-      await ensureDemoUser();
+      const limited = await takeRateLimit(addressRateSubject(request.headers), "auth_demo");
+      if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
+      const demo = await ensureDemoUser();
       const signedIn = await runDemoCredentialSignIn(async () =>
         (await getAuth()).api.signInEmail({
           body: {
-            email: demoUserEmail(),
+            email: demo.email,
             password: await demoUserPassword(),
           },
           headers: request.headers,

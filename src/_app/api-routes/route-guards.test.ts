@@ -9,6 +9,7 @@ import { POST as retryDocument } from "./documents/retry-document";
 import { POST as uploadDocument } from "./documents/upload-document";
 import { GET as listProviders } from "./providers/list-providers";
 import { POST as testProvider } from "./providers/test-provider";
+import { GET as getSettings } from "./settings/providers";
 import { GET as getUsage } from "./usage/get-usage";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
@@ -39,6 +40,7 @@ describe("protected API route guards", () => {
       getUsage(new Request("http://local/api/usage")),
       listProviders(new Request("http://local/api/providers")),
       testProvider(new Request("http://local/api/providers/test", { method: "POST", body: "{}" })),
+      getSettings(new Request("http://local/api/settings/providers")),
     ]);
     expect(responses.map((response) => response.status)).toEqual(Array(responses.length).fill(401));
   });

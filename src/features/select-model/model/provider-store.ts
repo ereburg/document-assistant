@@ -7,7 +7,7 @@ const eventName = "da-llm-provider";
 
 export function readProviderId() {
   if (typeof window === "undefined") return "auto";
-  return window.localStorage.getItem(storageKey) || "auto";
+  return window.localStorage.getItem(storageKey) || "assistant-default";
 }
 
 function subscribe(onChange: () => void) {
@@ -20,7 +20,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function useProviderId() {
-  return useSyncExternalStore(subscribe, readProviderId, () => "auto");
+  return useSyncExternalStore(subscribe, readProviderId, () => "assistant-default");
 }
 
 export function setProviderId(value: string) {

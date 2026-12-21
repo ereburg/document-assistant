@@ -1,12 +1,21 @@
-import type { LlmSettings, ServerProviderId } from "@/entities/llm-provider/model/settings";
+import "server-only";
+
 import {
   configuredOllamaBaseUrl,
   GIGACHAT_AUTH_URL,
-  officialOpenAiCompatibleBaseUrl,
+  OPENAI_BASE_URL,
+  OPENROUTER_BASE_URL,
   ollamaTagsUrl,
   YANDEX_BASE_URL,
 } from "./provider-endpoints";
 import { guardedFetch } from "./safe-url";
+import { sanitizeUpstreamError } from "./sanitize-error";
+
+export type ProbeInput = {
+  apiKey?: string;
+  defaultModel?: string;
+  extraConfig?: Record<string, string>;
+};
 
 export type ProbeResult = { ok: boolean; message: string; models?: string[] };
 
@@ -23,7 +32,7 @@ async function fetchConfiguredOllama(url: string) {
   return fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error" });
 }
 
-export async function probeProvider(provider: ServerProviderId, settings: LlmSettings): Promise<ProbeResult> {
+export async function probeProvider(provider: string, input: ProbeInput = {}): Promise<ProbeResult> {
   try {
     if (provider === "ollama") {
       const baseURL = configuredOllamaBaseUrl();
@@ -36,24 +45,28 @@ export async function probeProvider(provider: ServerProviderId, settings: LlmSet
       const models = (payload.models ?? []).map((item) => item.name).filter((name): name is string => Boolean(name));
       return { ok: true, message: models.length > 0 ? `Подключение работает. Моделей: ${models.length}` : "Подключение работает", models };
     }
-    if (provider === "openai-compatible" && settings.openaiCompatible) {
-      const base = officialOpenAiCompatibleBaseUrl(settings.openaiCompatible).replace(/\/$/, "");
+    if (provider === "openai" || provider === "openrouter" || provider === "openai-compatible") {
+      if (!input.apiKey) return { ok: false, message: "Укажите ключ в настройках" };
+      const base = (provider === "openai" ? OPENAI_BASE_URL : OPENROUTER_BASE_URL).replace(/\/$/, "");
       const response = await fetchOfficial(`${base}/models`, {
-        headers: { Authorization: `Bearer ${settings.openaiCompatible.apiKey}` },
+        headers: { Authorization: `Bearer ${input.apiKey}` },
       });
       if (!response.ok) return { ok: false, message: failure(response.status) };
       return { ok: true, message: "Подключение работает" };
     }
-    if (provider === "yandex" && settings.yandex) {
+    if (provider === "yandex") {
+      const folderId = input.extraConfig?.folderId;
+      if (!input.apiKey || !folderId) return { ok: false, message: "Укажите ключ в настройках" };
+      const model = input.defaultModel || "yandexgpt/latest";
       const response = await fetchOfficial(`${YANDEX_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: {
-          Authorization: `Api-Key ${settings.yandex.apiKey}`,
+          Authorization: `Api-Key ${input.apiKey}`,
           "content-type": "application/json",
-          "x-folder-id": settings.yandex.folderId,
+          "x-folder-id": folderId,
         },
         body: JSON.stringify({
-          model: `gpt://${settings.yandex.folderId}/${settings.yandex.model}`,
+          model: `gpt://${folderId}/${model}`,
           messages: [{ role: "user", content: "ping" }],
           max_tokens: 1,
         }),
@@ -61,12 +74,13 @@ export async function probeProvider(provider: ServerProviderId, settings: LlmSet
       if (!response.ok) return { ok: false, message: failure(response.status) };
       return { ok: true, message: "Подключение работает" };
     }
-    if (provider === "gigachat" && settings.gigachat) {
+    if (provider === "gigachat") {
+      if (!input.apiKey) return { ok: false, message: "Укажите ключ в настройках" };
       const scope = process.env.GIGACHAT_SCOPE?.trim() || "GIGACHAT_API_PERS";
       const response = await fetchOfficial(GIGACHAT_AUTH_URL, {
         method: "POST",
         headers: {
-          Authorization: settings.gigachat.authKey.startsWith("Basic ") ? settings.gigachat.authKey : `Basic ${settings.gigachat.authKey}`,
+          Authorization: input.apiKey.startsWith("Basic ") ? input.apiKey : `Basic ${input.apiKey}`,
           RqUID: crypto.randomUUID(),
           "content-type": "application/x-www-form-urlencoded",
           Accept: "application/json",
@@ -79,8 +93,6 @@ export async function probeProvider(provider: ServerProviderId, settings: LlmSet
     if (provider === "demo") return { ok: true, message: "Демо не требует ключа" };
     return { ok: false, message: "Укажите ключ в настройках" };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    if (/адрес|http|нельзя|недоступен|некорректн/i.test(message)) return { ok: false, message };
-    return { ok: false, message: "Не удалось подключиться" };
+    return { ok: false, message: sanitizeUpstreamError(error).message };
   }
 }

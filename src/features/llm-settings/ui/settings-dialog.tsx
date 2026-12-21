@@ -1,128 +1,81 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
 import { Settings } from "lucide-react";
 import { useState } from "react";
-import {
-  isClientReady,
-  officialEndpointFromSettings,
-  type LlmSettings,
-  type OpenAiCompatibleEndpointId,
-  type ServerProviderId,
-} from "@/entities/llm-provider/model/settings";
-import { readLlmSettings, saveLlmSettings } from "@/entities/llm-provider/model/settings-store";
+import type { ByokProviderId, ByokPublicSettings } from "@/entities/llm-provider/model/types";
 import { Button } from "@/shared/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import { testProvider } from "../api/test-provider";
+import { deleteByokSettings, fetchByokSettings, saveByokSettings, testProvider } from "../api/test-provider";
 
-const editors: Array<{ id: ServerProviderId; label: string }> = [
-  { id: "demo", label: "Демо" },
-  { id: "ollama", label: "Ollama" },
-  { id: "openai-compatible", label: "OpenAI-compatible" },
+const editors: Array<{ id: ByokProviderId; label: string }> = [
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "openai", label: "OpenAI" },
   { id: "yandex", label: "YandexGPT" },
   { id: "gigachat", label: "GigaChat" },
 ];
 
-type Draft = {
-  openaiEndpoint: OpenAiCompatibleEndpointId;
-  openaiKey: string;
-  openaiModel: string;
-  yandexKey: string;
-  yandexFolder: string;
-  yandexModel: string;
-  gigachatKey: string;
-  gigachatModel: string;
-};
-
-function endpointFrom(settings: LlmSettings): OpenAiCompatibleEndpointId {
-  return officialEndpointFromSettings(settings.openaiCompatible);
-}
-
-function draftFrom(settings: LlmSettings): Draft {
-  return {
-    openaiEndpoint: endpointFrom(settings),
-    openaiKey: settings.openaiCompatible?.apiKey ?? "",
-    openaiModel: settings.openaiCompatible?.model ?? "",
-    yandexKey: settings.yandex?.apiKey ?? "",
-    yandexFolder: settings.yandex?.folderId ?? "",
-    yandexModel: settings.yandex?.model ?? "",
-    gigachatKey: settings.gigachat?.authKey ?? "",
-    gigachatModel: settings.gigachat?.model ?? "",
-  };
-}
-
-function settingsFrom(draft: Draft): LlmSettings {
-  const settings: LlmSettings = {};
-  if (draft.openaiKey.trim() && draft.openaiModel.trim()) {
-    settings.openaiCompatible = { endpoint: draft.openaiEndpoint, apiKey: draft.openaiKey.trim(), model: draft.openaiModel.trim() };
-  }
-  if (draft.yandexKey.trim() && draft.yandexFolder.trim() && draft.yandexModel.trim()) {
-    settings.yandex = { apiKey: draft.yandexKey.trim(), folderId: draft.yandexFolder.trim(), model: draft.yandexModel.trim() };
-  }
-  if (draft.gigachatKey.trim() && draft.gigachatModel.trim()) {
-    settings.gigachat = { authKey: draft.gigachatKey.trim(), model: draft.gigachatModel.trim() };
-  }
-  return settings;
-}
-
 export function LlmSettingsButton() {
   const [open, setOpen] = useState(false);
-  const [provider, setProvider] = useState<ServerProviderId>("demo");
-  const [draft, setDraft] = useState<Draft>(() => draftFrom({}));
+  const [provider, setProvider] = useState<ByokProviderId>("openrouter");
+  const [rows, setRows] = useState<ByokPublicSettings[]>([]);
+  const [apiKey, setApiKey] = useState("");
+  const [model, setModel] = useState("");
+  const [folderId, setFolderId] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  const [models, setModels] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
 
-  function load() {
-    setDraft(draftFrom(readLlmSettings()));
+  const current = rows.find((row) => row.providerId === provider);
+
+  async function load() {
     setStatus(null);
-    setModels([]);
-  }
-
-  function update(patch: Partial<Draft>) {
-    setDraft((current) => ({ ...current, ...patch }));
-  }
-
-  function save() {
+    setApiKey("");
     try {
-      const settings = settingsFrom(draft);
-      if (provider !== "demo" && provider !== "ollama" && !isClientReady(settings, provider)) {
-        setStatus("Заполните все поля выбранного провайдера");
-        return;
-      }
-      saveLlmSettings(settings);
-      setStatus("Сохранено в браузере. На сервер ключи не записываются.");
-    } catch {
-      setStatus("Проверьте поля подключения");
+      const body = await fetchByokSettings();
+      setRows(body.providers);
+      const row = body.providers.find((item) => item.providerId === provider);
+      setModel(row?.defaultModel ?? "");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Не удалось загрузить настройки");
+    }
+  }
+
+  async function save() {
+    if (!apiKey.trim() && !current?.isConfigured) {
+      setStatus("Вставьте ключ");
+      return;
+    }
+    if (!apiKey.trim()) {
+      setStatus("Чтобы заменить ключ, вставьте новое значение. Текущий ключ на сервере не показывается.");
+      return;
+    }
+    setPending(true);
+    try {
+      await saveByokSettings({
+        providerId: provider,
+        apiKey: apiKey.trim(),
+        defaultModel: model.trim() || undefined,
+        extraConfig: provider === "yandex" ? { folderId: folderId.trim() } : undefined,
+      });
+      setApiKey("");
+      await load();
+      setStatus("Ключ сохранён в зашифрованном виде. Наружу отдаётся только маска.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Не удалось сохранить ключ");
+    } finally {
+      setPending(false);
     }
   }
 
   async function check() {
-    if (provider === "demo") {
-      setStatus("Демо не требует ключа");
-      setModels([]);
-      return;
-    }
-    const settings = settingsFrom(draft);
-    if (provider !== "ollama" && !isClientReady(settings, provider)) {
-      setStatus("Укажите ключ и модель");
-      return;
-    }
     setPending(true);
-    setModels([]);
-    const section: LlmSettings =
-      provider === "ollama"
-        ? {}
-        : provider === "openai-compatible"
-          ? { openaiCompatible: settings.openaiCompatible }
-          : provider === "yandex"
-            ? { yandex: settings.yandex }
-            : { gigachat: settings.gigachat };
     try {
-      const result = await testProvider(provider, section);
+      const result = await testProvider(provider, {
+        apiKey: apiKey.trim() || undefined,
+        defaultModel: model.trim() || undefined,
+        extraConfig: provider === "yandex" && folderId.trim() ? { folderId: folderId.trim() } : undefined,
+      });
       setStatus(result.message);
-      setModels(result.models ?? []);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Не удалось проверить подключение");
     } finally {
@@ -130,127 +83,95 @@ export function LlmSettingsButton() {
     }
   }
 
+  async function remove() {
+    setPending(true);
+    try {
+      await deleteByokSettings(provider);
+      setApiKey("");
+      await load();
+      setStatus("Ключ удалён");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Не удалось удалить ключ");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
-    <Dialog
+    <Dialog.Root
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) load();
+        if (next) void load();
       }}
     >
-      <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label="Настройки моделей">
-          <Settings />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Модели</DialogTitle>
-          <DialogDescription>Ключи хранятся только в этом браузере и уходят на сервер вместе с вопросом. В базу и логи они не пишутся.</DialogDescription>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">
-          Демо отвечает без ключей. Облачные модели ходят только на официальные адреса провайдеров. Ollama доступна при локальном или самостоятельном запуске.
-        </p>
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Провайдер">
-          {editors.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={provider === item.id}
-              className={`rounded-full px-3 py-1 text-sm ${provider === item.id ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-accent"}`}
-              onClick={() => {
-                setProvider(item.id);
-                setStatus(null);
-                setModels([]);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-col gap-3">
-          {provider === "demo" ? <p className="text-sm text-muted-foreground">Демо отвечает по найденным фрагментам и не просит ключ. Выберите «Демо» в списке моделей.</p> : null}
-          {provider === "ollama" ? (
-            <p className="text-sm text-muted-foreground">
-              Ollama включается на сервере переменной OLLAMA_BASE_URL, обычно при локальном запуске или в Docker Compose. На опубликованном демо она выключена, и произвольный адрес из браузера сервер не запрашивает. Если Ollama настроена, выберите её в списке моделей.
-            </p>
-          ) : null}
-          {provider === "openai-compatible" ? (
-            <>
-              <label className="flex flex-col gap-1 text-sm">
-                Провайдер
-                <Select value={draft.openaiEndpoint} onValueChange={(value) => update({ openaiEndpoint: value as OpenAiCompatibleEndpointId })}>
-                  <SelectTrigger className="w-full" aria-label="Официальный адрес">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="openrouter">OpenRouter</SelectItem>
-                    <SelectItem value="openai">OpenAI</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-              <p className="text-sm text-muted-foreground">
-                {draft.openaiEndpoint === "openai" ? "Сервер обращается только к https://api.openai.com/v1." : "Сервер обращается только к https://openrouter.ai/api/v1."}
-              </p>
-              <Field label="Ключ" value={draft.openaiKey} secret onChange={(value) => update({ openaiKey: value })} />
-              <Field label="Модель" value={draft.openaiModel} placeholder={draft.openaiEndpoint === "openai" ? "gpt-4o-mini" : "openai/gpt-4o-mini"} onChange={(value) => update({ openaiModel: value })} />
-            </>
-          ) : null}
-          {provider === "yandex" ? (
-            <>
-              <Field label="Ключ" value={draft.yandexKey} secret onChange={(value) => update({ yandexKey: value })} />
-              <Field label="Каталог" value={draft.yandexFolder} onChange={(value) => update({ yandexFolder: value })} />
-              <Field label="Модель" value={draft.yandexModel} placeholder="yandexgpt/latest" onChange={(value) => update({ yandexModel: value })} />
-            </>
-          ) : null}
-          {provider === "gigachat" ? (
-            <>
-              <Field label="Ключ авторизации" value={draft.gigachatKey} secret onChange={(value) => update({ gigachatKey: value })} />
-              <Field label="Модель" value={draft.gigachatModel} placeholder="GigaChat" onChange={(value) => update({ gigachatModel: value })} />
-            </>
-          ) : null}
-        </div>
-        {models.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {models.map((model) => (
-              <span key={model} className="rounded-full border border-border px-2 py-1 text-xs">
-                {model}
-              </span>
+      <Dialog.Trigger
+        render={
+          <Button type="button" variant="ghost" size="icon" aria-label="Настройки моделей">
+            <Settings />
+          </Button>
+        }
+      />
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg outline-none sm:max-w-lg">
+          <div className="flex flex-col gap-2">
+            <Dialog.Title className="text-lg leading-none font-semibold">Свои ключи</Dialog.Title>
+            <Dialog.Description className="text-sm text-muted-foreground">
+              Ключ шифруется на сервере. В ответе видна только маска, исходное значение больше не возвращается.
+            </Dialog.Description>
+          </div>
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Провайдер">
+            {editors.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={provider === item.id}
+                className={`cursor-pointer rounded-full px-3 py-1 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${provider === item.id ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-accent"}`}
+                onClick={() => {
+                  setProvider(item.id);
+                  setStatus(null);
+                  setApiKey("");
+                  const row = rows.find((entry) => entry.providerId === item.id);
+                  setModel(row?.defaultModel ?? "");
+                }}
+              >
+                {item.label}
+              </button>
             ))}
           </div>
-        ) : null}
-        {status ? <p className="text-sm">{status}</p> : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" disabled={pending} onClick={() => void check()}>
-            {pending ? "Проверяю…" : "Проверить подключение"}
-          </Button>
-          <Button type="button" onClick={save}>
-            Сохранить
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-  secret = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  secret?: boolean;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      {label}
-      <Input type={secret ? "password" : "text"} value={value} placeholder={placeholder} autoComplete="off" onChange={(event) => onChange(event.target.value)} />
-    </label>
+          <p className="text-sm text-muted-foreground">
+            {current?.isConfigured ? `Сохранён ключ ${current.keyHint}` : "Ключ ещё не сохранён"}
+          </p>
+          <label className="flex flex-col gap-1 text-sm">
+            Новый ключ
+            <Input type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Модель
+            <Input value={model} placeholder="необязательно" onChange={(event) => setModel(event.target.value)} />
+          </label>
+          {provider === "yandex" ? (
+            <label className="flex flex-col gap-1 text-sm">
+              Каталог
+              <Input value={folderId} onChange={(event) => setFolderId(event.target.value)} />
+            </label>
+          ) : null}
+          {status ? <p className="text-sm">{status}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" disabled={pending || !current?.isConfigured} onClick={() => void remove()}>
+              Удалить
+            </Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => void check()}>
+              {pending ? "Проверяю…" : "Проверить"}
+            </Button>
+            <Button type="button" disabled={pending} onClick={() => void save()}>
+              Сохранить
+            </Button>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

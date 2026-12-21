@@ -224,7 +224,7 @@ function MessageActions({
 }) {
   const [copied, setCopied] = useState(false);
   const [vote, setVote] = useState<"up" | "down" | null>(null);
-  const provider = meta?.provider === "demo" ? "демо" : meta?.provider;
+  const profile = meta?.profileLabel ?? (meta?.profileId === "demo" || meta?.provider === "demo" ? "демо" : meta?.profileId);
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1 text-muted-foreground">
       <Button
@@ -252,8 +252,8 @@ function MessageActions({
       </Button>
       <p className="ml-auto font-mono text-[12px]">
         {[
-          provider,
-          meta?.model && meta.model !== "demo" ? meta.model : null,
+          profile,
+          meta?.isFree ? "бесплатно" : null,
           meta?.inputTokens != null ? `${(meta.inputTokens ?? 0) + (meta.outputTokens ?? 0)} ток.` : null,
           meta?.costRub != null ? formatRub(meta.costRub) : null,
           meta?.latencyMs != null ? `${(meta.latencyMs / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с` : null,

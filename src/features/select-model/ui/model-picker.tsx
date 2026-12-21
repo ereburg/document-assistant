@@ -2,43 +2,30 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { isClientReady, providerHint, type ServerProviderId } from "@/entities/llm-provider/model/settings";
-import { useLlmSettings } from "@/entities/llm-provider/model/settings-store";
 import type { ProviderOption } from "@/entities/llm-provider/model/types";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { setProviderId, useProviderId } from "../model/provider-store";
 
-const autoOption: ProviderOption = {
-  id: "auto",
-  label: "Авто",
+const fallbackOption: ProviderOption = {
+  id: "demo",
+  label: "Демо",
   configured: true,
   supportsTools: true,
   supportsUsage: true,
+  isFree: true,
 };
-
-function mergeOption(option: ProviderOption, settings: ReturnType<typeof useLlmSettings>): ProviderOption {
-  if (option.id === "auto" || option.id === "demo") return option;
-  const ready = isClientReady(settings, option.id as ServerProviderId);
-  const configured = option.configured || ready;
-  return {
-    ...option,
-    configured,
-    hint: configured ? undefined : option.hint ?? providerHint(option.id as ServerProviderId),
-  };
-}
 
 export function ModelPicker({ compact = false }: { compact?: boolean }) {
   const selected = useProviderId();
-  const settings = useLlmSettings();
-  const [options, setOptions] = useState<ProviderOption[]>([autoOption]);
+  const [options, setOptions] = useState<ProviderOption[]>([fallbackOption]);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/providers", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { providers?: ProviderOption[] } | null) => {
-        if (!cancelled && body?.providers) setOptions([autoOption, ...body.providers]);
+        if (!cancelled && body?.providers?.length) setOptions(body.providers);
       })
       .catch(() => undefined);
     return () => {
@@ -46,17 +33,21 @@ export function ModelPicker({ compact = false }: { compact?: boolean }) {
     };
   }, []);
 
-  const merged = options.map((option) => mergeOption(option, settings));
-  const current = merged.find((option) => option.id === selected) ?? autoOption;
-  const demo = current.id === "demo" || (current.id === "auto" && merged.every((option) => option.id === "auto" || option.id === "demo" || !option.configured));
+  const current = options.find((option) => option.id === selected) ?? options.find((option) => option.configured) ?? fallbackOption;
+  const demo = current.id === "demo" || current.isFree;
 
   useEffect(() => {
-    if (selected === "auto" || selected === "demo") return;
     const option = options.find((item) => item.id === selected);
-    if (!option) return;
-    const ready = option.configured || isClientReady(settings, selected as ServerProviderId);
-    if (!ready) setProviderId("auto");
-  }, [options, selected, settings]);
+    if (!option) {
+      const next = options.find((item) => item.configured);
+      if (next) setProviderId(next.id);
+      return;
+    }
+    if (!option.configured) {
+      const next = options.find((item) => item.configured);
+      if (next) setProviderId(next.id);
+    }
+  }, [options, selected]);
 
   return (
     <DropdownMenu>
@@ -72,8 +63,8 @@ export function ModelPicker({ compact = false }: { compact?: boolean }) {
       />
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel>Модель ответа</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={current.configured ? selected : "auto"} onValueChange={setProviderId}>
-          {merged.map((option) => (
+        <DropdownMenuRadioGroup value={current.configured ? selected : current.id} onValueChange={setProviderId}>
+          {options.map((option) => (
             <DropdownMenuRadioItem key={option.id} value={option.id} disabled={!option.configured}>
               <span className="flex min-w-0 flex-col">
                 <span>{option.label}</span>

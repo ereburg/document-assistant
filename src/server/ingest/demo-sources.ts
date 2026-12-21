@@ -1,3 +1,5 @@
+import "server-only";
+
 // Readable clinic corpus. PDF and DOCX bytes are built from these strings,
 // so the text every visitor can be shown stays in source control.
 export type DemoKind = "md" | "pdf" | "docx";

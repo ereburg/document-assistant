@@ -1,3 +1,6 @@
+export const oauthProviders = ["github", "google"] as const;
+export type OAuthProvider = (typeof oauthProviders)[number];
+
 export type AuthProvidersDto = {
   emailPassword: true;
   github: boolean;
@@ -10,5 +13,7 @@ export type SessionUserDto = {
   name: string;
   email: string;
   image?: string | null;
-  isDemo?: boolean;
+  emailVerified: boolean;
+  isDemo: boolean;
+  role: string;
 };

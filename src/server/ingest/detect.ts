@@ -1,3 +1,5 @@
+import "server-only";
+
 export type DocumentKind = "pdf" | "docx" | "md";
 
 const MIME: Record<DocumentKind, string> = {

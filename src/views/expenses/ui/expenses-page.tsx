@@ -23,11 +23,18 @@ const kindLabel: Record<string, string> = {
   embed: "Эмбеддинги",
   tool: "Заявки",
   demo: "Демо",
-  yandex: "YandexGPT",
-  gigachat: "GigaChat",
-  "openai-compatible": "OpenAI-compatible",
+  "assistant-default": "Умный (Free)",
+  "assistant-fast": "Быстрый (Free)",
+  "assistant-deep": "Большой контекст (Free)",
+  "byok:openai": "Свой ключ OpenAI",
+  "byok:openrouter": "Свой ключ OpenRouter",
+  "byok:yandex": "YandexGPT",
+  "byok:gigachat": "GigaChat",
   ollama: "Ollama",
   local: "Локальные эмбеддинги",
+  "platform-embed": "Эмбеддинги",
+  platform: "Платформа",
+  fts: "Полнотекстовый поиск",
 };
 
 const chartConfig = {

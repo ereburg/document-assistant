@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createHash } from "node:crypto";
 
 const limits = { chat: 80, upload: 8, lead: 20, probe: 8 } as const;

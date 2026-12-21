@@ -1,4 +1,4 @@
-import { desc, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
@@ -11,6 +11,8 @@ export const GET = withApiUser(async (_request, user) => {
     const counts = await db
       .select({ documentId: chunks.documentId, count: sql<number>`count(*)::int` })
       .from(chunks)
+      .innerJoin(documents, eq(chunks.documentId, documents.id))
+      .where(visibleDocumentsFilter(user.id))
       .groupBy(chunks.documentId);
     const countById = new Map(counts.map((row) => [row.documentId, Number(row.count)]));
     const rows = await db

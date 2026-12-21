@@ -1,18 +1,11 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import type { SessionUserDto } from "@/entities/session";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getAuth } from "./auth";
 
-export type SessionUser = {
-  id: string;
-  name: string;
-  email: string;
-  image?: string | null;
-  emailVerified: boolean;
-  isDemo: boolean;
-  role: string;
-};
+export type SessionUser = SessionUserDto;
 
 function asSessionUser(user: {
   id: string;

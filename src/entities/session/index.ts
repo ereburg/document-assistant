@@ -1,2 +1,3 @@
 export { fetchAuthProviders, sessionKeys, useAuthProvidersQuery } from "./api/session-query";
-export type { AuthProvidersDto, SessionUserDto } from "./model/types";
+export type { AuthProvidersDto, OAuthProvider, SessionUserDto } from "./model/types";
+export { oauthProviders } from "./model/types";

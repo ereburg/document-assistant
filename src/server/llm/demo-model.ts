@@ -1,3 +1,5 @@
+import "server-only";
+
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,

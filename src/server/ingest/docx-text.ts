@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createInflateRaw } from "node:zlib";
 import { cleanText } from "./clean";
 

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { and, eq } from "drizzle-orm";
 import { readUpload } from "./storage";
 import { chunkPages } from "./chunk";
@@ -50,21 +52,18 @@ export async function processDocument(documentId: string, requestId: string) {
       const embedded = await embedder.embedDocuments(batch.map((draft) => draft.content));
       tokenTotal += embedded.tokens;
       await db.insert(chunks).values(
-        batch.map((draft, index) => {
-          const embedding = embedded.embeddings[index];
-          if (!embedding) throw new Error("Модель не вернула эмбеддинг для фрагмента");
-          return {
-            documentId,
-            userId: document.userId,
-            idx: offset + index,
-            content: draft.content,
-            heading: draft.heading,
-            page: draft.page,
-            tokenCount: draft.tokenCount,
-            embedding,
-            injectionFlag: isSuspicious(draft.content),
-          };
-        }),
+        batch.map((draft, index) => ({
+          documentId,
+          userId: document.userId,
+          idx: offset + index,
+          content: draft.content,
+          heading: draft.heading,
+          page: draft.page,
+          tokenCount: draft.tokenCount,
+          embedding: embedded.embeddings[index] ?? null,
+          embeddingModel: embedded.embeddings[index] ? embedded.model : null,
+          injectionFlag: isSuspicious(draft.content),
+        })),
       );
     }
 
@@ -72,11 +71,11 @@ export async function processDocument(documentId: string, requestId: string) {
     await recordUsage({
       userId: document.userId,
       kind: "embed",
-      provider: embedder.id,
-      model: embedder.model,
-inputTokens: tokenTotal,
-        outputTokens: 0,
-        latencyMs: Date.now() - started,
+      provider: embedder.id === "platform-embed" ? "platform-embed" : embedder.id,
+      model: embedder.id === "platform-embed" ? "platform-embed" : embedder.model,
+      inputTokens: tokenTotal,
+      outputTokens: 0,
+      latencyMs: Date.now() - started,
       requestId,
     });
     logger.info({ documentId, chunks: drafts.length, provider: embedder.id }, "document indexed");

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { crc32 } from "node:zlib";
 
 // PDF text is stored as UTF-16 hex with a ToUnicode map so extractors can read Cyrillic

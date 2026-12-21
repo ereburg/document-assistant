@@ -1,3 +1,5 @@
+import "server-only";
+
 import { sql } from "drizzle-orm";
 import type { UsageBreakdown, UsageDay, UsageSummary } from "@/entities/usage/model/types";
 import { getDb } from "@/server/db/client";
@@ -125,10 +127,15 @@ export async function usageSummary(userId: string, days: 1 | 7 | 30 = 7): Promis
     days,
     periodCost,
     periodRequests,
-    byProvider: byProvider.map(mapBreakdown),
+    byProvider: byProvider.map(mapBreakdown).map((row) => ({ ...row, key: publicUsageKey(row.key) })),
     byKind: byKind.map(mapBreakdown),
     byDay,
   };
+}
+
+function publicUsageKey(key: string) {
+  if (/openrouter|nvidia|google\/|z-ai\/|gemma-|nemotron|glm-|https?:\/\//i.test(key)) return "platform";
+  return key;
 }
 
 function mapBreakdown(row: Record<string, unknown>): UsageBreakdown {

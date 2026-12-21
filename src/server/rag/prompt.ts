@@ -1,3 +1,5 @@
+import "server-only";
+
 import { NO_ANSWER, type CitationSource } from "./types";
 
 function neutralizeSource(content: string) {

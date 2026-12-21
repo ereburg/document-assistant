@@ -1,3 +1,5 @@
+import "server-only";
+
 export type ChunkDraft = {
   content: string;
   heading: string | null;

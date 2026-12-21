@@ -1,3 +1,5 @@
+import "server-only";
+
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 
 // Multipart boundaries and headers sit outside the file bytes.

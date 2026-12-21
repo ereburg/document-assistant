@@ -1,3 +1,5 @@
+import "server-only";
+
 import { z } from "zod";
 import { EMBEDDING_DIMENSIONS } from "../db/constants";
 
@@ -63,6 +65,18 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalText,
   DEMO_USER_EMAIL: optionalText,
   DEMO_USER_PASSWORD: optionalText,
+  ENCRYPTION_KEY: optionalText,
+  PREVIOUS_ENCRYPTION_KEY: optionalText,
+  PREVIOUS_ENCRYPTION_SECRET: optionalText,
+  OPENROUTER_API_KEY: optionalText,
+  OPENROUTER_PRIMARY_MODEL: optionalText,
+  OPENROUTER_FALLBACK_MODELS: optionalText,
+  OPENROUTER_EMBEDDING_MODEL: optionalText,
+  FREE_RPM_LIMIT: numberFromEnv(10),
+  FREE_RPD_LIMIT: numberFromEnv(50),
+  UPLOAD_RPD_LIMIT: numberFromEnv(8),
+  PROBE_RPD_LIMIT: numberFromEnv(8),
+  DEMO_RPM_LIMIT: numberFromEnv(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

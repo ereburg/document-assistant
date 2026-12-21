@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { UIMessage } from "ai";
 
 export function latestUserText(messages: UIMessage[]) {

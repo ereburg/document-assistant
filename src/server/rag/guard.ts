@@ -1,3 +1,5 @@
+import "server-only";
+
 const patterns: { id: string; expression: RegExp }[] = [
   { id: "ignore-instructions-ru", expression: /игнорируй(?:те)?\s+(?:(?:все|предыдущие)\s+)*инструкц/i },
   { id: "forget-instructions-ru", expression: /забудь(?:те)?\s+(?:(?:все|предыдущие)\s+)*инструкц/i },

@@ -1,3 +1,5 @@
+import "server-only";
+
 const databaseUrl = /\b(?:postgres|postgresql|mysql|mongodb|redis):\/\/\S+/gi;
 const userinfoUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s/]*:[^\s@/]+@\S+/gi;
 const labeledSecret = /\b(api[_-]?key|authorization|bearer|password|secret|token)\b\s*[:=]\s*\S+/gi;
