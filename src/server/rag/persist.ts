@@ -5,7 +5,7 @@ import type { ChatUIMessage, CitationSource } from "./types";
 
 export async function persistChat(input: {
   externalId: string;
-  sessionId: string;
+  userId: string;
   title: string;
   history: ChatUIMessage[];
   sources: CitationSource[];
@@ -15,23 +15,24 @@ export async function persistChat(input: {
     const [existing] = await tx
       .select({ id: chats.id })
       .from(chats)
-      .where(and(eq(chats.sessionId, input.sessionId), eq(chats.externalId, input.externalId)));
+      .where(and(eq(chats.userId, input.userId), eq(chats.externalId, input.externalId)));
     const chatId = existing?.id ?? crypto.randomUUID();
     if (!existing) {
       await tx.insert(chats).values({
         id: chatId,
         externalId: input.externalId,
-        sessionId: input.sessionId,
+        userId: input.userId,
         title: input.title.slice(0, 120) || "Новый чат",
       });
     }
 
-    await tx.delete(messages).where(eq(messages.chatId, chatId));
+    await tx.delete(messages).where(and(eq(messages.chatId, chatId), eq(messages.userId, input.userId)));
     if (input.history.length === 0) return;
 
     const stored = input.history.map((message) => ({
       id: crypto.randomUUID(),
       chatId,
+      userId: input.userId,
       role: message.role,
       parts: message.parts,
     }));

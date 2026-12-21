@@ -11,6 +11,7 @@ import { documentKind, isProcessingStatus, useDocumentsQuery } from "@/entities/
 import { formatRub, usageKeys, useUsageQuery } from "@/entities/usage";
 import { NewChatButton } from "@/features/new-chat";
 import { ThemeToggle } from "@/features/toggle-theme";
+import { UserMenu } from "./user-menu";
 import { finishUploadAfterDocuments, UploadBusy, useUploadDocument } from "@/features/upload-document";
 import { Spinner } from "@/shared/ui/spinner";
 import { routes } from "@/shared/config/routes";
@@ -208,9 +209,10 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
       </SidebarContent>
       <SidebarSeparator />
       <SidebarFooter className="gap-2">
+        <UserMenu />
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium">Демо-корпус</p>
+            <p className="truncate text-xs font-medium">Расходы сегодня</p>
             <p className={cn("truncate font-mono text-[11px] text-muted-foreground", chatActive && "")}>
               {usage ? `${formatRub(usage.today)} из ${formatRub(usage.limit)} сегодня` : "Считаю расходы…"}
             </p>

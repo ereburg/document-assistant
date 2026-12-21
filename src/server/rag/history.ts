@@ -4,7 +4,7 @@ import type { ChatUIMessage } from "@/entities/chat-message/model/types";
 import { getDb } from "@/server/db/client";
 import { chats, messages } from "@/server/db/schema";
 
-export async function listChats(sessionId: string): Promise<ChatSummaryDto[]> {
+export async function listChats(userId: string): Promise<ChatSummaryDto[]> {
   const rows = await getDb()
     .select({
       id: chats.id,
@@ -13,13 +13,13 @@ export async function listChats(sessionId: string): Promise<ChatSummaryDto[]> {
       createdAt: chats.createdAt,
     })
     .from(chats)
-    .where(eq(chats.sessionId, sessionId))
+    .where(eq(chats.userId, userId))
     .orderBy(desc(chats.createdAt))
     .limit(40);
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
-export async function readChat(sessionId: string, externalId: string) {
+export async function readChat(userId: string, externalId: string) {
   const db = getDb();
   const [chat] = await db
     .select({
@@ -29,12 +29,12 @@ export async function readChat(sessionId: string, externalId: string) {
       createdAt: chats.createdAt,
     })
     .from(chats)
-    .where(and(eq(chats.sessionId, sessionId), eq(chats.externalId, externalId)));
+    .where(and(eq(chats.userId, userId), eq(chats.externalId, externalId)));
   if (!chat) return null;
   const stored = await db
     .select({ id: messages.id, role: messages.role, parts: messages.parts })
     .from(messages)
-    .where(eq(messages.chatId, chat.id))
+    .where(and(eq(messages.chatId, chat.id), eq(messages.userId, userId)))
     .orderBy(asc(messages.createdAt));
   const history = stored
     .filter((row) => row.role === "user" || row.role === "assistant")

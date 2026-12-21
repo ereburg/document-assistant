@@ -10,7 +10,9 @@ describe("deploy files", () => {
     expect(compose).not.toMatch(/["']\d+:5432["']/);
     expect(compose).toContain("${POSTGRES_PASSWORD:?");
     expect(example).not.toContain("assistant:assistant");
-    expect(example).toContain("SESSION_SECRET=");
+    expect(example).toContain("BETTER_AUTH_SECRET=");
+    expect(example).toContain("GITHUB_CLIENT_ID=");
+    expect(example).toContain("GOOGLE_CLIENT_ID=");
     expect(example).not.toMatch(/^LEAD_WEBHOOK_URL=https?:\/\//m);
     expect(compose).toContain("127.0.0.1:11434:11434");
     expect(compose).not.toMatch(/["']11434:11434["']/);

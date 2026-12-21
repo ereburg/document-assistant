@@ -1,5 +1,5 @@
-import { and, cosineDistance, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { DEMO_SESSION_ID } from "@/server/db/constants";
+import { and, cosineDistance, desc, eq, gt, sql } from "drizzle-orm";
+import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
@@ -30,8 +30,8 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(sessionId: string, documentId?: string | null) {
-  const owner = and(inArray(documents.sessionId, [sessionId, DEMO_SESSION_ID]), eq(documents.status, "ready"));
+function readyFilter(userId: string, documentId?: string | null) {
+  const owner = and(visibleDocumentsFilter(userId), eq(documents.status, "ready"));
   return documentId ? and(owner, eq(documents.id, documentId)) : owner;
 }
 
@@ -51,7 +51,7 @@ function toSource(hit: Hit, index: number): CitationSource {
 
 export async function retrieve(
   question: string,
-  sessionId: string,
+  userId: string,
   mode: RetrieveMode = "hybrid",
   documentId?: string | null,
 ): Promise<RetrievalResult> {
@@ -74,7 +74,7 @@ export async function retrieve(
     })
     .from(chunks)
     .innerJoin(documents, eq(chunks.documentId, documents.id))
-    .where(and(readyFilter(sessionId, documentId), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
+    .where(and(readyFilter(userId, documentId), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
     .orderBy(desc(similarity))
     .limit(env.RETRIEVAL_TOP_K);
 
@@ -103,7 +103,7 @@ export async function retrieve(
           })
           .from(chunks)
           .innerJoin(documents, eq(chunks.documentId, documents.id))
-          .where(and(readyFilter(sessionId, documentId), sql`${chunks.tsv} @@ (${tsQuery})`))
+          .where(and(readyFilter(userId, documentId), sql`${chunks.tsv} @@ (${tsQuery})`))
           .orderBy(desc(sql`ts_rank(${chunks.tsv}, (${tsQuery}))`))
           .limit(env.RETRIEVAL_TOP_K)
       : [];

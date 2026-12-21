@@ -8,7 +8,7 @@ import { recordUsage } from "@/server/llm/usage";
 import { signLeadBody } from "./lead-signature";
 
 export async function deliverLead(input: {
-  sessionId: string;
+  userId: string;
   externalChatId: string;
   requestId: string;
   name: string;
@@ -20,7 +20,7 @@ export async function deliverLead(input: {
   const [chat] = await db
     .select({ id: chats.id })
     .from(chats)
-    .where(and(eq(chats.sessionId, input.sessionId), eq(chats.externalId, input.externalChatId)));
+    .where(and(eq(chats.userId, input.userId), eq(chats.externalId, input.externalChatId)));
 
   let webhookStatus = "stored";
   const webhookUrl = env.LEAD_WEBHOOK_URL;
@@ -45,6 +45,7 @@ export async function deliverLead(input: {
   }
 
   await db.insert(leads).values({
+    userId: input.userId,
     chatId: chat?.id,
     name: input.name,
     contact: input.contact,
@@ -52,7 +53,7 @@ export async function deliverLead(input: {
     webhookStatus,
   });
   await recordUsage({
-    sessionId: input.sessionId,
+    userId: input.userId,
     kind: "tool",
     provider: "webhook",
     model: "create_lead",

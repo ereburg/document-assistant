@@ -25,11 +25,11 @@ function amountOf(result: unknown) {
   return Number(row?.total ?? 0);
 }
 
-export async function spendRub(sessionId: string, scope: "today" | "all") {
+export async function spendRub(userId: string, scope: "today" | "all") {
   const where =
     scope === "today"
-      ? sql`session_id = ${sessionId} and (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`
-      : sql`session_id = ${sessionId}`;
+      ? sql`user_id = ${userId} and (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`
+      : sql`user_id = ${userId}`;
   const result = await getDb().execute(sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where ${where}`);
   return amountOf(result);
 }
@@ -45,9 +45,9 @@ export async function spendToday() {
   return amountOf(result);
 }
 
-export async function assertWithinDailyLimit(sessionId: string) {
+export async function assertWithinDailyLimit(userId: string) {
   const env = getEnv();
-  const spent = await spendRub(sessionId, "today");
+  const spent = await spendRub(userId, "today");
   if (spent >= env.DAILY_LIMIT_RUB) throw new DailyLimitError(spent, env.DAILY_LIMIT_RUB);
   const globalSpent = await spendToday();
   const globalLimit = globalDailyLimitRub(env.DAILY_LIMIT_RUB);
@@ -56,7 +56,7 @@ export async function assertWithinDailyLimit(sessionId: string) {
 }
 
 export async function recordUsage(entry: {
-  sessionId: string;
+  userId: string;
   kind: UsageKind;
   provider: string;
   model: string;
@@ -72,17 +72,17 @@ export async function recordUsage(entry: {
 
 export type { UsageBreakdown };
 
-function periodWhere(sessionId: string, days: number) {
+function periodWhere(userId: string, days: number) {
   const offset = days - 1;
-  return sql`session_id = ${sessionId} and (created_at at time zone 'Europe/Moscow')::date >= ((now() at time zone 'Europe/Moscow')::date - ${offset}::int)`;
+  return sql`user_id = ${userId} and (created_at at time zone 'Europe/Moscow')::date >= ((now() at time zone 'Europe/Moscow')::date - ${offset}::int)`;
 }
 
-export async function usageSummary(sessionId: string, days: 1 | 7 | 30 = 7): Promise<UsageSummary> {
+export async function usageSummary(userId: string, days: 1 | 7 | 30 = 7): Promise<UsageSummary> {
   const env = getEnv();
   const db = getDb();
-  const today = await spendRub(sessionId, "today");
-  const total = await spendRub(sessionId, "all");
-  const period = periodWhere(sessionId, days);
+  const today = await spendRub(userId, "today");
+  const total = await spendRub(userId, "all");
+  const period = periodWhere(userId, days);
   const byProvider = rowsOf(
     await db.execute(sql`
       select provider as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests,

@@ -1,7 +1,19 @@
 import http from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetVisitorBudgets } from "@/server/session/visitor-budget";
-import { POST as postProbe } from "./test-provider";
+
+vi.mock("@/server/auth/require-session", () => ({
+  getSessionUser: async () => ({
+    id: "user-probe",
+    name: "Probe",
+    email: "probe@example.com",
+    emailVerified: true,
+    isDemo: false,
+    role: "user",
+  }),
+}));
+
+const { POST: postProbe } = await import("./test-provider");
 
 afterEach(() => {
   resetVisitorBudgets();
@@ -28,7 +40,7 @@ async function listenFakeProvider() {
 }
 
 describe("POST /api/providers/test", () => {
-  it("ignores a visitor Ollama URL posted to the unauthenticated probe route", async () => {
+  it("ignores a visitor Ollama URL posted to the probe route", async () => {
     const previousUrl = process.env.OLLAMA_BASE_URL;
     const previousHosted = process.env.CURSOR_APP_ID;
     delete process.env.OLLAMA_BASE_URL;
@@ -56,7 +68,7 @@ describe("POST /api/providers/test", () => {
     }
   });
 
-  it("rate-limits the unauthenticated probe route per address", async () => {
+  it("rate-limits the probe route per address", async () => {
     const headers = { "content-type": "application/json", "x-real-ip": "203.0.113.41" };
     const body = JSON.stringify({ provider: "demo", settings: {} });
     for (let index = 0; index < 8; index += 1) {

@@ -1,0 +1,61 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { authClient } from "@/shared/api/auth-client";
+import { routes } from "@/shared/config/routes";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { toast } from "@/shared/ui/toast";
+import { loginSchema, type LoginValues } from "../model/schemas";
+
+function nextPath(raw: string | null) {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return routes.chat;
+  return raw;
+}
+
+export function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [pending, setPending] = useState(false);
+  const form = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  async function onSubmit(values: LoginValues) {
+    setPending(true);
+    const { error } = await authClient.signIn.email({
+      email: values.email,
+      password: values.password,
+    });
+    setPending(false);
+    if (error) {
+      toast.add({ type: "error", title: "Не удалось войти", description: "Проверьте email и пароль." });
+      return;
+    }
+    router.push(nextPath(searchParams.get("next")));
+    router.refresh();
+  }
+
+  return (
+    <form className="grid gap-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <div className="grid gap-2">
+        <Label htmlFor="login-email">Email</Label>
+        <Input id="login-email" type="email" autoComplete="email" disabled={pending} {...form.register("email")} />
+        {form.formState.errors.email ? <p className="text-xs text-destructive">{form.formState.errors.email.message}</p> : null}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="login-password">Пароль</Label>
+        <Input id="login-password" type="password" autoComplete="current-password" disabled={pending} {...form.register("password")} />
+        {form.formState.errors.password ? <p className="text-xs text-destructive">{form.formState.errors.password.message}</p> : null}
+      </div>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Входим…" : "Войти"}
+      </Button>
+    </form>
+  );
+}

@@ -11,7 +11,10 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema";
 import { EMBEDDING_DIMENSIONS } from "./constants";
+
+export { account, session, user, verification } from "./auth-schema";
 
 const tsvector = customType<{ data: string }>({
   dataType() {
@@ -23,7 +26,10 @@ export const documents = pgTable(
   "documents",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    sessionId: text("session_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    isDemoCorpus: boolean("is_demo_corpus").notNull().default(false),
     title: text("title").notNull(),
     mime: text("mime").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
@@ -32,7 +38,10 @@ export const documents = pgTable(
     pageCount: integer("page_count"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("documents_session_created_idx").on(table.sessionId, table.createdAt)],
+  (table) => [
+    index("documents_user_created_idx").on(table.userId, table.createdAt),
+    index("documents_demo_corpus_idx").on(table.isDemoCorpus),
+  ],
 );
 
 export const chunks = pgTable(
@@ -42,6 +51,9 @@ export const chunks = pgTable(
     documentId: uuid("document_id")
       .notNull()
       .references(() => documents.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     idx: integer("idx").notNull(),
     content: text("content").notNull(),
     heading: text("heading"),
@@ -53,6 +65,7 @@ export const chunks = pgTable(
   },
   (table) => [
     index("chunks_document_idx").on(table.documentId, table.idx),
+    index("chunks_user_idx").on(table.userId),
     index("chunks_embedding_hnsw").using("hnsw", table.embedding.op("vector_cosine_ops")),
     index("chunks_tsv_gin").using("gin", table.tsv),
   ],
@@ -63,13 +76,15 @@ export const chats = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     externalId: text("external_id").notNull(),
-    sessionId: text("session_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("chats_session_created_idx").on(table.sessionId, table.createdAt),
-    index("chats_session_external_idx").on(table.sessionId, table.externalId),
+    index("chats_user_created_idx").on(table.userId, table.createdAt),
+    index("chats_user_external_idx").on(table.userId, table.externalId),
   ],
 );
 
@@ -80,11 +95,17 @@ export const messages = pgTable(
     chatId: uuid("chat_id")
       .notNull()
       .references(() => chats.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
     parts: jsonb("parts").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("messages_chat_created_idx").on(table.chatId, table.createdAt)],
+  (table) => [
+    index("messages_chat_created_idx").on(table.chatId, table.createdAt),
+    index("messages_user_idx").on(table.userId),
+  ],
 );
 
 export const messageCitations = pgTable(
@@ -102,21 +123,30 @@ export const messageCitations = pgTable(
   (table) => [index("message_citations_message_idx").on(table.messageId, table.rank)],
 );
 
-export const leads = pgTable("leads", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  chatId: uuid("chat_id").references(() => chats.id, { onDelete: "set null" }),
-  name: text("name").notNull(),
-  contact: text("contact").notNull(),
-  summary: text("summary").notNull(),
-  webhookStatus: text("webhook_status").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const leads = pgTable(
+  "leads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    chatId: uuid("chat_id").references(() => chats.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    contact: text("contact").notNull(),
+    summary: text("summary").notNull(),
+    webhookStatus: text("webhook_status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("leads_user_idx").on(table.userId)],
+);
 
 export const usageLogs = pgTable(
   "usage_logs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    sessionId: text("session_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     provider: text("provider").notNull(),
     model: text("model").notNull(),
@@ -127,5 +157,5 @@ export const usageLogs = pgTable(
     requestId: text("request_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("usage_logs_session_created_idx").on(table.sessionId, table.createdAt)],
+  (table) => [index("usage_logs_user_created_idx").on(table.userId, table.createdAt)],
 );

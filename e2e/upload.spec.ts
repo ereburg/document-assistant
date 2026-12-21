@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { textPdf } from "../src/server/ingest/text-document";
+import { loginAsDemo } from "./login";
 
 const fixtures = path.resolve(import.meta.dirname, "../test-results/upload-fixtures");
 
@@ -15,6 +16,7 @@ test.beforeAll(async () => {
 });
 
 test("uploads a 3-5 MB PDF and rejects oversized or unsupported files", async ({ page }) => {
+  await loginAsDemo(page);
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
 
@@ -30,6 +32,8 @@ test("uploads a 3-5 MB PDF and rejects oversized or unsupported files", async ({
 });
 
 test("accepts a 5 MB PDF and rejects oversized or unsupported uploads over HTTP", async ({ request }) => {
+  const login = await request.post("/api/auth/demo");
+  expect(login.ok(), await login.text()).toBeTruthy();
   const session = await request.get("/api/documents");
   expect(session.ok()).toBeTruthy();
 
@@ -91,6 +95,7 @@ async function holdDocumentUpload(page: import("@playwright/test").Page) {
 
 test("shows an immediate loading state while a sidebar PDF upload is in flight", async ({ page }) => {
   const release = await holdDocumentUpload(page);
+  await loginAsDemo(page);
   await page.goto("/chat");
   await expect(page.getByRole("heading", { name: "Спросите по вашим документам" })).toBeVisible();
 
@@ -120,6 +125,7 @@ test("shows an immediate loading state while a sidebar PDF upload is in flight",
 
 test("keeps the documents upload controls busy until the request finishes", async ({ page }) => {
   const release = await holdDocumentUpload(page);
+  await loginAsDemo(page);
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
 
@@ -154,6 +160,7 @@ test("shows chat attach loading and clears it after an upload error", async ({ p
     });
   });
 
+  await loginAsDemo(page);
   await page.goto("/chat");
   await page.locator("[aria-label='Прикрепить файл'] input[type='file']").setInputFiles(path.join(fixtures, "small.pdf"));
 
@@ -169,6 +176,7 @@ test("shows chat attach loading and clears it after an upload error", async ({ p
 
 test("shows a success toast that stays visible after redirecting to documents", async ({ page }) => {
   const release = await holdDocumentUpload(page);
+  await loginAsDemo(page);
   await page.goto("/chat");
   await page.locator('input[type="file"]').first().setInputFiles(path.join(fixtures, "small.pdf"));
   await expect(page.getByRole("status", { name: "Загрузка файла" }).first()).toBeVisible();
@@ -192,6 +200,7 @@ test("shows an error toast when upload fails", async ({ page }) => {
     });
   });
 
+  await loginAsDemo(page);
   await page.goto("/documents");
   await page.locator('input[type="file"]').nth(1).setInputFiles(path.join(fixtures, "small.pdf"));
   const errorToast = page.getByRole("dialog", { name: "Не удалось принять файл. Попробуйте ещё раз." });
@@ -201,6 +210,7 @@ test("shows an error toast when upload fails", async ({ page }) => {
 });
 
 test("switches between documents and expenses without a loading skeleton", async ({ page }) => {
+  await loginAsDemo(page);
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
   await expect(page.getByLabel("Загружаю документы")).toHaveCount(0, { timeout: 30_000 });

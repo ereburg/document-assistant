@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { loginAsDemo } from "./login";
 
 test("open the documents table and ask a question with a citation", async ({ page }) => {
+  await loginAsDemo(page);
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
   const search = page.getByRole("textbox", { name: "Поиск по названию" });

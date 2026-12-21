@@ -60,14 +60,16 @@ export function ModelPicker({ compact = false }: { compact?: boolean }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size={compact ? "sm" : "sm"} className="h-8 gap-1 px-2 font-normal text-muted-foreground" aria-label="Модель">
-          <span>Модель</span>
-          <span className="text-foreground">{current.label}</span>
-          {demo ? <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] text-brand-soft-foreground">демо</span> : null}
-          <ChevronDown className="size-3.5" />
-        </Button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        render={
+          <Button type="button" variant="ghost" size={compact ? "sm" : "sm"} className="h-8 gap-1 px-2 font-normal text-muted-foreground" aria-label="Модель">
+            <span>Модель</span>
+            <span className="text-foreground">{current.label}</span>
+            {demo ? <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] text-brand-soft-foreground">демо</span> : null}
+            <ChevronDown className="size-3.5" />
+          </Button>
+        }
+      />
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel>Модель ответа</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={current.configured ? selected : "auto"} onValueChange={setProviderId}>

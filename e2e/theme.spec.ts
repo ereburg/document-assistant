@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginAsDemo } from "./login";
 
 const viewports = [
   { width: 1280, height: 800 },
@@ -10,6 +11,7 @@ test.describe("theme switch", () => {
     test(`changes every sampled color in one frame at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.addInitScript(() => localStorage.setItem("theme", "light"));
+      await loginAsDemo(page);
       await page.goto("/chat");
       if (viewport.width < 768) await page.getByRole("button", { name: "Открыть меню" }).click();
       await expect(page.getByRole("button", { name: "Тёмная тема" })).toBeVisible();
@@ -72,6 +74,7 @@ test.describe("theme switch", () => {
   test("keeps the reduced-motion rule after a toggle", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
     await page.addInitScript(() => localStorage.setItem("theme", "light"));
+    await loginAsDemo(page);
     await page.goto("/chat");
     await page.getByRole("button", { name: "Тёмная тема" }).click();
     await expect(page.getByRole("button", { name: "Светлая тема" })).toBeVisible();
