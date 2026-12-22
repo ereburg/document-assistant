@@ -319,6 +319,24 @@ html[data-keyboard-nav="true"] [data-slot="textarea"]:focus {
   box-shadow: var(--shadow-overlay);
 }
 
+.answer-md {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.answer-md pre,
+.answer-md table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.answer-md :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .cite-mark {
   margin-left: 2px;
   display: inline-flex;

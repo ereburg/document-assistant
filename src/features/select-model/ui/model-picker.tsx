@@ -53,10 +53,10 @@ export function ModelPicker({ compact = false }: { compact?: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button type="button" variant="ghost" size={compact ? "sm" : "sm"} className="h-8 gap-1 px-2 font-normal text-muted-foreground" aria-label="Модель">
-            <span>Модель</span>
-            <span className="text-foreground">{current.label}</span>
-            {demo ? <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] text-brand-soft-foreground">демо</span> : null}
+          <Button type="button" variant="ghost" size={compact ? "sm" : "sm"} className="h-8 max-w-[46vw] min-w-0 gap-1 px-2 font-normal text-muted-foreground" aria-label="Модель">
+            <span className="hidden sm:inline">Модель</span>
+            <span className="truncate text-foreground">{current.label}</span>
+            {demo ? <span className="hidden rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] text-brand-soft-foreground sm:inline">демо</span> : null}
             <ChevronDown className="size-3.5" />
           </Button>
         }

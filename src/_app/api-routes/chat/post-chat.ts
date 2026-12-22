@@ -27,7 +27,7 @@ import { persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
 import { chatTooLarge, questionTooLong } from "@/server/rag/limits";
 import { latestUserText } from "@/server/rag/question";
-import { retrieve } from "@/server/rag/retrieve";
+import { retrieveForChat, type RetrievalResult } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId } from "@/server/observability/request-context";
 import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
@@ -91,7 +91,7 @@ export const POST = withApiUser(async (request, user) => {
     return jsonError(sanitized.status, sanitized.code, sanitized.message);
   }
 
-  let sources: Awaited<ReturnType<typeof retrieve>>["sources"] = [];
+  let sources: RetrievalResult["sources"] = [];
   let retrievalMs = 0;
   let modelForLog: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   const started = Date.now();
@@ -106,7 +106,7 @@ export const POST = withApiUser(async (request, user) => {
     },
     execute: async ({ writer }) => {
       try {
-        const found = await retrieve(question, userId, "hybrid", documentId);
+        const found = await retrieveForChat(payload.messages as UIMessage[], userId, documentId);
         sources = found.sources;
         retrievalMs = found.latencyMs;
         try {
