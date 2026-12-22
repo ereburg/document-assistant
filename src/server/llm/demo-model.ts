@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { UIMessage } from "ai";
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
@@ -8,7 +9,7 @@ import type {
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
 import type { CitationSource } from "@/entities/source/model/types";
-import { isFollowUpQuestion, isOverviewQuestion } from "@/server/rag/query-context";
+import { isFollowUpQuestion, isOverviewQuestion, previousSubstantiveQuestion, userTexts } from "@/server/rag/query-context";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
 
 function usageFor(inputText: string, outputText: string): LanguageModelV4Usage {
@@ -24,23 +25,20 @@ function finish(unified: LanguageModelV4FinishReason["unified"]): LanguageModelV
   return { unified, raw: unified };
 }
 
-function userTexts(prompt: LanguageModelV4CallOptions["prompt"]) {
-  return prompt
-    .filter((item) => item.role === "user")
-    .map((message) =>
-      message.role === "user"
-        ? message.content
-            .filter((part) => part.type === "text")
-            .map((part) => part.text)
-            .join("\n")
-            .trim()
-        : "",
-    )
-    .filter(Boolean);
+function promptMessages(prompt: LanguageModelV4CallOptions["prompt"]): UIMessage[] {
+  return prompt.flatMap((message, index) => {
+    if (message.role !== "user") return [];
+    const text = message.content
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n")
+      .trim();
+    return [{ id: String(index), role: "user", parts: [{ type: "text", text }] }];
+  });
 }
 
 function lastUserText(prompt: LanguageModelV4CallOptions["prompt"]) {
-  return userTexts(prompt).at(-1) ?? "";
+  return userTexts(promptMessages(prompt)).at(-1) ?? "";
 }
 
 function demoAnswer(question: string, prompt: LanguageModelV4CallOptions["prompt"], sources: CitationSource[]) {
@@ -52,15 +50,7 @@ function demoAnswer(question: string, prompt: LanguageModelV4CallOptions["prompt
       })
       .join("\n");
   }
-  const texts = userTexts(prompt);
-  let previous = "";
-  for (let index = texts.length - 2; index >= 0; index -= 1) {
-    const text = texts[index] ?? "";
-    if (!isFollowUpQuestion(text) && !isOverviewQuestion(text)) {
-      previous = text;
-      break;
-    }
-  }
+  const previous = previousSubstantiveQuestion(promptMessages(prompt));
   const query = isFollowUpQuestion(question) && previous ? `${previous} ${question}` : question;
   return composeExtractiveAnswer(query, sources);
 }
