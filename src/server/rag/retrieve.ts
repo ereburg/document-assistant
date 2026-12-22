@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, cosineDistance, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
+import type { UIMessage } from "ai";
+import { and, cosineDistance, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
@@ -8,9 +9,10 @@ import { getEnv } from "@/server/config/env";
 import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { tokenize } from "@/server/llm/extractive";
 import { reciprocalRankFusion } from "./rrf";
+import { buildRetrievalQuery, isFollowUpQuestion, isOverviewQuestion, previousCitationChunkIds, userTexts } from "./query-context";
 import type { CitationSource } from "./types";
 
-export type RetrieveMode = "vector" | "hybrid" | "fts-fallback";
+export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview";
 
 export type RetrievalResult = {
   sources: CitationSource[];
@@ -139,4 +141,83 @@ export async function retrieve(
     model: embedded.embedding ? embedder.model : "fts",
     mode: resolvedMode,
   };
+}
+
+async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | null) {
+  if (chunkIds.length === 0) return [] as CitationSource[];
+  const db = getDb();
+  const rows = await db
+    .select({
+      chunkId: chunks.id,
+      documentId: documents.id,
+      documentTitle: documents.title,
+      heading: chunks.heading,
+      page: chunks.page,
+      content: chunks.content,
+      flagged: chunks.injectionFlag,
+    })
+    .from(chunks)
+    .innerJoin(documents, eq(chunks.documentId, documents.id))
+    .where(and(readyFilter(userId, documentId), inArray(chunks.id, chunkIds)));
+  const byId = new Map(rows.map((row) => [row.chunkId, row]));
+  return chunkIds.flatMap((chunkId, index) => {
+    const row = byId.get(chunkId);
+    if (!row) return [];
+    return [toSource({ ...row, score: 1 }, index)];
+  });
+}
+
+async function overviewSources(userId: string, documentId?: string | null) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      chunkId: chunks.id,
+      documentId: documents.id,
+      documentTitle: documents.title,
+      heading: chunks.heading,
+      page: chunks.page,
+      content: chunks.content,
+      flagged: chunks.injectionFlag,
+    })
+    .from(chunks)
+    .innerJoin(documents, eq(chunks.documentId, documents.id))
+    .where(and(readyFilter(userId, documentId), eq(chunks.idx, 0)))
+    .orderBy(documents.title)
+    .limit(8);
+  return rows.map((row, index) =>
+    toSource(
+      {
+        ...row,
+        score: 1,
+      },
+      index,
+    ),
+  );
+}
+
+export async function retrieveForChat(
+  messages: UIMessage[],
+  userId: string,
+  documentId?: string | null,
+): Promise<RetrievalResult> {
+  const latest = userTexts(messages).at(-1) ?? "";
+  if (isOverviewQuestion(latest)) {
+    const started = Date.now();
+    const sources = await overviewSources(userId, documentId);
+    return {
+      sources,
+      embeddingTokens: 0,
+      latencyMs: Date.now() - started,
+      provider: "overview",
+      model: "overview",
+      mode: "overview",
+    };
+  }
+
+  const query = buildRetrievalQuery(messages);
+  const found = await retrieve(query || latest, userId, "hybrid", documentId);
+  if (found.sources.length > 0 || !isFollowUpQuestion(latest)) return found;
+  const prior = await chunksByIds(userId, previousCitationChunkIds(messages), documentId);
+  if (prior.length === 0) return found;
+  return { ...found, sources: prior };
 }

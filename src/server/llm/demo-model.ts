@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { UIMessage } from "ai";
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
@@ -8,6 +9,7 @@ import type {
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
 import type { CitationSource } from "@/entities/source/model/types";
+import { isFollowUpQuestion, isOverviewQuestion, previousSubstantiveQuestion, userTexts } from "@/server/rag/query-context";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
 
 function usageFor(inputText: string, outputText: string): LanguageModelV4Usage {
@@ -23,14 +25,34 @@ function finish(unified: LanguageModelV4FinishReason["unified"]): LanguageModelV
   return { unified, raw: unified };
 }
 
+function promptMessages(prompt: LanguageModelV4CallOptions["prompt"]): UIMessage[] {
+  return prompt.flatMap((message, index) => {
+    if (message.role !== "user") return [];
+    const text = message.content
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n")
+      .trim();
+    return [{ id: String(index), role: "user", parts: [{ type: "text", text }] }];
+  });
+}
+
 function lastUserText(prompt: LanguageModelV4CallOptions["prompt"]) {
-  const message = [...prompt].reverse().find((item) => item.role === "user");
-  if (!message || message.role !== "user") return "";
-  return message.content
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n")
-    .trim();
+  return userTexts(promptMessages(prompt)).at(-1) ?? "";
+}
+
+function demoAnswer(question: string, prompt: LanguageModelV4CallOptions["prompt"], sources: CitationSource[]) {
+  if (isOverviewQuestion(question) && sources.length > 0) {
+    return sources
+      .map((source) => {
+        const sentence = source.content.replace(/\s+/g, " ").trim().slice(0, 180);
+        return `${source.documentTitle}: ${sentence} [${source.n}]`;
+      })
+      .join("\n");
+  }
+  const previous = previousSubstantiveQuestion(promptMessages(prompt));
+  const query = isFollowUpQuestion(question) && previous ? `${previous} ${question}` : question;
+  return composeExtractiveAnswer(query, sources);
 }
 
 function alreadyHandledTool(prompt: LanguageModelV4CallOptions["prompt"]) {
@@ -128,7 +150,7 @@ export function createDemoModel(sources: CitationSource[]): LanguageModelV4 {
 
           const text = alreadyHandledTool(options.prompt)
             ? "Заявка обработана. Статус виден в карточке выше, ничего больше не отправлялось."
-            : composeExtractiveAnswer(question, sources);
+            : demoAnswer(question, options.prompt, sources);
           const id = "answer";
           controller.enqueue({ type: "text-start", id });
           let produced = "";

@@ -212,9 +212,9 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
   );
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Диалог">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4">
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-x-hidden">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden" aria-label="Диалог">
+        <header className="flex h-14 min-w-0 shrink-0 items-center gap-1 border-b border-border px-3 md:gap-2 md:px-4">
           <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{chat.messages.length === 0 ? "Новый чат" : title}</h1>
           <ModelPicker />
           <LlmSettingsButton />
@@ -254,7 +254,7 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
           </div>
         ) : (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
               <ChatThread
                 messages={chat.messages}
                 status={chat.status}
@@ -265,8 +265,8 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
                 addToolApprovalResponse={chat.addToolApprovalResponse}
               />
             </div>
-            <div className="shrink-0 bg-gradient-to-t from-background via-background to-transparent px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
-              <div className="mx-auto w-full max-w-3xl">
+            <div className="min-w-0 shrink-0 bg-gradient-to-t from-background via-background to-transparent px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+              <div className="mx-auto w-full min-w-0 max-w-3xl">
                 {upload.busy ? <UploadBusy className="mb-2" showProgress /> : null}
                 {notice ? <p className="mb-2 text-sm text-muted-foreground">{notice}</p> : null}
                 {composer}

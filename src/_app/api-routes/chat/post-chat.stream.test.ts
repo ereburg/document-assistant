@@ -4,9 +4,9 @@ vi.mock("@/server/rag/retrieve", async () => {
   const actual = await vi.importActual<typeof import("@/server/rag/retrieve")>("@/server/rag/retrieve");
   return {
     ...actual,
-    retrieve: async (...args: Parameters<typeof actual.retrieve>) => {
+    retrieveForChat: async (...args: Parameters<typeof actual.retrieveForChat>) => {
       await new Promise((resolve) => setTimeout(resolve, 1_200));
-      return actual.retrieve(...args);
+      return actual.retrieveForChat(...args);
     },
   };
 });

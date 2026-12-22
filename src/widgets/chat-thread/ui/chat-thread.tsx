@@ -47,14 +47,14 @@ function AnswerBody({
   onOpen: (source: CitationSource) => void;
 }) {
   return (
-    <div className={cn("answer-md text-base leading-[26px] text-foreground [&_p]:my-0 [&_p]:inline", streaming && "stream-caret")}>
+    <div className={cn("answer-md min-w-0 max-w-full text-base leading-[26px] break-words text-foreground [&_p]:my-0 [&_p]:inline", streaming && "stream-caret")}>
       <Streamdown
         components={{
           a: ({ href, children }) => {
             const n = typeof href === "string" && href.startsWith("#cite-") ? Number(href.slice("#cite-".length)) : Number.NaN;
             if (!Number.isFinite(n)) {
               return (
-                <a href={href} className="underline underline-offset-2">
+                <a href={href} className="break-all underline underline-offset-2">
                   {children}
                 </a>
               );
@@ -99,7 +99,7 @@ export function ChatThread({
 }) {
   const busy = status === "submitted" || status === "streaming";
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-7 overflow-x-hidden px-4 py-6 md:px-6">
       {messages.map((message, index) => {
         const text = textOf(message);
         const found = citationsOf(message);
@@ -110,13 +110,13 @@ export function ChatThread({
         const meta = message.metadata;
         if (mine) {
           return (
-            <Appear key={message.id} className="flex justify-end">
-              <div className="max-w-[80%] rounded-[20px] rounded-br-lg bg-user-bubble px-4 py-2.5 text-base leading-[26px] whitespace-pre-wrap">{text}</div>
+            <Appear key={message.id} className="flex min-w-0 justify-end">
+              <div className="max-w-[80%] min-w-0 rounded-[20px] rounded-br-lg bg-user-bubble px-4 py-2.5 text-base leading-[26px] break-words whitespace-pre-wrap">{text}</div>
             </Appear>
           );
         }
         return (
-          <Appear key={message.id}>
+          <Appear key={message.id} className="min-w-0 max-w-full">
             <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
               <span className="flex size-6 items-center justify-center rounded-md bg-brand-soft text-brand-soft-foreground">
                 <FileText className="size-3.5" />
@@ -131,7 +131,7 @@ export function ChatThread({
                 </CollapsibleTrigger>
                 <CollapsibleContent className="mb-3 space-y-1 text-sm text-muted-foreground">
                   {found.map((source) => (
-                    <p key={source.chunkId}>
+                    <p key={source.chunkId} className="break-words">
                       [{source.n}] {source.documentTitle}
                       {source.heading ? ` · ${source.heading}` : ""}
                     </p>
@@ -171,24 +171,24 @@ export function ChatThread({
             {shown.length > 0 ? (
               <div className="mt-4">
                 <p className="mb-2 text-xs text-muted-foreground">Источники · {shown.length}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                   {shown.map((source) => (
                     <button
                       key={source.chunkId}
                       type="button"
                       onClick={() => onOpenSource(source, shown)}
                       className={cn(
-                        "rounded-xl border bg-card px-3 py-2 text-left transition-colors duration-150 hover:border-primary/40",
+                        "w-full min-w-0 max-w-full cursor-pointer rounded-xl border bg-card px-3 py-2 text-left transition-colors duration-150 hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                         active?.chunkId === source.chunkId ? "border-primary" : "border-border",
                       )}
                     >
-                      <span className="flex items-center gap-2 text-sm">
+                      <span className="flex min-w-0 items-center gap-2 text-sm">
                         <span className="cite-mark" data-open={active?.chunkId === source.chunkId}>
                           {source.n}
                         </span>
                         <span className="truncate font-medium">{source.documentTitle}</span>
                       </span>
-                      <span className="mt-1 block truncate text-xs text-muted-foreground">
+                      <span className="mt-1 line-clamp-2 text-xs break-words text-muted-foreground">
                         {source.heading ?? (source.page ? `стр. ${source.page}` : "фрагмент")} · {previewOf(source)}
                       </span>
                     </button>

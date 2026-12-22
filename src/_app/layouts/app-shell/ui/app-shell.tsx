@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider className="h-dvh overflow-hidden">
       <AppSidebar onNewChat={onNewChat} />
-      <SidebarInset className="h-dvh min-h-0 overflow-hidden">
+      <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden">
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 md:hidden">
           <SidebarTrigger aria-label="Открыть меню" />
           <p className="truncate text-sm font-medium">Ассистент</p>
