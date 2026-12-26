@@ -2,7 +2,10 @@ const PAGE_MARKER = /^(?:страница|page)\s+\d+(?:\s*(?:из|of)\s*\d+)?$/
 const ONLY_NUMBER = /^\d{1,4}$/;
 
 export function cleanText(raw: string): string {
-  const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\u00a0/g, " ");
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\u00a0/g, " ");
   const lines = normalized.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trimEnd());
   const kept = lines.filter((line) => {
     const trimmed = line.trim();

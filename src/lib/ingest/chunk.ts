@@ -57,7 +57,10 @@ function piecesFromPage(page: ChunkPage): Piece[] {
   const blocks = page.text.split(/\n{2,}/);
   const pieces: Piece[] = [];
   for (const block of blocks) {
-    const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
+    const lines = block
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
     let paragraph: string[] = [];
     const flushParagraph = () => {
       if (!paragraph.length) return;

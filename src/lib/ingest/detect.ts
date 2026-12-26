@@ -15,7 +15,10 @@ function includesAscii(bytes: Uint8Array, needle: string) {
   return source.includes(needle);
 }
 
-export function detectDocumentKind(bytes: Uint8Array, filename: string): { kind: DocumentKind; mime: string } | null {
+export function detectDocumentKind(
+  bytes: Uint8Array,
+  filename: string,
+): { kind: DocumentKind; mime: string } | null {
   if (bytes.byteLength === 0) return null;
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46])) return { kind: "pdf", mime: MIME.pdf };
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]) && includesAscii(bytes, "word/document.xml")) {
@@ -26,7 +29,7 @@ export function detectDocumentKind(bytes: Uint8Array, filename: string): { kind:
   const sample = bytes.subarray(0, Math.min(bytes.byteLength, 8192));
   if (sample.includes(0)) return null;
   try {
-    new TextDecoder("utf-8", { fatal: true }).decode(sample);
+    new TextDecoder("utf-8", { fatal: true }).decode(sample, { stream: sample.length < bytes.length });
   } catch {
     return null;
   }

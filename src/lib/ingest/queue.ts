@@ -1,0 +1,111 @@
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { chunks, documents, ocrPages } from "@/lib/db/schema";
+import { DEMO_SESSION_ID } from "@/lib/db/constants";
+import { removeUpload, saveUpload } from "./storage";
+
+const due = () =>
+  and(
+    inArray(documents.status, ["uploading", "queued", "parsing", "embedding", "deleting"]),
+    lte(documents.availableAt, sql`now()`),
+  );
+export const lease = sql`now() + interval '3 minutes'`;
+
+type Upload = Pick<typeof documents.$inferInsert, "title" | "mime" | "sessionId"> & { id: string };
+
+export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
+  // Reserve the ID before writing. A crash leaves a recoverable cleanup job.
+  const db = getDb();
+  await db.insert(documents).values({
+    ...row,
+    sizeBytes: bytes.length,
+    status: "uploading",
+    availableAt: lease,
+  });
+  const pending = and(eq(documents.id, row.id), eq(documents.status, "uploading"));
+  try {
+    await saveUpload(row.id, bytes);
+  } catch (error) {
+    await db
+      .update(documents)
+      .set({ status: "deleting", availableAt: sql`now()` })
+      .where(pending);
+    throw error;
+  }
+  const queued = await db
+    .update(documents)
+    .set({ status: "queued", availableAt: sql`now()` })
+    .where(pending);
+  if (!queued.rowCount) {
+    await removeUpload(row.id);
+    throw new Error("Upload expired");
+  }
+}
+
+export async function claimDocument(id?: string) {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(documents)
+      .where(and(due(), id ? eq(documents.id, id) : undefined))
+      .orderBy(asc(documents.availableAt))
+      .limit(1)
+      .for("update", { skipLocked: true });
+    if (!row) return;
+    const deleting = row.status === "deleting" || row.status === "uploading";
+    const exhausted = !deleting && row.attempts >= 3;
+    await tx.delete(ocrPages).where(eq(ocrPages.documentId, row.id));
+    await tx.delete(chunks).where(eq(chunks.documentId, row.id));
+    const claimId = crypto.randomUUID();
+    await tx
+      .update(documents)
+      .set({
+        processedChunks: 0,
+        totalChunks: null,
+        claimId: exhausted ? null : claimId,
+        attempts: row.attempts + (exhausted || deleting ? 0 : 1),
+        status: exhausted ? "failed" : deleting ? "deleting" : "parsing",
+        error: exhausted ? "Обработка прервана несколько раз. Повторите попытку." : null,
+        availableAt: lease,
+      })
+      .where(eq(documents.id, row.id));
+    if (!exhausted) return { ...row, deleting, claimId, attempts: row.attempts + 1 };
+  });
+}
+
+export async function finishDeletion(id: string) {
+  await removeUpload(id);
+  await getDb()
+    .delete(documents)
+    .where(and(eq(documents.id, id), eq(documents.status, "deleting")));
+}
+
+export async function deleteDocument(id: string, sessionId: string) {
+  if (sessionId === DEMO_SESSION_ID) return false;
+  const [removed] = await getDb()
+    .update(documents)
+    .set({ status: "deleting", claimId: null, availableAt: sql`now()` })
+    .where(and(eq(documents.id, id), eq(documents.sessionId, sessionId)))
+    .returning({ id: documents.id });
+  if (!removed) return false;
+  await finishDeletion(id);
+  return true;
+}
+
+export async function retryDocument(id: string, sessionId: string) {
+  if (sessionId === DEMO_SESSION_ID) return false;
+  const result = await getDb()
+    .update(documents)
+    .set({
+      status: "queued",
+      attempts: 0,
+      claimId: null,
+      error: null,
+      availableAt: sql`now()`,
+      processedChunks: 0,
+      totalChunks: null,
+      pageCount: null,
+    })
+    .where(and(eq(documents.id, id), eq(documents.sessionId, sessionId), eq(documents.status, "failed")));
+  return result.rowCount === 1;
+}

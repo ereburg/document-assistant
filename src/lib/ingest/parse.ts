@@ -1,15 +1,25 @@
+import { recognizeScans, type OcrProgress } from "./ocr";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
 import { cleanText } from "./clean";
 import type { DocumentKind } from "./detect";
 import type { ChunkPage } from "./chunk";
 
-export async function parseDocument(bytes: Uint8Array, kind: DocumentKind): Promise<ChunkPage[]> {
+export async function parseDocument(
+  bytes: Uint8Array,
+  kind: DocumentKind,
+  progress?: OcrProgress,
+): Promise<ChunkPage[]> {
   if (kind === "pdf") {
     const pdf = await getDocumentProxy(bytes);
-    const extracted = await extractText(pdf, { mergePages: false });
-    const pages = Array.isArray(extracted.text) ? extracted.text : [extracted.text];
-    return pages.map((text, index) => ({ page: index + 1, text: cleanText(text) })).filter((page) => page.text);
+    try {
+      const extracted = await extractText(pdf, { mergePages: false });
+      const pages = extracted.text.map((text, index) => ({ page: index + 1, text: cleanText(text) }));
+      await recognizeScans(pdf, pages, progress);
+      return pages;
+    } finally {
+      await pdf.loadingTask.destroy();
+    }
   }
 
   if (kind === "docx") {

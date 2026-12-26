@@ -28,8 +28,11 @@ function assertDimensions(vectors: number[][]) {
 }
 
 export function localEmbedding(text: string, dimensions = EMBEDDING_DIMENSIONS): number[] {
-  const vector = new Array<number>(dimensions).fill(0);
-  const tokens = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const vector = Array.from({ length: dimensions }, () => 0);
+  const tokens = text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
   const source = tokens.length > 0 ? tokens : [text];
   for (const token of source) {
     const digest = createHash("sha256").update(token).digest();
@@ -76,12 +79,17 @@ function compatibleProvider(env: Env, modelId: string): EmbeddingProvider {
     model: modelId,
     async embedDocuments(texts) {
       if (texts.length === 0) return { embeddings: [], tokens: 0 };
-      const result = await embedMany({ model: documentModel, values: texts });
+      const result = await embedMany({
+        model: documentModel,
+        values: texts,
+        abortSignal: AbortSignal.timeout(60000),
+        maxRetries: 0,
+      });
       assertDimensions(result.embeddings);
       return { embeddings: result.embeddings, tokens: result.usage.tokens };
     },
     async embedQuery(text) {
-      const result = await embed({ model: queryModel, value: text });
+      const result = await embed({ model: queryModel, value: text, abortSignal: AbortSignal.timeout(30000) });
       assertDimensions([result.embedding]);
       return { embedding: result.embedding, tokens: result.usage.tokens };
     },

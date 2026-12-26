@@ -1,8 +1,8 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, rm, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export function uploadsDir() {
-  return path.join(process.cwd(), "data", "uploads");
+  return process.env.UPLOAD_DIR || path.join(process.cwd(), "data", "uploads");
 }
 
 export function uploadFilePath(id: string) {
@@ -16,4 +16,8 @@ export async function saveUpload(id: string, bytes: Uint8Array) {
 
 export async function readUpload(id: string) {
   return readFile(uploadFilePath(id));
+}
+
+export async function removeUpload(id: string) {
+  await rm(uploadFilePath(id), { force: true });
 }

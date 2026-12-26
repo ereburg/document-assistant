@@ -1,12 +1,12 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { DEMO_SESSION_ID } from "../src/lib/db/constants";
 import { getDb, getPool } from "../src/lib/db/client";
 import { documents } from "../src/lib/db/schema";
 import { detectDocumentKind } from "../src/lib/ingest/detect";
 import { processDocument } from "../src/lib/ingest/process";
-import { saveUpload } from "../src/lib/ingest/storage";
+import { enqueueDocument } from "../src/lib/ingest/queue";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is required");
@@ -21,9 +21,15 @@ for (const name of names) {
   const ready = await db
     .select({ id: documents.id })
     .from(documents)
-    .where(and(eq(documents.sessionId, DEMO_SESSION_ID), eq(documents.title, name), eq(documents.status, "ready")));
+    .where(
+      and(
+        eq(documents.sessionId, DEMO_SESSION_ID),
+        eq(documents.title, name),
+        inArray(documents.status, ["ready", "queued", "parsing", "embedding", "uploading"]),
+      ),
+    );
   if (ready.length > 0) {
-    console.log(`${name}: already ready`);
+    console.log(`${name}: already indexed or pending`);
     continue;
   }
 
@@ -35,17 +41,12 @@ for (const name of names) {
   }
 
   const id = crypto.randomUUID();
-  await saveUpload(id, bytes);
-  await db.insert(documents).values({
-    id,
-    sessionId: DEMO_SESSION_ID,
-    title: name,
-    mime: detected.mime,
-    sizeBytes: bytes.byteLength,
-    status: "queued",
-  });
+  await enqueueDocument({ id, sessionId: DEMO_SESSION_ID, title: name, mime: detected.mime }, bytes);
   await processDocument(id, "seed");
-  const [row] = await db.select({ status: documents.status, error: documents.error }).from(documents).where(eq(documents.id, id));
+  const [row] = await db
+    .select({ status: documents.status, error: documents.error })
+    .from(documents)
+    .where(eq(documents.id, id));
   console.log(`${name}: ${row?.status ?? "missing"}${row?.error ? ` (${row.error})` : ""}`);
 }
 
