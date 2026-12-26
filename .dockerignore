@@ -11,3 +11,7 @@ test-results
 *.md
 !README.md
 npm-debug.log*
+
+.cache
+.agents
+.codex

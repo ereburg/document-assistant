@@ -14,7 +14,7 @@
 ```bash
 cp .env.example .env
 docker compose up --build
-docker compose exec app npm run seed
+docker compose exec app bun run seed
 ```
 
 `seed` кладёт вымышленные правила, тарифы и памятки клиники «Северная» из `eval/docs` в сессию `demo`. Эти файлы видят все анонимные сессии. Если ключа эмбеддингов нет, документы останутся в статусе `failed`, и в логе будет текст ошибки, а не нулевые векторы.
