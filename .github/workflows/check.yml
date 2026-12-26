@@ -7,13 +7,46 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: local_ci
+          POSTGRES_DB: assistant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d assistant_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:local_ci@127.0.0.1:5432/assistant_test
+      EMBEDDING_PROVIDER: local
+      RETRIEVAL_MIN_SIMILARITY: "0.95"
+      LLM_PROVIDER: openai-compatible
+      OPENAI_COMPATIBLE_BASE_URL: http://127.0.0.1:39117/v1
+      OPENAI_COMPATIBLE_API_KEY: local-fixture
+      HISTORY_E2E: "1"
+      LEAD_WEBHOOK_URL: http://127.0.0.1:39117/crm
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run db:migrate
+      - run: TEST_DATABASE_URL="$DATABASE_URL" bun test
+      - run: bun run build
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - name: Verify the production worker and session isolation
+        run: |
+          bun run start -H 127.0.0.1 -p 3197 &
+          trap 'kill "$!"' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3197/api/health
+          node scripts/smoke-reliability.mjs
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3197 bun run test:e2e --grep-invert '@live'
