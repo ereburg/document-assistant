@@ -1,3 +1,4 @@
+import { providersResponse } from "@/lib/contracts";
 import { listProviders } from "@/lib/llm/providers";
 
 export const dynamic = "force-dynamic";
@@ -10,5 +11,5 @@ export function GET() {
     supportsTools: provider.supportsTools,
     supportsUsage: provider.supportsUsage,
   }));
-  return Response.json({ providers });
+  return Response.json(providersResponse.parse({ providers }));
 }

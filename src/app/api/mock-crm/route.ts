@@ -1,13 +1,23 @@
-import { logger } from "@/lib/logger";
+import { z } from "zod";
+import { getDb } from "@/lib/db/client";
+import { mockReceipts } from "@/lib/db/schema";
+import { boundedBody } from "@/lib/body";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { name?: unknown; contact?: unknown; summary?: unknown } | null;
-  if (!body || typeof body.name !== "string" || typeof body.contact !== "string" || typeof body.summary !== "string") {
+  const operationKey = request.headers.get("idempotency-key");
+  const body = await boundedBody(request, 65536)
+    .then((response) => response.json())
+    .catch(() => null);
+  const schema = z.object({ name: z.string(), contact: z.string(), summary: z.string() });
+  if (!operationKey || !/^[a-f0-9]{64}$/.test(operationKey) || !schema.safeParse(body).success) {
     return Response.json({ ok: false }, { status: 400 });
   }
-  const id = crypto.randomUUID();
-  logger.info({ crm: "bitrix24-mock", id, name: body.name }, "mock crm accepted lead");
-  return Response.json({ ok: true, crm: "bitrix24-mock", id });
+  const [receipt] = await getDb()
+    .insert(mockReceipts)
+    .values({ operationKey })
+    .onConflictDoUpdate({ target: mockReceipts.operationKey, set: { operationKey } })
+    .returning({ id: mockReceipts.id });
+  return Response.json({ ok: true, crm: "bitrix24-mock", id: receipt.id });
 }

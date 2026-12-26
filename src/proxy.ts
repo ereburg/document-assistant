@@ -1,3 +1,4 @@
+import { newSession, sessionOwner } from "@/lib/session-token";
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/db/constants";
 
@@ -6,21 +7,19 @@ export function proxy(request: NextRequest) {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
 
-  let sessionId = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!sessionId) {
-    sessionId = crypto.randomUUID();
-  }
-  requestHeaders.set("x-session-id", sessionId);
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+  const token = sessionOwner(cookie) ? cookie! : newSession();
+  requestHeaders.set("x-session-token", token);
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
   response.headers.set("x-request-id", requestId);
 
-  if (!request.cookies.get(SESSION_COOKIE)) {
+  if (cookie !== token) {
     response.cookies.set({
       name: SESSION_COOKIE,
-      value: sessionId,
+      value: token,
       httpOnly: true,
       sameSite: "lax",
       path: "/",

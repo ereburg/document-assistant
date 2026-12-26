@@ -12,7 +12,9 @@ export class DailyLimitError extends Error {
   readonly limit: number;
 
   constructor(spent: number, limit: number) {
-    super(`Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`);
+    super(
+      `Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`,
+    );
     this.spent = spent;
     this.limit = limit;
     this.name = "DailyLimitError";
@@ -29,7 +31,9 @@ export async function spendRub(sessionId: string, scope: "today" | "all") {
     scope === "today"
       ? sql`session_id = ${sessionId} and (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`
       : sql`session_id = ${sessionId}`;
-  const result = await getDb().execute(sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where ${where}`);
+  const result = await getDb().execute(
+    sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where ${where}`,
+  );
   return amountOf(result);
 }
 
@@ -51,7 +55,9 @@ export async function recordUsage(entry: {
   requestId: string;
 }) {
   const price = costRub(entry);
-  await getDb().insert(usageLogs).values({ ...entry, costRub: price });
+  await getDb()
+    .insert(usageLogs)
+    .values({ ...entry, costRub: price });
   return price;
 }
 
@@ -62,41 +68,38 @@ export type UsageBreakdown = {
 };
 
 export async function usageSummary(sessionId: string) {
-  const env = getEnv();
-  const db = getDb();
-  const today = await spendRub(sessionId, "today");
-  const total = await spendRub(sessionId, "all");
-  const byProvider = rowsOf(
-    await db.execute(sql`
-      select provider as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests
-      from usage_logs
-      where session_id = ${sessionId}
-      group by provider
-      order by cost desc
-    `),
+  // Both breakdowns and totals use the same snapshot and Moscow date.
+  const rows = rowsOf(
+    await getDb().execute(sql`
+    with entries as (
+      select provider, kind, cost_rub,
+        (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date as today
+      from usage_logs where session_id = ${sessionId}
+    )
+    select provider, kind, sum(cost_rub)::float8 as cost, count(*)::int as requests,
+      coalesce(sum(cost_rub) filter (where today), 0)::float8 as daily,
+      (count(*) filter (where today))::int as daily_requests
+    from entries group by grouping sets ((provider), (kind), ())
+    order by cost desc
+  `),
   );
-  const byKind = rowsOf(
-    await db.execute(sql`
-      select kind as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests
-      from usage_logs
-      where session_id = ${sessionId}
-      group by kind
-      order by cost desc
-    `),
-  );
+  const totals = rows.find((row) => row.provider === null && row.kind === null);
+  function breakdown(column: "kind" | "provider", today = false): UsageBreakdown[] {
+    return rows
+      .filter((row) => row[column] != null && (!today || Number(row.daily_requests) > 0))
+      .map((row) => ({
+        key: String(row[column]),
+        costRub: Number(today ? row.daily : row.cost),
+        requests: Number(today ? row.daily_requests : row.requests),
+      }))
+      .sort((a, b) => b.costRub - a.costRub || a.key.localeCompare(b.key));
+  }
   return {
-    today,
-    total,
-    limit: env.DAILY_LIMIT_RUB,
-    byProvider: byProvider.map(mapBreakdown),
-    byKind: byKind.map(mapBreakdown),
-  };
-}
-
-function mapBreakdown(row: Record<string, unknown>): UsageBreakdown {
-  return {
-    key: String(row.key),
-    costRub: Number(row.cost ?? 0),
-    requests: Number(row.requests ?? 0),
+    today: Number(totals?.daily ?? 0),
+    total: Number(totals?.cost ?? 0),
+    limit: getEnv().DAILY_LIMIT_RUB,
+    byProvider: breakdown("provider"),
+    byKind: breakdown("kind"),
+    todayBreakdown: { byProvider: breakdown("provider", true), byKind: breakdown("kind", true) },
   };
 }

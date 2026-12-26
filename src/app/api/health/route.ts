@@ -20,10 +20,7 @@ export async function GET(request: Request) {
       return Response.json({ ok: true, database: "up", vector: true });
     } catch (error) {
       logger.error({ err: error }, "health check failed");
-      return Response.json(
-        { ok: false, database: "down", vector: false },
-        { status: 503 },
-      );
+      return Response.json({ ok: false, database: "down", vector: false }, { status: 503 });
     }
   });
 }

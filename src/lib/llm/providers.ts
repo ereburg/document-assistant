@@ -85,7 +85,8 @@ async function gigachatAccessToken(env: Env) {
 
 function buildModel(id: ProviderId, env: Env): ChatModel {
   if (id === "yandex") {
-    if (!env.YANDEX_API_KEY || !env.YANDEX_FOLDER_ID) throw new Error("YandexGPT не настроен: нужны YANDEX_API_KEY и YANDEX_FOLDER_ID");
+    if (!env.YANDEX_API_KEY || !env.YANDEX_FOLDER_ID)
+      throw new Error("YandexGPT не настроен: нужны YANDEX_API_KEY и YANDEX_FOLDER_ID");
     const provider = createOpenAICompatible({
       name: "yandex",
       baseURL: "https://llm.api.cloud.yandex.net/v1",
@@ -96,7 +97,13 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
       },
     });
     const modelId = `gpt://${env.YANDEX_FOLDER_ID}/${env.YANDEX_MODEL}`;
-    return { providerId: id, modelId, model: provider.languageModel(modelId), supportsTools: true, supportsUsage: true };
+    return {
+      providerId: id,
+      modelId,
+      model: provider.languageModel(modelId),
+      supportsTools: true,
+      supportsUsage: true,
+    };
   }
 
   if (id === "gigachat") {
@@ -116,7 +123,9 @@ function buildModel(id: ProviderId, env: Env): ChatModel {
 
   if (id === "openai-compatible") {
     if (!env.OPENAI_COMPATIBLE_API_KEY || !env.OPENAI_COMPATIBLE_BASE_URL) {
-      throw new Error("OpenAI-compatible не настроен: нужны OPENAI_COMPATIBLE_BASE_URL и OPENAI_COMPATIBLE_API_KEY");
+      throw new Error(
+        "OpenAI-compatible не настроен: нужны OPENAI_COMPATIBLE_BASE_URL и OPENAI_COMPATIBLE_API_KEY",
+      );
     }
     const provider = createOpenAICompatible({
       name: "openai-compatible",
@@ -153,12 +162,15 @@ export function resolveChatModel(requested?: string | null): ChatModel {
   if (explicit !== "auto") {
     if (!providerIds.includes(explicit as ProviderId)) throw new Error("Неизвестный провайдер");
     const selected = info.find((item) => item.id === explicit);
-    if (!selected?.configured) throw new Error(`Провайдер ${explicit} не настроен. Ключи задаются только в .env на сервере.`);
+    if (!selected?.configured)
+      throw new Error(`Провайдер ${explicit} не настроен. Ключи задаются только в .env на сервере.`);
     return buildModel(selected.id, env);
   }
   const fallback = info.find((item) => item.id !== "ollama" && item.configured);
   if (!fallback) {
-    throw new Error("Ни один провайдер не настроен. Добавьте ключ Yandex, GigaChat или OpenAI-compatible в .env.");
+    throw new Error(
+      "Ни один провайдер не настроен. Добавьте ключ Yandex, GigaChat или OpenAI-compatible в .env.",
+    );
   }
   return buildModel(fallback.id, env);
 }
