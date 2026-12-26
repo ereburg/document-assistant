@@ -29,8 +29,12 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(sessionId: string) {
-  return and(inArray(documents.sessionId, [sessionId, DEMO_SESSION_ID]), eq(documents.status, "ready"));
+function readyFilter(sessionId: string, ids?: string[]) {
+  return and(
+    ids ? inArray(documents.id, ids) : undefined,
+    inArray(documents.sessionId, [sessionId, DEMO_SESSION_ID]),
+    eq(documents.status, "ready"),
+  );
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -47,11 +51,12 @@ function toSource(hit: Hit, index: number): CitationSource {
   };
 }
 
-export async function retrieve(question: string, sessionId: string, mode: RetrieveMode = "hybrid"): Promise<RetrievalResult> {
+export async function compareSearch(question: string, sessionId: string, includeText = true, ids?: string[]) {
   const env = getEnv();
   const embedder = getEmbeddingProvider();
-  const started = Date.now();
+  const started = performance.now();
   const embedded = await embedder.embedQuery(question);
+  const embeddedAt = performance.now();
   const similarity = sql<number>`1 - (${cosineDistance(chunks.embedding, embedded.embedding)})`;
   const db = getDb();
   const vectorRows = await db
@@ -67,14 +72,17 @@ export async function retrieve(question: string, sessionId: string, mode: Retrie
     })
     .from(chunks)
     .innerJoin(documents, eq(chunks.documentId, documents.id))
-    .where(and(readyFilter(sessionId), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
+    .where(and(readyFilter(sessionId, ids), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
     .orderBy(desc(similarity))
     .limit(env.RETRIEVAL_TOP_K);
 
   const vectorHits: Hit[] = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
+  const vectorAt = performance.now();
+  let textMs = 0;
   let hits = vectorHits;
+  let textHits: Hit[] = [];
 
-  if (mode === "hybrid") {
+  if (includeText) {
     const tsQuery = sql`plainto_tsquery('russian', ${question})`;
     const textRank = sql<number>`ts_rank(${chunks.tsv}, ${tsQuery})`;
     const textRows = await db
@@ -90,21 +98,44 @@ export async function retrieve(question: string, sessionId: string, mode: Retrie
       })
       .from(chunks)
       .innerJoin(documents, eq(chunks.documentId, documents.id))
-      .where(and(readyFilter(sessionId), sql`${chunks.tsv} @@ ${tsQuery}`))
+      .where(and(readyFilter(sessionId, ids), sql`${chunks.tsv} @@ ${tsQuery}`))
       .orderBy(desc(textRank))
       .limit(env.RETRIEVAL_TOP_K);
+    textHits = textRows.map((row) => ({ ...row, score: Number(row.score) }));
+    textMs = performance.now() - vectorAt;
     const fused = reciprocalRankFusion(
-      [vectorHits, textRows].map((leg) => leg.map((row) => ({ id: row.chunkId, item: { ...row, score: Number(row.score) } }))),
+      [vectorHits, textHits].map((leg) =>
+        leg.map((row) => ({ id: row.chunkId, item: { ...row, score: Number(row.score) } })),
+      ),
     );
     hits = fused.slice(0, env.RETRIEVAL_TOP_K).map((entry) => ({ ...entry.item, score: entry.score }));
   }
 
+  const end = performance.now();
   return {
-    sources: hits.map(toSource),
+    vector: vectorHits.map(toSource),
+    fts: textHits.map(toSource),
+    hybrid: hits.map(toSource),
+    ms: { vector: vectorAt - started, fts: textMs, hybrid: end - started, embedding: embeddedAt - started },
     embeddingTokens: embedded.tokens,
-    latencyMs: Date.now() - started,
     provider: embedder.id,
     model: embedder.model,
+  };
+}
+
+export async function retrieve(
+  question: string,
+  sessionId: string,
+  mode: RetrieveMode = "hybrid",
+  ids?: string[],
+): Promise<RetrievalResult> {
+  const result = await compareSearch(question, sessionId, mode === "hybrid", ids);
+  return {
+    sources: result[mode],
+    embeddingTokens: result.embeddingTokens,
+    latencyMs: Math.round(result.ms[mode]),
+    provider: result.provider,
+    model: result.model,
     mode,
   };
 }

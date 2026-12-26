@@ -13,6 +13,7 @@ export type CitationSource = {
 };
 
 export type ChatMetadata = {
+  documentIds?: string[];
   provider?: string;
   model?: string;
   inputTokens?: number;
@@ -20,8 +21,10 @@ export type ChatMetadata = {
   costRub?: number;
   latencyMs?: number;
   retrievalMs?: number;
+  firstTokenMs?: number;
   usageMissing?: boolean;
   aborted?: boolean;
+  missingSources?: number[];
   toolsUnavailable?: boolean;
 };
 
