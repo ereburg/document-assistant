@@ -1,11 +1,15 @@
+import type { OcrLayer } from "../contracts";
+import type { ChatMetadata, ChatUIMessage } from "../rag/types";
 import {
   boolean,
   customType,
   doublePrecision,
   index,
   integer,
+  uniqueIndex,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -29,10 +33,30 @@ export const documents = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     status: text("status").notNull(),
     error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+    claimId: uuid("claim_id"),
     pageCount: integer("page_count"),
+    processedChunks: integer("processed_chunks").notNull().default(0),
+    totalChunks: integer("total_chunks"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("documents_session_created_idx").on(table.sessionId, table.createdAt)],
+  (table) => [
+    index("documents_queue_idx").on(table.status, table.availableAt),
+    index("documents_session_created_idx").on(table.sessionId, table.createdAt),
+  ],
+);
+
+export const ocrPages = pgTable(
+  "ocr_pages",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    page: integer("page").notNull(),
+    layer: jsonb("layer").$type<OcrLayer>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.documentId, table.page] })],
 );
 
 export const chunks = pgTable(
@@ -62,6 +86,7 @@ export const chats = pgTable(
   "chats",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     externalId: text("external_id").notNull(),
     sessionId: text("session_id").notNull(),
     title: text("title").notNull(),
@@ -69,7 +94,7 @@ export const chats = pgTable(
   },
   (table) => [
     index("chats_session_created_idx").on(table.sessionId, table.createdAt),
-    index("chats_session_external_idx").on(table.sessionId, table.externalId),
+    uniqueIndex("chats_owner_key").on(table.sessionId, table.externalId),
   ],
 );
 
@@ -81,10 +106,18 @@ export const messages = pgTable(
       .notNull()
       .references(() => chats.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
-    parts: jsonb("parts").notNull(),
+    position: integer("position").notNull(),
+    clientId: text("client_id").notNull(),
+    metadata: jsonb("metadata").$type<ChatMetadata>(),
+    citedRanks: jsonb("cited_ranks").$type<number[]>().notNull().default([]),
+    parts: jsonb("parts").$type<ChatUIMessage["parts"]>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("messages_chat_created_idx").on(table.chatId, table.createdAt)],
+  (table) => [
+    index("messages_chat_created_idx").on(table.chatId, table.createdAt),
+    uniqueIndex("messages_chat_position").on(table.chatId, table.position),
+    uniqueIndex("messages_chat_client_id").on(table.chatId, table.clientId),
+  ],
 );
 
 export const messageCitations = pgTable(
@@ -108,6 +141,7 @@ export const leads = pgTable("leads", {
   name: text("name").notNull(),
   contact: text("contact").notNull(),
   summary: text("summary").notNull(),
+  operationKey: text("operation_key").unique(),
   webhookStatus: text("webhook_status").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -129,3 +163,8 @@ export const usageLogs = pgTable(
   },
   (table) => [index("usage_logs_session_created_idx").on(table.sessionId, table.createdAt)],
 );
+
+export const mockReceipts = pgTable("mock_receipts", {
+  operationKey: text("operation_key").primaryKey(),
+  id: uuid("id").defaultRandom().notNull(),
+});
