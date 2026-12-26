@@ -25,3 +25,6 @@
 {"question":"Есть ли у клиники парковка для пациентов?","answered":false}
 {"question":"Делают ли в клинике МРТ головного мозга?","answered":false}
 {"question":"Клиника закрыта 1 января?","answered":false}
+{"question":"До скольких сейчас можно забронировать визит к доктору?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"до 20:00"}
+{"question":"В котором часу закрывалась запись в 2022 году?","answered":true,"document":"archive.md","phrase":"17:00"}
+{"question":"За сколько дней получу дубликат карты?","answered":true,"document":"pravila-kliniki-severnaya.md","phrase":"за 3 рабочих дня"}
