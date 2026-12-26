@@ -15,7 +15,7 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(themeEvent, onChange);
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ label = false }: { label?: boolean } = {}) {
   const dark = useSyncExternalStore(subscribe, currentDark, () => false);
 
   function toggle() {
@@ -26,8 +26,15 @@ export function ThemeToggle() {
   }
 
   return (
-    <Button type="button" variant="ghost" size="icon" onClick={toggle} aria-label={dark ? "Светлая тема" : "Тёмная тема"}>
+    <Button
+      type="button"
+      variant="ghost"
+      size={label ? "default" : "icon"}
+      onClick={toggle}
+      aria-label={dark ? "Светлая тема" : "Тёмная тема"}
+    >
       {dark ? <Sun /> : <Moon />}
+      {label && (dark ? "Светлая тема" : "Тёмная тема")}
     </Button>
   );
 }
