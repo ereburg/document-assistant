@@ -1,129 +1,144 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CalendarDays, Layers, Info } from "lucide-react";
+import { useState } from "react";
+import type { z } from "zod";
+import { usageResponse } from "@/lib/contracts";
+import { money, percent } from "@/lib/display";
+import { ResourceError } from "./resource-error";
+import { useResource } from "./use-resource";
+import { Button } from "./ui/button";
+import { Progress } from "./ui/progress";
+import { Skeleton } from "./ui/skeleton";
 
-type Breakdown = { key: string; costRub: number; requests: number };
+type Summary = z.infer<typeof usageResponse>;
+const kinds: Record<string, string> = { chat: "Ответы", embed: "Индексация и поиск", tool: "Заявки" };
 
-type Summary = {
-  today: number;
+function Bars({
+  title,
+  rows,
+  total,
+  labels,
+}: {
+  title: string;
+  rows: Summary["byKind"];
   total: number;
-  limit: number;
-  byProvider: Breakdown[];
-  byKind: Breakdown[];
-};
-
-const kindLabel: Record<string, string> = {
-  chat: "ответы",
-  embed: "эмбеддинги",
-  tool: "заявки",
-};
-
-function money(value: number) {
-  return `${value.toFixed(2)} ₽`;
+  labels?: Record<string, string>;
+}) {
+  return (
+    <section className="min-w-0">
+      <h3 className="text-[19px]">{title}</h3>
+      <ul className="text-sm">
+        {rows.map((row) => (
+          <li key={row.key} className="cost-row">
+            <div className="flex flex-wrap items-baseline justify-between gap-1">
+              <span className="wrap-anywhere">{labels?.[row.key] ?? row.key}</span>
+              <span className="mr-auto text-xs text-muted-foreground">
+                · {row.requests}
+                <span className="sr-only"> запросов</span>
+              </span>
+              <strong>{money(row.costRub)}</strong>
+            </div>
+            <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: percent(row.costRub, total) + "%" }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
-function Bars({ rows }: { rows: Breakdown[] }) {
-  const max = Math.max(...rows.map((row) => row.costRub), 0.0001);
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Пока нет записей.</p>;
+function SummaryView({ data }: { data: Summary }) {
+  const [daily, setDaily] = useState(true);
+  const rows = daily ? data.todayBreakdown : data;
+  const total = daily ? data.today : data.total;
+  const remaining = data.limit - data.today;
   return (
-    <ul className="flex flex-col gap-3">
-      {rows.map((row) => (
-        <li key={row.key} className="flex flex-col gap-1">
-          <div className="flex min-w-0 justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{kindLabel[row.key] ?? row.key}</span>
-            <span className="shrink-0 text-muted-foreground">
-              {money(row.costRub)} · {row.requests}
+    <>
+      <div className="budget">
+        <section>
+          <h2>
+            <CalendarDays size={17} />
+            Сегодня
+          </h2>
+          <p className="amount">{money(data.today)}</p>
+          <Progress
+            aria-label="Дневной лимит"
+            aria-valuetext={money(data.today) + " из " + money(data.limit)}
+            value={percent(data.today, data.limit)}
+          />
+          <div className="mt-3 flex flex-wrap justify-between gap-1">
+            <span className={remaining > 0 ? undefined : "text-destructive"}>
+              {remaining > 0
+                ? "Осталось " + money(remaining)
+                : remaining === 0
+                  ? "Лимит исчерпан"
+                  : "Лимит превышен на " + money(-remaining)}
             </span>
+            <span>Лимит {money(data.limit)}</span>
           </div>
-          <Progress value={Math.max(4, (row.costRub / max) * 100)} />
-        </li>
-      ))}
-    </ul>
+        </section>
+        <section>
+          <h2>
+            <Layers size={17} />
+            За всё время
+          </h2>
+          <p className="amount">{money(data.total)}</p>
+          <p>Запросов — {data.byProvider.reduce((sum, item) => sum + item.requests, 0)}</p>
+        </section>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[19px]">Детализация</h2>
+        <div role="group" aria-label="Период детализации" className="period flex rounded-xl bg-muted p-1">
+          {[true, false].map((day) => (
+            <Button
+              key={String(day)}
+              size="sm"
+              variant="ghost"
+              aria-pressed={daily === day}
+              onClick={() => setDaily(day)}
+            >
+              {day ? "Сегодня" : "За всё время"}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div aria-live="polite" className="breakdown grid md:grid-cols-2">
+        {rows.byProvider.length ? (
+          <>
+            <Bars title="По провайдерам" rows={rows.byProvider} total={total} />
+            <Bars title="По типу запроса" rows={rows.byKind} labels={kinds} total={total} />
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">За этот период запросов не было.</p>
+        )}
+      </div>
+    </>
   );
 }
 
 export function ExpensesBoard() {
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    void fetch("/api/usage")
-      .then((response) => {
-        if (!response.ok) throw new Error("usage");
-        return response.json() as Promise<Summary>;
-      })
-      .then(setSummary)
-      .catch(() => setFailed(true));
-  }, []);
-
-  if (failed) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Расходы</AlertTitle>
-        <AlertDescription>Не удалось прочитать журнал расходов. Проверьте подключение к базе.</AlertDescription>
-      </Alert>
-    );
-  }
-  if (!summary) {
-    return (
-      <div className="flex flex-col gap-3" aria-busy="true">
-        <span className="sr-only">Считаю расходы…</span>
-        <Skeleton className="h-10 w-48" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-        </div>
-      </div>
-    );
-  }
-
+  const { data, error, refresh } = useResource("/api/usage", usageResponse, "Не удалось загрузить расходы");
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl tracking-tight">Расходы</h1>
-        <p className="text-sm text-muted-foreground">Оценка по таблице в коде, не счёт провайдера. День считается по Europe/Moscow.</p>
-      </header>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardDescription>Сегодня</CardDescription>
-            <CardTitle className="text-2xl">{money(summary.today)}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>За всё время</CardDescription>
-            <CardTitle className="text-2xl">{money(summary.total)}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Лимит на день</CardDescription>
-            <CardTitle className="text-2xl">{money(summary.limit)}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-serif text-xl">По провайдерам</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Bars rows={summary.byProvider} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-serif text-xl">По типу запроса</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Bars rows={summary.byKind} />
-        </CardContent>
-      </Card>
+    <div className="costs flex flex-col gap-6 tabular-nums">
+      <h1>Расходы</h1>
+      {error && <ResourceError message={error} retry={refresh} />}
+      {!data && !error && (
+        <div role="status" className="space-y-4">
+          <span className="sr-only">Считаю расходы</span>
+          <Skeleton className="h-40" />
+          <Skeleton className="h-56" />
+        </div>
+      )}
+      {data && <SummaryView data={data} />}
+      <p className="flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted-foreground">
+        <Info size={16} className="shrink-0" />
+        Расходы рассчитаны по тарифам приложения. Дневной лимит обновляется в полночь по Москве.
+      </p>
     </div>
   );
 }

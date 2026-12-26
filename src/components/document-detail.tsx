@@ -1,108 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { useSyncExternalStore } from "react";
+import { DocumentReader } from "./document-reader";
+import { DocumentStatus, DocumentProgress } from "./document-status";
+import { useResource } from "./use-resource";
+import { ResourceError } from "./resource-error";
+import { fileInfo, pending } from "@/lib/display";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type ChunkRow = {
-  id: string;
-  idx: number;
-  content: string;
-  heading: string | null;
-  page: number | null;
-  tokenCount: number;
-};
+import type { z } from "zod";
+import { documentDetail } from "@/lib/contracts";
 
-type Payload = {
-  document: {
-    id: string;
-    title: string;
-    status: string;
-    error: string | null;
-  };
-  chunks: ChunkRow[];
-};
+type Payload = z.infer<typeof documentDetail>;
 
-function badgeVariant(status: string): "default" | "destructive" | "secondary" {
-  if (status === "ready") return "default";
-  if (status === "failed") return "destructive";
-  return "secondary";
+const indexing = (data: Payload) => pending(data.document);
+
+function onFragmentChange(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
 }
 
 export function DocumentDetail({ id }: { id: string }) {
-  const [payload, setPayload] = useState<Payload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const fragment = useSyncExternalStore(
+    onFragmentChange,
+    () => location.hash.slice(1),
+    () => "",
+  );
+  const {
+    data: payload,
+    error,
+    refresh,
+  } = useResource(`/api/documents/${id}`, documentDetail, "Не удалось открыть документ", indexing);
+  const ready = payload?.document.status === "ready";
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      const response = await fetch(`/api/documents/${id}`, { cache: "no-store" });
-      if (!response.ok) {
-        if (!cancelled) setError("Документ не найден");
-        return;
-      }
-      const body = (await response.json()) as Payload;
-      if (!cancelled) setPayload(body);
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (error) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
-    );
+  if (
+    payload &&
+    ((ready && payload.chunks.length) ||
+      (payload.document.originalPdf && payload.document.pageCount && payload.document.status === "failed"))
+  ) {
+    return <DocumentReader key={id + fragment} data={payload} fragment={fragment} refresh={refresh} />;
   }
-  if (!payload) return <Skeleton className="h-40" />;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <Button asChild variant="link" className="h-auto w-fit px-0">
-          <Link href="/documents">Все документы</Link>
-        </Button>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-4xl tracking-tight">{payload.document.title}</h1>
-          <Badge variant={badgeVariant(payload.document.status)}>{payload.document.status}</Badge>
+    <div className="page-wrap flex flex-col gap-6">
+      <Button asChild variant="link" className="h-auto w-fit px-0">
+        <Link href="/documents">Все документы</Link>
+      </Button>
+      {error && <ResourceError message={error} retry={refresh} />}
+      {!payload && !error && (
+        <div role="status">
+          <span className="sr-only">Открываю документ</span>
+          <Skeleton className="h-40" />
         </div>
-        {payload.document.error ? <p className="text-sm text-destructive">{payload.document.error}</p> : null}
-      </div>
-      {payload.chunks.length === 0 ? (
+      )}
+      {payload && (
+        <header className="space-y-3">
+          <h1 className="text-2xl tracking-tight wrap-anywhere sm:text-4xl">{payload.document.title}</h1>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <DocumentStatus row={payload.document} />
+            {fileInfo(payload.document.mime, payload.document.pageCount)}
+          </div>
+          <DocumentProgress row={payload.document} refresh={refresh} />
+        </header>
+      )}
+      {ready && (
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>Фрагментов пока нет</EmptyTitle>
-            <EmptyDescription>Если статус ещё не «ready», вернитесь к списку: он обновляется сам.</EmptyDescription>
+            <EmptyDescription>
+              {fragment.startsWith("chunk-")
+                ? "Фрагмент по ссылке больше недоступен."
+                : "В документе нет доступного текста."}
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : (
-        <ol className="flex flex-col gap-3">
-          {payload.chunks.map((chunk) => (
-            <li key={chunk.id}>
-              <Card className="py-4">
-                <CardHeader className="px-5">
-                  <CardDescription>
-                    Фрагмент {chunk.idx + 1}
-                    {chunk.page ? ` · стр. ${chunk.page}` : ""}
-                    {chunk.heading ? ` · ${chunk.heading}` : ""}
-                    {` · ~${chunk.tokenCount} ток.`}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="px-5">
-                  <p className="whitespace-pre-wrap text-sm leading-6">{chunk.content}</p>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ol>
       )}
     </div>
   );
