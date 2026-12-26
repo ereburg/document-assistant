@@ -4,7 +4,10 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
 
 export default defineConfig({
   testDir: "e2e",
-  snapshotPathTemplate: "{testDir}/snapshots/{testFilePath}/{arg}{ext}",
+  snapshotPathTemplate:
+    process.platform === "linux"
+      ? "{testDir}/snapshots/linux/{testFilePath}/{arg}{ext}"
+      : "{testDir}/snapshots/{testFilePath}/{arg}{ext}",
   expect: { toHaveScreenshot: { animations: "disabled", maxDiffPixelRatio: 0.012 } },
   timeout: 90_000,
   use: {

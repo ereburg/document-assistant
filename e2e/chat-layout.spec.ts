@@ -163,12 +163,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     await fixture(page);
     await expect(page.getByRole("textbox")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot("welcome-" + colorScheme + ".png");
+    await expect.soft(page).toHaveScreenshot("welcome-" + colorScheme + ".png");
     await page.getByRole("button", { name: /До которого/ }).click();
     await page.getByRole("button", { name: /Источник \[1\]/ }).click();
     const source = page.getByRole("complementary", { name: "Источник [1]" });
     await expect(source).toHaveCSS("animation-name", "none");
-    await expect(page).toHaveScreenshot("source-" + colorScheme + ".png");
+    await expect.soft(page).toHaveScreenshot("source-" + colorScheme + ".png");
   });
 }
 

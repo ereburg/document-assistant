@@ -314,7 +314,7 @@ for (const width of [390, 1500]) {
           await expect(page.getByRole("button", { name: "Отмена записи", exact: true })).toBeVisible();
         await fits(page);
         await page.evaluate(() => document.fonts.ready);
-        await expect(page).toHaveScreenshot(`${name}-${width}-${colorScheme}.png`);
+        await expect.soft(page).toHaveScreenshot(`${name}-${width}-${colorScheme}.png`);
       }
     });
   }

@@ -50,3 +50,14 @@ jobs:
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3197/api/health
           node scripts/smoke-reliability.mjs
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3197 bun run test:e2e --grep-invert '@live'
+      - name: Save Chromium screenshot failures for review
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-linux
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-diff.png
+            e2e/snapshots/linux/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3
