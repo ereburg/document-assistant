@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     "pg",
     "mammoth",
     "unpdf",
+    "@napi-rs/canvas",
+    "tesseract.js",
     "@electric-sql/pglite",
     "@electric-sql/pglite-pgvector",
   ],
@@ -22,6 +24,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./eval/docs/**/*",
+      "./node_modules/@tesseract.js-data/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/tesseract.js/**/*",
       "./drizzle/**/*",
       "./node_modules/@electric-sql/pglite/dist/**/*",
       "./node_modules/@electric-sql/pglite-pgvector/dist/**/*",

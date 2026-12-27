@@ -1,6 +1,7 @@
 import "server-only";
 
 import { extractText, getDocumentProxy } from "unpdf";
+import { recognizeScans, type OcrProgress } from "./ocr";
 import { cleanText } from "./clean";
 import { docxToText } from "./docx-text";
 import type { DocumentKind } from "./detect";
@@ -15,7 +16,11 @@ export function assertExtractedSize(pages: number, chars: number) {
     throw new Error("В файле слишком много текста. Сократите документ и загрузите снова.");
 }
 
-export async function parseDocument(bytes: Uint8Array, kind: DocumentKind): Promise<ChunkPage[]> {
+export async function parseDocument(
+  bytes: Uint8Array,
+  kind: DocumentKind,
+  progress?: OcrProgress,
+): Promise<ChunkPage[]> {
   if (kind === "pdf") {
     const pdf = await getDocumentProxy(bytes);
     try {
@@ -23,16 +28,15 @@ export async function parseDocument(bytes: Uint8Array, kind: DocumentKind): Prom
       const pageNumbers = Array.from({ length: pdf.numPages }, (_, index) => index + 1);
       const extracted = await extractText(pdf, { mergePages: false, pages: pageNumbers });
       const pages = Array.isArray(extracted.text) ? extracted.text : [extracted.text];
-      const cleaned = pages
-        .map((text, index) => ({ page: index + 1, text: cleanText(text) }))
-        .filter((page) => page.text);
+      const cleaned = pages.map((text, index) => ({ page: index + 1, text: cleanText(text) }));
+      await recognizeScans(pdf, cleaned, progress);
       assertExtractedSize(
         pdf.numPages,
         cleaned.reduce((sum, page) => sum + page.text.length, 0),
       );
       return cleaned;
     } finally {
-      await (pdf as { destroy?: () => Promise<void> }).destroy?.();
+      await pdf.loadingTask.destroy();
     }
   }
 

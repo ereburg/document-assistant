@@ -1,3 +1,8 @@
+import { GET as original } from "./original";
+import { GET as ocr } from "./ocr";
+import { enqueueDocument, claimDocument, deleteDocument as removeQueued } from "@/server/ingest/queue";
+import { processDocument } from "@/server/ingest/process";
+import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { DELETE as deleteDocument } from "./delete-document";
@@ -9,7 +14,7 @@ import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { DEMO_USER_ID } from "@/server/db/constants";
-import { chats, documents, user } from "@/server/db/schema";
+import { chats, documents, user, ocrPages } from "@/server/db/schema";
 import { getAuth } from "@/server/auth/auth";
 import { cleanupExpiredDemoUsers } from "@/server/auth/demo-user";
 import { resetEnvCache } from "@/server/config/env";
@@ -50,6 +55,51 @@ describe("temporary demo accounts", () => {
     resetEnvCache();
   });
 
+  it("isolates PDF and OCR by owner, recovers expired work and invalidates claims on deletion", async () => {
+    const a = await loginDemo("203.0.113.91"),
+      b = await loginDemo("203.0.113.92"),
+      id = crypto.randomUUID();
+    const db = getDb();
+    await db.insert(documents).values({
+      id,
+      userId: a.userId,
+      title: "private.pdf",
+      mime: "application/pdf",
+      sizeBytes: 4,
+      status: "ready",
+    });
+    await saveUpload(id, new TextEncoder().encode("%PDF"));
+    await db
+      .insert(ocrPages)
+      .values({ documentId: id, page: 1, layer: { width: 10, height: 10, words: [] } });
+    for (const route of [original, ocr])
+      for (const who of [a, b]) {
+        const res = await route(new Request("http://local/?page=1", { headers: { cookie: who.cookie } }), {
+          params: Promise.resolve({ id }),
+        });
+        expect(res.status).toBe(who === a ? 200 : 404);
+        expect(res.headers.get("cache-control")).toContain("no-store");
+      }
+    expect(await removeQueued(id, b.userId)).toBe(false);
+    expect(await removeQueued(id, a.userId)).toBe(true);
+    await expect(readUpload(id)).rejects.toThrow();
+    const queued = crypto.randomUUID();
+    await enqueueDocument(
+      { id: queued, userId: a.userId, title: "note.md", mime: "text/markdown" },
+      new TextEncoder().encode("Восстановление очереди после перезапуска"),
+    );
+    const first = await claimDocument(queued);
+    expect(first?.attempts).toBe(1);
+    expect(await claimDocument(queued)).toBeUndefined();
+    await db.execute(sql`update documents set available_at=now() where id=${queued}`);
+    await processDocument(queued);
+    expect(
+      (await db.execute(sql`select status,attempts,processed_chunks from documents where id=${queued}`))
+        .rows[0],
+    ).toMatchObject({ status: "ready", attempts: 2, processed_chunks: 1 });
+    expect(await removeQueued(queued, a.userId)).toBe(true);
+    expect((await db.execute(sql`select * from chunks where document_id=${queued}`)).rows).toHaveLength(0);
+  });
   it("gives each demo login its own user and hides the other visitor's files and chats", async () => {
     const first = await loginDemo("203.0.113.41");
     const second = await loginDemo("203.0.113.42");

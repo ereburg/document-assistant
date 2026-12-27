@@ -1,14 +1,12 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { sessionDocumentRoom } from "@/shared/config/limits";
-import { getDb } from "@/server/db/client";
-import { documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
 import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
 import { processDocument } from "@/server/ingest/process";
 import { BodyTooLargeError, InvalidUploadFormError, readUploadForm } from "@/server/ingest/read-upload-form";
-import { saveUpload } from "@/server/ingest/storage";
+import { enqueueDocument } from "@/server/ingest/queue";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
@@ -58,18 +56,11 @@ export const POST = withApiUser(async (request, user) => {
     if (!detected) return jsonError(415, "unsupported_type", TYPE_ERROR);
 
     const id = crypto.randomUUID();
-    await saveUpload(id, bytes);
-    await getDb().insert(documents).values({
-      id,
-      userId,
-      isDemoCorpus: false,
-      title,
-      mime: detected.mime,
-      sizeBytes: bytes.byteLength,
-      status: "queued",
-    });
+    await enqueueDocument({ id, userId, title, mime: detected.mime }, bytes);
     const requestId = currentRequestId() ?? id;
-    after(() => processDocument(id, requestId));
+    after(async () => {
+      await processDocument(id, requestId);
+    });
     logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
     return Response.json({ id, status: "queued" }, { status: 201 });
   } catch (error) {

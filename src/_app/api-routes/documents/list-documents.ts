@@ -21,18 +21,22 @@ export const GET = withApiUser(async (_request, user) => {
       .where(visibleDocumentsFilter(user.id))
       .orderBy(desc(documents.createdAt));
     return Response.json({
-      documents: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        mime: row.mime,
-        sizeBytes: row.sizeBytes,
-        status: row.status,
-        error: row.error,
-        pageCount: row.pageCount,
-        chunkCount: countById.get(row.id) ?? 0,
-        demo: row.isDemoCorpus,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      documents: rows
+        .filter((row) => !["uploading", "deleting"].includes(row.status))
+        .map((row) => ({
+          processedChunks: row.processedChunks,
+          totalChunks: row.totalChunks,
+          id: row.id,
+          title: row.title,
+          mime: row.mime,
+          sizeBytes: row.sizeBytes,
+          status: row.status,
+          error: row.error,
+          pageCount: row.pageCount,
+          chunkCount: countById.get(row.id) ?? 0,
+          demo: row.isDemoCorpus,
+          createdAt: row.createdAt.toISOString(),
+        })),
     });
   } catch {
     return jsonError(503, "database_unavailable", "База документов ещё поднимается. Обновите страницу.");

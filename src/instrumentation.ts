@@ -4,6 +4,8 @@ export async function register() {
   try {
     const { ensureDatabase } = await import("./server/db/bootstrap");
     await ensureDatabase();
+    const { startWorker } = await import("./server/ingest/worker");
+    startWorker();
   } catch {
     console.error("database bootstrap will retry on the next request");
   }
