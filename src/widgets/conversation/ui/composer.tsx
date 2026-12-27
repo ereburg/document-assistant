@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import type { Profiles } from "../model/quota";
 import { maxQuestionChars } from "@/entities/chat-message";
 import { useRouter } from "next/navigation";
 import { useUploadDocument, UploadBusy } from "@/features/upload-document";
@@ -15,14 +16,27 @@ import { DocumentScope, type Scope } from "@/widgets/conversation/ui/document-sc
 
 type Props = Scope & {
   initialText?: string;
+  profiles?: Profiles;
+  warning?: React.ReactNode;
   remaining: number;
   continueChat: (text: string) => void;
-  ask: (text: string) => void;
+  ask: (text: string) => boolean;
   busy: boolean;
   stop: () => void;
 };
 
-export function Composer({ initialText, remaining, continueChat, ask, busy, stop, ids, change }: Props) {
+export function Composer({
+  profiles,
+  warning,
+  initialText,
+  remaining,
+  continueChat,
+  ask,
+  busy,
+  stop,
+  ids,
+  change,
+}: Props) {
   const router = useRouter();
   const uploader = useUploadDocument();
   const [input, setInput] = useState(initialText ?? "");
@@ -36,14 +50,14 @@ export function Composer({ initialText, remaining, continueChat, ask, busy, stop
   const blocked = tooLong || full;
   return (
     <form
-      className="chat-width mx-auto w-full shrink-0 pt-2 sm:mb-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="chat-width relative mx-auto w-full shrink-0 pt-2 sm:mb-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || blocked || !input.trim()) return;
-        ask(input.trim());
-        setInput("");
+        if (ask(input.trim())) setInput("");
       }}
     >
+      {warning}
       <UploadBusy />
       {blocked && (
         <div
@@ -115,7 +129,7 @@ export function Composer({ initialText, remaining, continueChat, ask, busy, stop
             <DocumentScope ids={ids} change={change} busy={busy} />
           </div>
           <div className="ml-auto flex items-center gap-1">
-            <ProviderPicker />
+            <ProviderPicker data={profiles} />
             {busy ? (
               <InputGroupButton
                 type="button"

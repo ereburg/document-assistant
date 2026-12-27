@@ -1,3 +1,4 @@
+import { isFreeChatModel } from "@/server/llm/profiles";
 import { z } from "zod";
 import {
   byokProviderIds,
@@ -44,6 +45,16 @@ export const PUT = withApiUser(async (request, user) => {
   }
   const parsed = saveSchema.safeParse(payload);
   if (!parsed.success) return jsonError(400, "bad_request", "Проверьте поля подключения");
+  if (
+    parsed.data.providerId === "openrouter" &&
+    parsed.data.defaultModel &&
+    !isFreeChatModel(parsed.data.defaultModel)
+  )
+    return jsonError(
+      400,
+      "bad_request",
+      "Доступны только разрешённые бесплатные модели. Оставьте поле модели пустым для автоматического выбора.",
+    );
   try {
     const saved = await saveByokSettings({
       userId: user.id,

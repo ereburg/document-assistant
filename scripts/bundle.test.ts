@@ -17,6 +17,15 @@ it("requires a build and checks both individual and aggregate compressed sizes",
     expect(run()).toBe(1);
     writeFileSync(chunk, "a".repeat(900000));
     expect(run()).toBe(0);
+    const html = join(cwd, ".next/server/app");
+    mkdirSync(html, { recursive: true });
+    const output = join(html, "chat.rsc");
+    writeFileSync(output, "context-build-only-secret-marker");
+    expect(run()).toBe(1);
+    writeFileSync(output, "clean");
+    expect(run()).toBe(0);
+    writeFileSync(chunk, "context-build-only-secret-marker");
+    expect(run()).toBe(1);
     writeFileSync(chunk, randomBytes(180000).toString("base64"));
     expect(run()).toBe(1);
     writeFileSync(chunk, "");

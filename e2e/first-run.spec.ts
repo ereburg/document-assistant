@@ -26,6 +26,7 @@ test("demo entry only accepts clicks when ready and submits once", async ({ page
     await page.keyboard.press("Enter");
     await expect.poll(() => submissions).toBe(1);
     login.resolve();
+    await page.getByRole("button", { name: "Без тура" }).click();
     await expect(page.getByRole("textbox", { name: "Вопрос по документам" })).toBeVisible({ timeout: 20000 });
     expect(submissions).toBe(1);
   } finally {

@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
 import { ChatMessage, messageText } from "@/widgets/conversation/ui/chat-message";
 import { makeTurn, remainingQuestionChars } from "@/entities/chat-message";
@@ -19,7 +19,16 @@ import { Composer } from "@/widgets/conversation/ui/composer";
 import { useDemo } from "@/entities/session";
 import { demoTitle, DemoInfo, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
-import { readProviderId } from "@/features/select-model";
+import { Tour, useTour } from "@/widgets/conversation/ui/tour";
+import { LimitDialog } from "@/widgets/conversation/ui/quota";
+import {
+  useProfiles,
+  quotaLimit,
+  isCloud,
+  refreshQuota,
+  type Limit,
+} from "@/widgets/conversation/model/quota";
+import { readProviderId, setProviderId, useProviderId } from "@/features/select-model";
 import { SourcePanel, type Selection } from "@/widgets/conversation/ui/source-panel";
 import { Marker, MarkerContent } from "@/shared/ui/context/marker";
 import {
@@ -40,6 +49,36 @@ export function ChatPanel() {
   );
 }
 
+function errorLimit(message: string): Limit | undefined {
+  try {
+    const code = JSON.parse(message).error?.code;
+    if (["provider_unavailable", "invalid_key", "request_failed"].includes(code)) return "offline";
+    if (code === "question_limit") return "personal";
+    if (code === "questions_pending") return "pending";
+    if (code === "platform_daily_limit") return "daily";
+    if (code === "platform_minute_limit") return "minute";
+  } catch {
+    if (
+      /модель временно недоступна|запросов к модели|не удалось получить ответ|ключ не принят/i.test(message)
+    )
+      return "offline";
+  }
+}
+function LastQuestion() {
+  const [visible, show] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => show(false), 5500);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? (
+    <div className="quota-warning" role="status">
+      Остался один вопрос к ИИ
+      <button type="button" aria-label="Скрыть предупреждение" onClick={() => show(false)}>
+        ×
+      </button>
+    </div>
+  ) : null;
+}
 function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   useEffect(() => {
     if (chat.initialFile || chat.draft) window.history.replaceState(null, "", "/chat");
@@ -51,6 +90,34 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       (chat.initialFile ? [chat.initialFile] : []),
   );
   const demo = useDemo();
+  const tour = useTour(demo);
+  const profiles = useProfiles();
+  const quota = profiles?.quota;
+  const [notice, notify] = useState<Limit>();
+  const [draft, setDraft] = useState({ text: chat.draft?.text, revision: 0 });
+  const submitted = useRef("");
+  const provider = useProviderId();
+  useEffect(() => {
+    if (
+      profiles &&
+      provider !== "auto" &&
+      !profiles.providers.some((p) => p.id === provider && p.configured)
+    ) {
+      setProviderId("demo");
+    }
+  }, [provider, profiles]);
+  const limit = isCloud(provider) ? quotaLimit(quota) : undefined;
+  const [dismissed, dismiss] = useState<Limit>();
+  const visibleNotice = notice ?? (limit !== dismissed && limit !== "pending" ? limit : undefined);
+  function closeNotice() {
+    notify(undefined);
+    dismiss(limit);
+    if (error && errorLimit(error.message)) clearError();
+  }
+  function local() {
+    setProviderId("demo");
+    closeNotice();
+  }
   const demoStart = demo && !ids.length;
   const heading = title ? (demoStart ? demoTitle(title) : title) : "Новый диалог";
   const [transport] = useState(
@@ -66,16 +133,30 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
         },
       }),
   );
-  const { messages, sendMessage, stop, status, error, addToolApprovalResponse } = useChat<ChatUIMessage>({
-    id: chat.id,
-    messages: chat.messages,
-    throttle: 60,
-    transport,
-    onFinish: ({ isError }) => {
-      if (!isError) rememberConversation(chat.id);
-    },
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
-  });
+  const { messages, setMessages, clearError, sendMessage, stop, status, error, addToolApprovalResponse } =
+    useChat<ChatUIMessage>({
+      id: chat.id,
+      messages: chat.messages,
+      throttle: 60,
+      transport,
+      onError: (err) => {
+        if (!isCloud(readProviderId()) || !quota || quota.platform === "unconfigured") return;
+        const reason = errorLimit(err.message);
+        if (!reason) return;
+        notify(reason);
+        if (err.message.startsWith("{")) {
+          // A pre-stream rejection did not add the last turn to server history.
+          const text = submitted.current;
+          setDraft((current) => ({ text, revision: current.revision + 1 }));
+          setMessages((current) => (current.at(-1)?.role === "user" ? current.slice(0, -1) : current));
+        }
+      },
+      onFinish: ({ isError }) => {
+        refreshQuota();
+        if (!isError) rememberConversation(chat.id);
+      },
+      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    });
   const [active, setActive] = useState<Selection | null>(null);
   const [previous, setPrevious] = useState<Selection | null>(null);
   const close = useCallback(() => {
@@ -95,10 +176,17 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
 
   function ask(text: string) {
     const question = text.trim();
-    if (!question || busy) return;
-    if (question.length > remaining) return;
+    if (!question || busy || question.length > remaining) return false;
+    const restriction = isCloud(readProviderId()) ? quotaLimit(quota) : undefined;
+    if (restriction) {
+      notify(restriction);
+      return false;
+    }
+    dismiss(undefined);
     if (!title) setTitle(question.slice(0, 120));
+    submitted.current = question;
     void sendMessage({ text: question }, { body: { ids } });
+    return true;
   }
 
   return (
@@ -108,7 +196,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
         demo ? (
           <>
             <h1 className="min-w-0 flex-1 truncate px-1 text-[13px] font-bold">{heading}</h1>
-            <DemoInfo />
+            <DemoInfo startTour={() => tour.go(1)} />
           </>
         ) : undefined
       }
@@ -130,7 +218,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           </span>
           <h1 className="min-w-0 truncate text-sm font-semibold tracking-normal">{heading}</h1>
           <div className="ml-auto flex items-center shrink-0">
-            {demo && <DemoInfo />}
+            {demo && <DemoInfo startTour={() => tour.go(1)} />}
             {(active || previous) && (
               <button
                 className="p-2 text-muted-foreground"
@@ -197,7 +285,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
               </MessageScrollerProvider>
             </div>
           )}
-          {error ? (
+          {error && !notice ? (
             <div className="mx-auto w-full max-w-3xl px-4 pb-2">
               <Alert variant="destructive">
                 <AlertTitle>
@@ -215,7 +303,12 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
             </div>
           ) : null}
           <Composer
-            initialText={chat.draft?.text}
+            key={draft.revision}
+            profiles={profiles}
+            warning={
+              quota?.remaining === 1 && !quota.pending && isCloud(provider) && !limit && <LastQuestion />
+            }
+            initialText={draft.text}
             remaining={remaining}
             continueChat={(text) => select(null, { text, ids })}
             ids={ids}
@@ -250,6 +343,26 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           )}
         </div>
       </section>
+      <Tour
+        {...tour}
+        cloud={!!quota && quota.platform !== "unconfigured"}
+        example={
+          demoStart && !messages.length
+            ? () => {
+                local();
+                ask("Где получить результаты анализов?");
+              }
+            : undefined
+        }
+      />
+      {quota && (
+        <LimitDialog
+          quota={quota}
+          reason={tour.step < 0 ? visibleNotice : undefined}
+          onClose={closeNotice}
+          onDemo={local}
+        />
+      )}
       {active && (
         <SourcePanel key={active.messageId + active.source.chunkId} selection={active} close={close} />
       )}

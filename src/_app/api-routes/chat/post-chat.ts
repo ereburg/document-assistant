@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  consumeStream,
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
@@ -32,7 +33,9 @@ import { latestUserText } from "@/server/rag/question";
 import { retrieveForChat, type RetrievalResult } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId } from "@/server/observability/request-context";
-import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
+import { isPlatformProfile } from "@/server/llm/profiles";
+import { questionQuota, reserveQuestion } from "@/server/rate-limit/question-quota";
+import { platformAvailability, takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -71,7 +74,9 @@ export const POST = withApiUser(async (request, user) => {
     typeof payload.id !== "string" ||
     !payload.id ||
     payload.id.length > 200 ||
-    payload.credentials !== undefined
+    payload.credentials !== undefined ||
+    "apiKey" in payload ||
+    "authorization" in payload
   )
     return jsonError(400, "bad_request", "Некорректный запрос");
   const externalId = payload.id;
@@ -139,6 +144,33 @@ export const POST = withApiUser(async (request, user) => {
     return jsonError(sanitized.status, sanitized.code, sanitized.message);
   }
 
+  const platformQuestion = turn.type === "question" && isPlatformProfile(resolvedModel.profileId);
+  if (platformQuestion) {
+    const status = await platformAvailability();
+    if (status === "daily_limit" || status === "minute_limit") {
+      const window = status === "daily_limit" ? 86400 : 60;
+      return jsonError(429, "platform_" + status, "Общий лимит ИИ исчерпан. Доступен режим «Демо».", {
+        "Retry-After": String(window - (Math.floor(Date.now() / 1000) % window)),
+      });
+    }
+  }
+  const settle = platformQuestion ? await reserveQuestion(userId) : null;
+  if (platformQuestion && !settle) {
+    const quota = await questionQuota(userId);
+    const retry = quota.pending
+      ? 5
+      : Math.max(1, Math.ceil((Date.parse(quota.resetsAt) - Date.now()) / 1000));
+    return jsonError(
+      429,
+      quota.pending ? "questions_pending" : "question_limit",
+      quota.pending
+        ? "Дождитесь завершения предыдущих ответов."
+        : "Вопросы к ИИ на сегодня закончились. Доступен режим «Демо».",
+      { "Retry-After": String(retry) },
+    );
+  }
+  let failed = false;
+  let completed = false;
   let sources: RetrievalResult["sources"] = [];
   let retrievalMs = 0;
   let modelForLog: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
@@ -150,6 +182,7 @@ export const POST = withApiUser(async (request, user) => {
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
     onError: (error) => {
+      failed = true;
       const sanitized = sanitizeUpstreamError(error);
       logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat stream failed");
       return sanitized.message;
@@ -245,6 +278,10 @@ export const POST = withApiUser(async (request, user) => {
         messages: await convertToModelMessages(messages),
         abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(180_000)]),
         maxRetries: 0,
+        // Override the SDK default console logger, which can include request data.
+        onError: () => {
+          failed = true;
+        },
         tools,
         toolApproval: tools ? { create_lead: "user-approval" } : undefined,
         experimental_toolApprovalSecret: approvalSecret(),
@@ -255,6 +292,7 @@ export const POST = withApiUser(async (request, user) => {
           stream: result.stream,
           sendReasoning: false,
           onError: (error) => {
+            failed = true;
             const sanitized = sanitizeUpstreamError(error);
             logger.error(
               { ...safeErrorFields(error), requestId, code: sanitized.code },
@@ -265,6 +303,7 @@ export const POST = withApiUser(async (request, user) => {
           messageMetadata: ({ part }) => {
             if (part.type === "text-delta") firstTokenMs ??= Date.now() - started;
             if (part.type !== "finish") return undefined;
+            completed = part.finishReason !== "error" && part.finishReason !== "content-filter";
             const inputTokens = part.totalUsage.inputTokens ?? 0;
             const outputTokens = part.totalUsage.outputTokens ?? 0;
             return {
@@ -289,6 +328,17 @@ export const POST = withApiUser(async (request, user) => {
     },
     onEnd: async ({ messages: finalMessages, isAborted }) => {
       const wasAborted = Boolean(isAborted) || aborted || request.signal.aborted;
+      const reply = finalMessages.at(-1);
+      const answered =
+        reply?.role === "assistant" &&
+        reply.parts.some((p) => (p.type === "text" && p.text.trim()) || p.type === "tool-create_lead");
+      if (settle) {
+        try {
+          await settle(completed && answered && !wasAborted && !failed);
+        } catch (error) {
+          logger.error({ ...safeErrorFields(error), requestId }, "question quota settlement failed");
+        }
+      }
       try {
         const last = finalMessages.at(-1);
         const assistant = last?.role === "assistant" ? last : undefined;
@@ -356,5 +406,5 @@ export const POST = withApiUser(async (request, user) => {
       },
     }),
   );
-  return createUIMessageStreamResponse({ stream: checked });
+  return createUIMessageStreamResponse({ stream: checked, consumeSseStream: consumeStream });
 });

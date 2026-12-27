@@ -38,6 +38,7 @@ test("record a document question and check its source", async ({ browser, baseUR
     await shot("login");
     await wait(1200);
     await click(button("Войти в демо"));
+    await page.getByRole("button", { name: "Без тура" }).click();
     const input = page.getByRole("textbox", { name: "Вопрос по документам" });
     await input.waitFor();
     await shot("chat-empty-light");

@@ -62,7 +62,7 @@ async function cleanupExpired(now: Date) {
 
 async function increment(
   subjectKey: string,
-  bucket: RateLimitBucket,
+  bucket: RateLimitBucket | "openrouter",
   windowKind: "minute" | "day",
   start: Date,
   limit: number,
@@ -77,6 +77,39 @@ async function increment(
     returning count
   `);
   return rowsOf(result).length > 0;
+}
+
+// During demo seeding the database is already migrated, but ensureDatabase is
+// still pending. Awaiting it here would deadlock startup with remote embeddings.
+export async function reserveOpenRouterRequest(apiKey: string, now = new Date()) {
+  const subject = hashSubject("openrouter:" + apiKey);
+  const { OPENROUTER_RPM_LIMIT: rpm, OPENROUTER_RPD_LIMIT: rpd } = getEnv();
+  if (!rpm || !rpd) return false;
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  return (
+    (await increment(subject, "openrouter", "minute", windowStart("minute", now), rpm)) &&
+    (await increment(subject, "openrouter", "day", day, rpd))
+  );
+}
+
+// Only expose availability, never a shared key, its fingerprint or exact usage.
+export async function platformAvailability(now = new Date()) {
+  const env = getEnv();
+  const key = env.OPENROUTER_API_KEY?.trim();
+  if (!key) return "unconfigured";
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  const minute = windowStart("minute", now);
+  const result = await getDb().execute(sql`
+ select window_kind,count from rate_limit_counters
+ where subject_key=${hashSubject("openrouter:" + key)} and bucket='openrouter'
+ and ((window_kind='minute' and window_start=${minute.toISOString()}::timestamptz)
+ or (window_kind='day' and window_start=${day.toISOString()}::timestamptz))`);
+  const count = (kind: string) => Number(rowsOf(result).find((r) => r.window_kind === kind)?.count ?? 0);
+  if (count("day") >= env.OPENROUTER_RPD_LIMIT) return "daily_limit";
+  if (count("minute") >= env.OPENROUTER_RPM_LIMIT) return "minute_limit";
+  return "available";
 }
 
 function limitsFor(bucket: RateLimitBucket) {

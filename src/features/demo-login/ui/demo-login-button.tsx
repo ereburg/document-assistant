@@ -29,6 +29,7 @@ export function DemoLoginButton() {
           async (signal) => (await fetch("/api/auth/demo", { method: "POST", signal })).status,
         )
       ) {
+        sessionStorage.setItem("demo-intro", "1");
         router.replace(nextPath(searchParams.get("next")));
         router.refresh();
       }

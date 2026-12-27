@@ -80,7 +80,7 @@ export async function listChatProfiles(userId: string, isDemo = false): Promise<
       id: `byok:${item.providerId}`,
       label: item.defaultModel ? `Свой ключ · ${item.providerId}` : `Свой ключ · ${item.providerId}`,
       configured: true,
-      isFree: false,
+      isFree: item.providerId === "openrouter",
       supportsTools: true,
       supportsUsage: true,
     }));
@@ -210,6 +210,7 @@ async function byokModel(userId: string, providerId: ByokProviderId, isDemo: boo
     name: "byok",
     baseURL,
     apiKey: stored.apiKey,
+    ...(providerId === "openrouter" ? { fetch: await openRouterChatFetch([modelId], stored.apiKey) } : {}),
   });
   return byokChat(`byok:${providerId}`, provider.languageModel(modelId));
 }
@@ -218,14 +219,14 @@ function defaultModelFor(providerId: ByokProviderId) {
   if (providerId === "yandex") return "yandexgpt/latest";
   if (providerId === "gigachat") return "GigaChat";
   if (providerId === "openai") return "gpt-4o-mini";
-  return "openai/gpt-4o-mini";
+  return "openrouter/free";
 }
 
 function byokChat(profileId: string, model: LanguageModel): ChatModel {
   return {
     profileId,
     profileLabel: "Свой ключ",
-    isFree: false,
+    isFree: profileId === "byok:openrouter",
     providerId: profileId,
     modelId: profileId,
     model,

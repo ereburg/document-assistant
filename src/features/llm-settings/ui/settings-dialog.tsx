@@ -67,13 +67,13 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
   }
 
   async function check() {
+    if (apiKey.trim() || !current?.isConfigured) {
+      setStatus("Сначала сохраните ключ. Проверка использует сохранённые настройки.");
+      return;
+    }
     setPending(true);
     try {
-      const result = await testProvider(provider, {
-        apiKey: apiKey.trim() || undefined,
-        defaultModel: model.trim() || undefined,
-        extraConfig: provider === "yandex" && folderId.trim() ? { folderId: folderId.trim() } : undefined,
-      });
+      const result = await testProvider(provider);
       setStatus(result.message);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Не удалось проверить подключение");
@@ -150,7 +150,9 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
                   Модель
                   <Input
                     value={model}
-                    placeholder="По умолчанию"
+                    placeholder={
+                      provider === "openrouter" ? "Автоматически · только бесплатные" : "По умолчанию"
+                    }
                     onChange={(e) => setModel(e.target.value)}
                   />
                 </label>

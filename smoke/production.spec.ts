@@ -8,6 +8,7 @@ test("production login, answer, scan, focus return and persisted history", async
   if (browserName === "webkit") await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
   await page.getByRole("button", { name: "Войти в демо" }).click();
+  await page.getByRole("button", { name: "Без тура" }).click();
   await page.getByRole("combobox", { name: "Провайдер" }).click();
   await page.getByRole("option", { name: "Демо", exact: true }).click();
   await page.getByRole("button", { name: /Где получить/ }).click();

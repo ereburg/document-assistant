@@ -9,9 +9,7 @@ import { withApiUser } from "../lib/require-api-user";
 
 const bodySchema = z.object({
   provider: z.enum(["demo", "ollama", ...byokProviderIds]),
-  apiKey: z.string().trim().min(8).max(2000).optional(),
-  defaultModel: z.string().trim().min(1).max(120).optional(),
-  extraConfig: z.record(z.string(), z.string()).optional(),
+  apiKey: z.unknown().optional(),
 });
 
 export const POST = withApiUser(async (request, user) => {
@@ -30,18 +28,17 @@ export const POST = withApiUser(async (request, user) => {
   if (user.isDemo && parsed.data.provider !== "demo" && parsed.data.provider !== "ollama") {
     return jsonError(403, "demo_readonly", "Демо-аккаунт не может проверять свои ключи.");
   }
+  if (parsed.data.apiKey !== undefined)
+    return jsonError(400, "bad_request", "Проверка доступна только для сохранённого ключа.");
   try {
     const stored =
       parsed.data.provider === "demo" || parsed.data.provider === "ollama"
         ? null
         : await readByokSecret(user.id, parsed.data.provider, user.isDemo);
-    const apiKey = parsed.data.apiKey ?? stored?.apiKey;
-    const defaultModel = parsed.data.defaultModel ?? stored?.defaultModel ?? undefined;
-    const extraConfig = parsed.data.extraConfig ?? stored?.extraConfig ?? {};
     const result = await probeProvider(parsed.data.provider, {
-      apiKey,
-      defaultModel,
-      extraConfig,
+      apiKey: stored?.apiKey,
+      defaultModel: stored?.defaultModel ?? undefined,
+      extraConfig: stored?.extraConfig,
     });
     return Response.json({
       ok: result.ok,

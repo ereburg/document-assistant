@@ -49,6 +49,7 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   const loginBytes = bytes;
   const t = Date.now();
   await button("Войти в демо").click();
+  await page.getByRole("button", { name: "Без тура" }).click();
   const input = page.getByRole("textbox", { name: "Вопрос по документам" });
   await input.waitFor({ timeout: 15000 });
   const loginMs = Date.now() - t;

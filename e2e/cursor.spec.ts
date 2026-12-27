@@ -28,7 +28,8 @@ test("chat controls distinguish available, editable and disabled actions", async
   await expectCursor(page.getByRole("textbox", { name: "Вопрос" }), "text");
   await expectCursor(page.getByRole("button", { name: "Спросить" }), "not-allowed");
   await page.getByRole("combobox", { name: "Провайдер" }).click();
-  await expect(page.getByRole("option", { name: /Умный/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: /Умный|Быстрый|Большой контекст/ })).toHaveCount(0);
+  await expect(page.getByText("Локальный поиск по документам")).toBeVisible();
   await expect(page.getByRole("option", { name: "Демо" })).toBeEnabled();
 });
 test("library and expenses controls are interactive", async ({ page }) => {

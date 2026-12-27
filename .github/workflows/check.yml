@@ -21,6 +21,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
+        env:
+          OPENROUTER_API_KEY: context-build-only-secret-marker
       - run: bun run audit:bundle
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium firefox webkit
       - run: bun run build:storybook
