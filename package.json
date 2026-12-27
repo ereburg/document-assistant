@@ -12,6 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "bun test --parallel=2",
     "audit:bundle": "node scripts/audit-bundle.mjs",
+    "portfolio": "node node_modules/@playwright/test/cli.js test -c playwright.portfolio.config.ts",
     "perf:ui": "node node_modules/@playwright/test/cli.js test -c playwright.perf.config.ts",
     "test:e2e": "node --conditions=react-server node_modules/@playwright/test/cli.js test",
     "db:repair-index": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/repair-index.ts",
