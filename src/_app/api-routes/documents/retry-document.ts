@@ -4,7 +4,7 @@ import { z } from "zod";
 import { documentMutationDecision, type AccessDecision } from "@/server/documents/access";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
-import { processDocument } from "@/server/ingest/process";
+import { tryIndex } from "@/server/ingest/worker";
 import { currentRequestId } from "@/server/observability/request-context";
 import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
@@ -78,7 +78,7 @@ export const POST = withApiUser(async (request, user, context: { params: Promise
   }
   const requestId = currentRequestId() ?? parsed.data.id;
   after(async () => {
-    await processDocument(parsed.data.id, requestId);
+    await tryIndex(parsed.data.id, requestId);
   });
   return Response.json({ id: parsed.data.id, status: "queued" });
 });

@@ -47,6 +47,17 @@ describe("postgres rate limit", () => {
     expect((await takeRateLimit(key, "chat", new Date(before.getTime() + 1))).ok).toBe(true);
   });
 
+  it("shares the minute budget across chat modes under a concurrent burst", async () => {
+    const now = new Date("2026-01-03T10:00:15Z");
+    const key = userRateSubject("burst");
+    const results = await Promise.all(
+      Array.from({ length: 24 }, (_, i) => takeRateLimit(key, i % 2 ? "chat" : "chat_byok", now)),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(2);
+    expect(results.filter((r) => !r.ok && r.retryAfterSeconds === 45)).toHaveLength(22);
+    expect((await takeRateLimit(key, "upload", now)).ok).toBe(true);
+  });
+
   it("treats a non-positive limit as exhausted", async () => {
     process.env.FREE_RPM_LIMIT = "0";
     resetEnvCache();

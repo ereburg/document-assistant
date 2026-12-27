@@ -1,12 +1,12 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { sessionDocumentRoom } from "@/shared/config/limits";
+import { sessionDocumentRoom } from "@/server/documents/limits";
 import { getEnv } from "@/server/config/env";
 import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
-import { processDocument } from "@/server/ingest/process";
+import { tryIndex } from "@/server/ingest/worker";
 import { BodyTooLargeError, InvalidUploadFormError, readUploadForm } from "@/server/ingest/read-upload-form";
-import { enqueueDocument } from "@/server/ingest/queue";
+import { DocumentLimitError, enqueueDocument } from "@/server/ingest/queue";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
@@ -60,11 +60,12 @@ export const POST = withApiUser(async (request, user) => {
     await enqueueDocument({ id, userId, title, mime: detected.mime }, bytes);
     const requestId = currentRequestId() ?? id;
     after(async () => {
-      await processDocument(id, requestId);
+      await tryIndex(id, requestId);
     });
     logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
     return Response.json({ id, status: "queued" }, { status: 201 });
   } catch (error) {
+    if (error instanceof DocumentLimitError) return jsonError(429, "session_document_limit", error.message);
     logger.error(safeErrorFields(error), "document upload failed");
     if (error instanceof BodyTooLargeError || isPayloadTooLarge(error)) {
       return jsonError(413, "payload_too_large", payloadTooLargeMessage());
