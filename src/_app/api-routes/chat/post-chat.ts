@@ -9,6 +9,7 @@ import {
   toUIMessageStream,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { z } from "zod";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
@@ -19,7 +20,7 @@ import { costRub } from "@/server/llm/pricing";
 import { DemoReadonlyError } from "@/server/byok/store";
 import { resolveChatModel } from "@/server/llm/providers";
 import { sanitizeUpstreamError } from "@/server/llm/sanitize-error";
-import { assertWithinDailyLimit, DailyLimitError, recordUsage } from "@/server/llm/usage";
+import { recordUsage } from "@/server/llm/usage";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isSuspicious } from "@/server/rag/guard";
@@ -115,15 +116,6 @@ export const POST = withApiUser(async (request, user) => {
   const longQuestion = questionTooLong(question);
   if (longQuestion) return jsonError(400, "bad_request", longQuestion);
   const userId = user.id;
-  const limited = await takeActorRateLimit(request.headers, userId, "chat");
-  if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
-  try {
-    await assertWithinDailyLimit(userId);
-  } catch (error) {
-    if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
-    throw error;
-  }
-
   const requestedProfile =
     typeof payload.profileId === "string"
       ? payload.profileId
@@ -131,6 +123,12 @@ export const POST = withApiUser(async (request, user) => {
         ? payload.provider
         : null;
 
+  const limited = await takeActorRateLimit(
+    request.headers,
+    userId,
+    requestedProfile?.startsWith("byok:") ? "chat_byok" : "chat",
+  );
+  if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
   let resolvedModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   try {
     resolvedModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
@@ -149,6 +147,7 @@ export const POST = withApiUser(async (request, user) => {
   const messages = payload.messages as ChatUIMessage[];
 
   let firstTokenMs: number | undefined;
+  let saveFailed = false;
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
     onError: (error) => {
@@ -158,20 +157,21 @@ export const POST = withApiUser(async (request, user) => {
     },
     execute: async ({ writer }) => {
       try {
-        const found = await retrieveForChat(payload.messages as UIMessage[], userId, documentId);
+        const found = await retrieveForChat(payload.messages as UIMessage[], userId, documentId, requestId);
         sources = found.sources;
         retrievalMs = found.latencyMs;
         try {
-          await recordUsage({
-            userId,
-            kind: "embed",
-            provider: found.provider,
-            model: found.model,
-            inputTokens: found.embeddingTokens,
-            outputTokens: 0,
-            latencyMs: found.latencyMs,
-            requestId,
-          });
+          if (!found.accounted)
+            await recordUsage({
+              userId,
+              kind: "embed",
+              provider: found.provider,
+              model: found.model,
+              inputTokens: found.embeddingTokens,
+              outputTokens: 0,
+              latencyMs: found.latencyMs,
+              requestId,
+            });
         } catch (error) {
           logger.warn({ ...safeErrorFields(error), requestId }, "embedding usage was not recorded");
         }
@@ -244,7 +244,8 @@ export const POST = withApiUser(async (request, user) => {
         model,
         system: buildSystemPrompt(sources, isSuspicious(question)),
         messages: await convertToModelMessages(messages),
-        abortSignal: request.signal,
+        abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(180_000)]),
+        maxRetries: 0,
         tools,
         toolApproval: tools ? { create_lead: "user-approval" } : undefined,
         experimental_toolApprovalSecret: approvalSecret(),
@@ -290,21 +291,31 @@ export const POST = withApiUser(async (request, user) => {
     onEnd: async ({ messages: finalMessages, isAborted }) => {
       const wasAborted = Boolean(isAborted) || aborted || request.signal.aborted;
       try {
-        const assistant = [...finalMessages].reverse().find((message) => message.role === "assistant");
+        const last = finalMessages.at(-1);
+        const assistant = last?.role === "assistant" ? last : undefined;
         if (wasAborted && assistant) assistant.metadata = { ...assistant.metadata, aborted: true };
         const inputTokens = assistant?.metadata?.inputTokens ?? 0;
         const outputTokens = assistant?.metadata?.outputTokens ?? 0;
         if (modelForLog && (inputTokens > 0 || outputTokens > 0 || wasAborted)) {
-          await recordUsage({
+          const usageId = crypto.randomUUID();
+          const entry = {
             userId,
-            kind: "chat",
+            kind: "chat" as const,
             provider: modelForLog.profileId,
             model: modelForLog.profileId,
             inputTokens,
             outputTokens,
             latencyMs: Date.now() - started,
             requestId,
-          });
+          };
+          try {
+            await recordUsage(entry, usageId);
+          } catch (error) {
+            logger.warn({ ...safeErrorFields(error), requestId }, "retrying chat usage");
+            await recordUsage(entry, usageId).catch((retryError: unknown) =>
+              logger.error({ ...safeErrorFields(retryError), requestId }, "chat usage was not recorded"),
+            );
+          }
         }
         await persistChat({
           externalId: payload.id as string,
@@ -328,10 +339,23 @@ export const POST = withApiUser(async (request, user) => {
           "chat finished",
         );
       } catch (error) {
+        saveFailed = true;
         logger.error({ ...safeErrorFields(error), requestId }, "failed to persist chat");
       }
     },
   });
 
-  return createUIMessageStreamResponse({ stream });
+  // onEnd runs before the SDK closes the stream. Report a failed commit before [DONE].
+  const checked = stream.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      flush(controller) {
+        if (saveFailed)
+          controller.enqueue({
+            type: "error",
+            errorText: "Не удалось сохранить диалог. Скопируйте ответ перед обновлением.",
+          });
+      },
+    }),
+  );
+  return createUIMessageStreamResponse({ stream: checked });
 });
