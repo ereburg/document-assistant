@@ -19,6 +19,7 @@ export function OAuthButtons() {
     const { error } = await authClient.signIn.social({
       provider,
       callbackURL: routes.chat,
+      errorCallbackURL: new URL(routes.login, window.location.origin).href,
     });
     if (error) {
       setPending(null);

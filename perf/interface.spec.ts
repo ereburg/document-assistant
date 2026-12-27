@@ -52,6 +52,8 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   const input = page.getByRole("textbox", { name: "Вопрос по документам" });
   await input.waitFor({ timeout: 15000 });
   const loginMs = Date.now() - t;
+  const session = (await context.cookies()).find((c) => c.name.endsWith("session_token"));
+  expect(session).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax" });
   const upload = await page.request.post("/api/documents", {
     multipart: { file: { name: "Памятка.pdf", mimeType: "application/pdf", buffer } },
   });

@@ -6,17 +6,12 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
-import { routes } from "@/shared/config/routes";
+import { nextPath } from "../model/next-path";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { toast } from "@/shared/ui/toast";
 import { loginSchema, type LoginValues } from "../model/schemas";
-
-function nextPath(raw: string | null) {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return routes.chat;
-  return raw;
-}
 
 export function LoginForm() {
   const [visible, reveal] = useState(false);
@@ -45,6 +40,13 @@ export function LoginForm() {
 
   return (
     <form className="grid gap-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      {searchParams.has("error") && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {searchParams.get("error") === "access_denied"
+            ? "Вход отменён. Выберите способ входа."
+            : "Не удалось войти через внешний сервис. Попробуйте ещё раз."}
+        </p>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="login-email">Email</Label>
         <Input

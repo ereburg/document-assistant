@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Synthetic data only. Two random projects, no shared volumes or application env.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+name="context-test-$(openssl rand -hex 8)"
+origin=http://localhost:3197
+cat > "$work/env" <<EOF
+POSTGRES_USER=assistant
+POSTGRES_DB=assistant
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+BETTER_AUTH_URL=$origin
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
+EMBEDDING_PROVIDER=local
+EOF
+unset POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD
+cat > "$work/test.yaml" <<EOF
+services:
+  app:
+    image: $name:local
+    ports: !override ["127.0.0.1:3197:3000"]
+    env_file: !override ["$work/env"]
+EOF
+compose() {
+  local project=$1
+  shift
+  docker compose -p "$name-$project" --env-file "$work/env" -f docker-compose.yml -f "$work/test.yaml" "$@"
+}
+cleanup() {
+  compose recovery down -v || true
+  compose source down -v || true
+  docker image rm "$name:local" >/dev/null 2>&1 || true
+  rm -f "$work"/{env,test.yaml,session,answer,sample.md,db.dump,files.tar}
+  rmdir "$work"
+}
+trap cleanup EXIT
+compose source up --wait --build db app
+curl -fsS "$origin/api/health" | jq -e '.ok and .vector and .engine == "postgres"'
+test -z "$(docker port "$(compose source ps -q db)")"
+curl -fsS -X POST -H "Origin: $origin" -c "$work/session" "$origin/api/auth/demo" -o /dev/null
+curl -fsS -b "$work/session" -H "Origin: $origin" -H "Content-Type: application/json" \
+  -d '{"id":"rehearsal","previousId":null,"provider":"demo","turn":{"type":"question","id":"q1","text":"До которого часа открыта запись?"}}' \
+  "$origin/api/chat" > "$work/answer"
+grep -q 'data-citations' "$work/answer"
+grep -q '20:00' "$work/answer"
+printf '# Test\nDocument persistence after backup and recovery.\n' > "$work/sample.md"
+id=$(curl -fsS -b "$work/session" -F "file=@$work/sample.md;type=text/markdown" "$origin/api/documents" | jq -er .id)
+verify() {
+  curl -fsS -b "$work/session" "$origin/api/documents" | jq -e --arg id "$id" 'any(.documents[]; .id == $id and .status == "ready")'
+  compose "$1" exec -T app cat "/app/data/uploads/$id" | cmp - "$work/sample.md"
+  curl -fsS -b "$work/session" "$origin/api/chats/rehearsal" | jq -e 'any(.messages[]; .role == "assistant")'
+  test "$(curl -s -o /dev/null -w '%{http_code}' "$origin/api/documents")" = 401
+}
+for i in {1..30}; do
+  if curl -fsS -b "$work/session" "$origin/api/documents/$id" | jq -e '.document.status == "ready"' >/dev/null; then break; fi
+  sleep 1
+done
+verify source
+echo "Clean start OK"
+compose source stop app
+compose source exec -T db pg_dump -Fc -U assistant assistant > "$work/db.dump"
+compose source run --rm -T --no-deps app tar -C /app/data/uploads -cf - . > "$work/files.tar"
+compose recovery up --wait db
+compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant < "$work/db.dump"
+compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$work/files.tar"
+compose recovery up --wait --no-build app
+verify recovery
+echo "Restore OK"

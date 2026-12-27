@@ -3,6 +3,8 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 const forbidden = [/openrouter\.ai/i, /OPENROUTER_/, /sk-or-/, /HTTP-Referer/i];
+const internalEndpoint =
+  /https?:\/\/(?:api\.openai\.com|llm\.api\.cloud\.yandex\.net|api\.giga\.chat|ngw\.devices\.sberbank\.ru|(?:127\.0\.0\.1|localhost):(?:39117|8000|11434))\b/i;
 const roots = ["src/features", "src/widgets", "src/entities", "src/views", "src/shared", ".next/static"];
 
 async function walk(dir, files = []) {
@@ -29,7 +31,9 @@ for (const root of roots) {
   for (const file of files) {
     if (!/\.(ts|tsx|js|mjs|css|html|json)$/.test(file)) continue;
     if (root === ".next/static" && /\.(js|mjs|css)$/.test(file)) {
-      const size = gzipSync(await readFile(file)).length;
+      const contents = await readFile(file);
+      if (internalEndpoint.test(contents.toString())) leaks.push(file + " contains a provider endpoint");
+      const size = gzipSync(contents).length;
       total += size;
       largest = Math.max(largest, size);
     }

@@ -13,6 +13,8 @@ it("requires a build and checks both individual and aggregate compressed sizes",
     const run = () => spawnSync("node", [resolve("scripts/audit-bundle.mjs")], { cwd }).status;
     expect(run()).toBe(1);
     const chunk = join(dir, "entry.js");
+    writeFileSync(chunk, "http://127.0.0.1:39117/v1");
+    expect(run()).toBe(1);
     writeFileSync(chunk, "a".repeat(900000));
     expect(run()).toBe(0);
     writeFileSync(chunk, randomBytes(180000).toString("base64"));
