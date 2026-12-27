@@ -41,14 +41,14 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   });
   await page.goto("/login");
   const button = (name: string | RegExp) => page.getByRole("button", { name });
-  await button("Войти в демо").waitFor();
+  await button("Попробовать демо").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   const login = await page.evaluate(() => window.sample);
   expect(login.lcp).toBeGreaterThan(0);
   const loginBytes = bytes;
   const t = Date.now();
-  await button("Войти в демо").click();
+  await button("Попробовать демо").click();
   await page.getByRole("button", { name: "Без тура" }).click();
   const input = page.getByRole("textbox", { name: "Вопрос по документам" });
   await input.waitFor({ timeout: 15000 });

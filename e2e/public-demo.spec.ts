@@ -22,12 +22,14 @@ test("public demo rejects disabled account entry points", async ({ request }) =>
 for (const width of [390, 1280]) {
   test("guest-only login, local OCR citation and restricted profile " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    const start = Date.now();
     await page.goto("/register");
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByText(/Вход без регистрации/)).toBeVisible();
+    await expect(page.getByText(/Без регистрации/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Войти", exact: true })).toHaveCount(0);
     await expect(page.locator("form")).toHaveCount(0);
     await expect(page.getByText(/Создать аккаунт|Войти через/)).toHaveCount(0);
-    await page.getByRole("button", { name: "Войти в демо" }).click();
+    await page.getByRole("button", { name: "Попробовать демо" }).click();
     await page.getByRole("button", { name: "Без тура" }).click();
     await page.getByRole("combobox", { name: "Провайдер" }).click();
     await expect(page.getByText("Локальный поиск по документам")).toBeVisible();
@@ -38,6 +40,9 @@ for (const width of [390, 1280]) {
     await expect(quote).toContainText("кабинете 214");
     await quote.click();
     await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeInViewport();
+    const elapsed = Date.now() - start;
+    console.log("Guest entry to highlighted OCR citation", width, elapsed, "ms");
+    expect(elapsed).toBeLessThan(60000);
     await page.goto("/profile?keys=1");
     await expect(page.getByRole("heading", { name: "Профиль", exact: true })).toBeVisible();
     await expect(page.getByText("Ключи API")).toHaveCount(0);

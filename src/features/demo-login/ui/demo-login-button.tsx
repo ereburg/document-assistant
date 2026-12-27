@@ -4,12 +4,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
 import { attemptAuth, nextPath } from "@/entities/session";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 
 // The server renders this button before React can handle a click.
 const subscribe = () => () => {};
 
-export function DemoLoginButton() {
+export function DemoLoginButton({ primary = false }: { primary?: boolean } = {}) {
   const ready = useSyncExternalStore(
     subscribe,
     () => true,
@@ -41,13 +42,21 @@ export function DemoLoginButton() {
   return (
     <Button
       type="button"
-      className="outline w-full"
-      variant="outline"
+      className={primary ? "entry-go" : "outline w-full"}
+      variant={primary ? "default" : "outline"}
       disabled={!ready || pending}
       aria-busy={!ready || pending}
       onClick={() => void login()}
     >
-      {pending ? "Открываем демо…" : "Войти в демо"}
+      {pending ? (
+        "Открываем демо…"
+      ) : primary ? (
+        <>
+          Попробовать демо <ArrowRight className="size-5" />
+        </>
+      ) : (
+        "Войти в демо"
+      )}
     </Button>
   );
 }

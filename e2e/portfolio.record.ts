@@ -34,10 +34,10 @@ test("record a document question and check its source", async ({ browser, baseUR
   const title = "Выдача анализов.pdf";
   try {
     await page.goto("/login");
-    await button("Войти в демо").waitFor();
+    await button("Попробовать демо").waitFor();
     await shot("login");
     await wait(1200);
-    await click(button("Войти в демо"));
+    await click(button("Попробовать демо"));
     await page.getByRole("button", { name: "Без тура" }).click();
     const input = page.getByRole("textbox", { name: "Вопрос по документам" });
     await input.waitFor();

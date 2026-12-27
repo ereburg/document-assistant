@@ -34,7 +34,7 @@ for (const width of [390, 1360]) {
       if (r.url().endsWith("/api/chat")) models.push(r.postDataJSON().provider);
     });
     await page.goto("/login");
-    await button(page, "Войти в демо").click();
+    await button(page, "Попробовать демо").click();
     await expect(page.getByText("5 вопросов к ИИ в день", { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("intro.png"), animations: "disabled" });
     await button(page, "Показать за 3 шага").click();

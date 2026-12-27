@@ -4,9 +4,8 @@ const target = "/documents?tab=files&q=a%26b";
 
 async function openAuthPage(page: Page, path: string) {
   // The server-rendered button is visible before hydration attaches its click handler.
-  const providers = page.waitForResponse("**/api/auth/providers");
   await page.goto(path);
-  await providers;
+  await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeEnabled();
 }
 
 test("mobile demo recovers from network and service errors without losing the destination", async ({
@@ -14,7 +13,7 @@ test("mobile demo recovers from network and service errors without losing the de
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openAuthPage(page, target);
-  const demo = page.getByRole("button", { name: "Войти в демо" });
+  const demo = page.getByRole("button", { name: "Попробовать демо" });
   await page.route("**/api/auth/demo", (route) => route.abort(), { times: 1 });
   await demo.click();
   await expect(page.getByText("Демо-вход недоступен")).toBeVisible();
@@ -36,6 +35,7 @@ test("registration and email login preserve credentials for retry and return to 
   const password = "test-only-" + crypto.randomUUID();
   for (const signup of [true, false]) {
     await openAuthPage(page, target);
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
     if (signup) {
       await page.getByRole("link", { name: "Создать аккаунт" }).click();
       await page.locator("#register-name").fill("Анна Лесина");
@@ -60,6 +60,7 @@ test("OAuth retries with local success and cancellation destinations", async ({ 
   await page.route("**/api/auth/providers", (r) => r.fulfill({ json: { github: true, google: true } }));
   await page.route("**/api/auth/sign-in/social", (r) => r.abort());
   await openAuthPage(page, target);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
   await page.getByRole("link", { name: "Создать аккаунт" }).click();
   await page.getByRole("link", { name: /Уже есть аккаунт/ }).click();
   const button = page.getByRole("button", { name: "Войти через GitHub" });
@@ -82,7 +83,7 @@ test("a stalled request times out and releases the demo button", async ({ page }
     await r.abort();
   });
   await openAuthPage(page, "/login");
-  const button = page.getByRole("button", { name: "Войти в демо" });
+  const button = page.getByRole("button", { name: "Попробовать демо" });
   await button.click();
   await expect(page.getByText("Сервер долго не отвечает. Попробуйте ещё раз.")).toBeVisible();
   await expect(button).toBeEnabled();

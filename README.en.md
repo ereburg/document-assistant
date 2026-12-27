@@ -23,7 +23,7 @@ bun run dev
 
 The interface and example corpus are in Russian.
 
-1. Open [localhost:3000](http://localhost:3000), click **Войти в демо** (enter demo) and choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
+1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) and choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
 2. Select **Где получить результаты анализов?** and click the citation. Verify **214** on page 2. Try the phone number question in a new chat. The documents contain no reception phone number.
 3. To reproduce the video, download the [handout](eval/demo/results.pdf) as `Выдача анализов.pdf`. Upload it under **Документы**. Once marked **Готов**, use **Спросить по файлу** in its menu. Ask the same question and check the file name on the citation. The bundled copy has a verified OCR cache. A new upload runs Tesseract again.
 

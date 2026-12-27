@@ -15,7 +15,7 @@ test("demo entry only accepts clicks when ready and submits once", async ({ page
   });
   try {
     await page.goto("/login", { waitUntil: "commit" });
-    const button = page.getByRole("button", { name: "Войти в демо" });
+    const button = page.getByRole("button", { name: "Попробовать демо" });
     await expect(button).toBeVisible();
     expect(await button.isDisabled()).toBe(true);
     scripts.resolve();

@@ -3,6 +3,7 @@ for (const width of [390, 1280]) {
   test("account, theme and private provider settings " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/login");
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Войти в Контекст" })).toBeVisible();
     await page.screenshot({ caret: "initial", path: info.outputPath("login.png") });
     await page.getByRole("link", { name: "Создать аккаунт" }).click();
@@ -67,6 +68,7 @@ for (const width of [390, 1280]) {
     await page.getByRole("button", { name: "Выйти", exact: true }).click();
     await page.waitForURL(/\/login/);
     expect((await page.request.get("/api/documents")).status()).toBe(401);
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
     await page.locator("#login-email").fill(email);
     await page.locator("#login-password").fill(password);
     await page.getByRole("button", { name: "Войти", exact: true }).click();
