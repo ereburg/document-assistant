@@ -23,6 +23,7 @@ export async function processDocument(id?: string, requestId?: string) {
   const db = getDb();
   const job = await claimDocument(id);
   if (!job) return false;
+  const started = performance.now();
   const documentId = job.id;
   if (job.deleting) {
     await finishDeletion(documentId);
@@ -93,14 +94,22 @@ export async function processDocument(id?: string, requestId?: string) {
       });
       if (!saved) return true;
     }
-    await db.update(documents).set({ status: "ready", claimId: null }).where(owner);
+    const done = await db.update(documents).set({ status: "ready", claimId: null }).where(owner);
+    if (done.rowCount)
+      logger.info(
+        { documentId, pageCount, latencyMs: Math.round(performance.now() - started) },
+        "indexing finished",
+      );
   } catch (error) {
     const permanent =
       error instanceof InvalidDocument ||
       error instanceof ExtractionLimitError ||
       error instanceof DailyLimitError;
     const retry = job.attempts < 3 && !permanent;
-    logger.warn({ documentId, retry, attempt: job.attempts }, "indexing failed");
+    logger.warn(
+      { documentId, retry, latencyMs: Math.round(performance.now() - started), attempt: job.attempts },
+      "indexing failed",
+    );
     await db.transaction(async (tx) => {
       const updated = await tx
         .update(documents)
