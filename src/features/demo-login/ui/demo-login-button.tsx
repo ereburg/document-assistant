@@ -1,29 +1,32 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { routes } from "@/shared/config/routes";
+
+import { attemptAuth, nextPath } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
-import { toast } from "@/shared/ui/toast";
 
 export function DemoLoginButton() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
 
   async function login() {
     setPending(true);
-    const response = await fetch("/api/auth/demo", { method: "POST" });
-    setPending(false);
-    if (!response.ok) {
-      toast.add({
-        type: "error",
-        title: "Демо-вход недоступен",
-        description: "Попробуйте ещё раз чуть позже.",
-      });
-      return;
+    try {
+      if (
+        await attemptAuth(
+          "Демо-вход недоступен",
+          "Попробуйте ещё раз чуть позже.",
+          async (signal) => (await fetch("/api/auth/demo", { method: "POST", signal })).status,
+        )
+      ) {
+        router.replace(nextPath(searchParams.get("next")));
+        router.refresh();
+      }
+    } finally {
+      setPending(false);
     }
-    router.push(routes.chat);
-    router.refresh();
   }
 
   return (

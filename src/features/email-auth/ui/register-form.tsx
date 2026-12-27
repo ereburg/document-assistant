@@ -1,21 +1,23 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
-import { routes } from "@/shared/config/routes";
+
+import { attemptAuth, nextPath } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { toast } from "@/shared/ui/toast";
+
 import { registerSchema, type RegisterValues } from "../model/schemas";
 
 export function RegisterForm() {
   const [visible, reveal] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -24,22 +26,23 @@ export function RegisterForm() {
 
   async function onSubmit(values: RegisterValues) {
     setPending(true);
-    const { error } = await authClient.signUp.email({
-      name: values.name,
-      email: values.email,
-      password: values.password,
-    });
-    setPending(false);
-    if (error) {
-      toast.add({
-        type: "error",
-        title: "Не удалось зарегистрироваться",
-        description: "Проверьте данные и попробуйте ещё раз.",
-      });
-      return;
+    try {
+      if (
+        await attemptAuth(
+          "Не удалось зарегистрироваться",
+          "Проверьте данные и попробуйте ещё раз.",
+          async (signal) => {
+            const { error } = await authClient.signUp.email({ ...values, fetchOptions: { signal } });
+            return error?.status ?? 200;
+          },
+        )
+      ) {
+        router.replace(nextPath(searchParams.get("next")));
+        router.refresh();
+      }
+    } finally {
+      setPending(false);
     }
-    router.push(routes.chat);
-    router.refresh();
   }
 
   return (

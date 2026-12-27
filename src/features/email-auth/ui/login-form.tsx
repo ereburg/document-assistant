@@ -6,11 +6,12 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
-import { nextPath } from "../model/next-path";
+
+import { attemptAuth, nextPath } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { toast } from "@/shared/ui/toast";
+
 import { loginSchema, type LoginValues } from "../model/schemas";
 
 export function LoginForm() {
@@ -25,17 +26,19 @@ export function LoginForm() {
 
   async function onSubmit(values: LoginValues) {
     setPending(true);
-    const { error } = await authClient.signIn.email({
-      email: values.email,
-      password: values.password,
-    });
-    setPending(false);
-    if (error) {
-      toast.add({ type: "error", title: "Не удалось войти", description: "Проверьте email и пароль." });
-      return;
+    try {
+      if (
+        await attemptAuth("Не удалось войти", "Проверьте email и пароль.", async (signal) => {
+          const { error } = await authClient.signIn.email({ ...values, fetchOptions: { signal } });
+          return error?.status ?? 200;
+        })
+      ) {
+        router.replace(nextPath(searchParams.get("next")));
+        router.refresh();
+      }
+    } finally {
+      setPending(false);
     }
-    router.push(nextPath(searchParams.get("next")));
-    router.refresh();
   }
 
   return (

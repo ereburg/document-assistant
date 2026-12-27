@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readAuthSessionCookie } from "@/server/auth/session-cookie";
 
 function isPublicPath(pathname: string) {
-  if (pathname === "/api/health") return true;
+  if (pathname === "/api/health" || pathname === "/api/ready") return true;
   if (pathname.startsWith("/api/auth/")) return true;
   return (
     pathname === "/login" ||
@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
 
   if (!sessionCookie && !isPublicPath(pathname) && !isApi) {
     const login = new URL("/login", request.url);
-    login.searchParams.set("next", pathname);
+    login.searchParams.set("next", pathname + request.nextUrl.search);
     const redirect = NextResponse.redirect(login);
     redirect.headers.set("x-request-id", requestId);
     return redirect;
