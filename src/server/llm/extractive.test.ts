@@ -23,6 +23,14 @@ describe("composeExtractiveAnswer", () => {
     expect(answer).toContain("[1]");
   });
 
+  it("keeps a short time with its citation without selecting the scan heading", () => {
+    const scan = { ...source, page: 2, content: "Правила записи\nЗапись открыта до 20:00." };
+    expect(composeExtractiveAnswer("До которого часа открыта запись?", [scan])).toBe(
+      "Запись открыта до 20:00. [1]",
+    );
+    expect(composeExtractiveAnswer("Какие правила?", [scan])).toBe(NO_ANSWER);
+  });
+
   it("refuses when no fragment shares the question words", () => {
     expect(composeExtractiveAnswer("Есть ли у клиники парковка?", [source])).toBe(NO_ANSWER);
   });

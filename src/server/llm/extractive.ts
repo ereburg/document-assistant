@@ -75,10 +75,13 @@ export function tokenize(text: string) {
 }
 
 export function splitSentences(content: string) {
-  return content
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((sentence) => sentence.replace(/\s+/g, " ").trim())
-    .filter((sentence) => sentence.length > 24);
+  return (
+    content
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((sentence) => sentence.replace(/\s+/g, " ").trim())
+      // A short line can still be a complete opening-hours fact in a scan.
+      .filter((sentence) => sentence.length > 24 || /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(sentence))
+  );
 }
 
 export function composeExtractiveAnswer(question: string, sources: CitationSource[]) {
