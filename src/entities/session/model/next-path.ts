@@ -9,3 +9,7 @@ export function nextPath(raw: string | null) {
     return routes.chat;
   return url.pathname + url.search + url.hash;
 }
+
+export function authPath(path: typeof routes.login | typeof routes.register, raw: string | null) {
+  return raw ? path + "?" + new URLSearchParams({ next: nextPath(raw) }) : path;
+}

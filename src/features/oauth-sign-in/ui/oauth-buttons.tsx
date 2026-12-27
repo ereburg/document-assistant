@@ -1,13 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { useAuthProvidersQuery, type OAuthProvider } from "@/entities/session";
+import { useSearchParams } from "next/navigation";
+import {
+  attemptAuth,
+  authPath,
+  nextPath,
+  useAuthProvidersQuery,
+  type OAuthProvider,
+} from "@/entities/session";
 import { authClient } from "@/shared/api/auth-client";
-import { routes } from "@/shared/config/routes";
+
 import { Button } from "@/shared/ui/button";
-import { toast } from "@/shared/ui/toast";
 
 export function OAuthButtons() {
+  const next = useSearchParams().get("next");
   const providers = useAuthProvidersQuery();
   const [pending, setPending] = useState<OAuthProvider | null>(null);
   const github = providers.data?.github ?? false;
@@ -16,18 +23,18 @@ export function OAuthButtons() {
 
   async function start(provider: OAuthProvider) {
     setPending(provider);
-    const { error } = await authClient.signIn.social({
-      provider,
-      callbackURL: routes.chat,
-      errorCallbackURL: new URL(routes.login, window.location.origin).href,
-    });
-    if (error) {
-      setPending(null);
-      toast.add({
-        type: "error",
-        title: "Не удалось начать вход",
-        description: "Попробуйте другой способ входа.",
+    try {
+      await attemptAuth("Не удалось начать вход", "Попробуйте другой способ входа.", async (signal) => {
+        const { error } = await authClient.signIn.social({
+          provider,
+          callbackURL: nextPath(next),
+          errorCallbackURL: new URL(authPath("/login", next), window.location.origin).href,
+          fetchOptions: { signal },
+        });
+        return error?.status ?? 200;
       });
+    } finally {
+      setPending(null);
     }
   }
 

@@ -1,3 +1,4 @@
+import { demoReadiness } from "@/server/ingest/demo-readiness";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getAuth } from "@/server/auth/auth";
 import { cleanupExpiredDemoUsersIfDue, createTemporaryDemoUser } from "@/server/auth/demo-user";
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
       await ensureDatabase();
       const limited = await takeRateLimit(addressRateSubject(request.headers), "auth_demo");
       if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
+      if ((await demoReadiness()).status === "incomplete")
+        return jsonError(503, "demo_unavailable", "Демонстрационные документы пока недоступны.");
       await cleanupExpiredDemoUsersIfDue();
       const demo = await createTemporaryDemoUser();
       const signedIn = await runDemoCredentialSignIn(async () =>

@@ -1,9 +1,13 @@
+"use client";
+import { useSearchParams } from "next/navigation";
+import { authPath } from "@/entities/session";
 import Link from "next/link";
 import { AccountFrame } from "@/widgets/account/ui/account-frame";
 import { DemoLoginButton } from "@/features/demo-login";
 import { OAuthButtons } from "@/features/oauth-sign-in";
 import { RegisterForm } from "@/features/email-auth";
 export function RegisterPage() {
+  const params = useSearchParams();
   return (
     <AccountFrame>
       <section>
@@ -14,7 +18,7 @@ export function RegisterPage() {
         <div className="or">или</div>
         <DemoLoginButton />
         <div className="mt-5 text-center text-sm text-primary">
-          <Link href="/login">Уже есть аккаунт? Войти</Link>
+          <Link href={authPath("/login", params.get("next"))}>Уже есть аккаунт? Войти</Link>
         </div>
       </section>
     </AccountFrame>

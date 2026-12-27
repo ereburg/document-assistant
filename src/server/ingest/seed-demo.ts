@@ -3,10 +3,11 @@ import "server-only";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { ensureDemoUser } from "@/server/auth/demo-user";
 import { getDb } from "@/server/db/client";
-import { chunks, documents } from "@/server/db/schema";
+import { demoReadiness } from "./demo-readiness";
+import { documents } from "@/server/db/schema";
 import { demoDocuments, type DemoDocument } from "./demo-sources";
 import { detectDocumentKind } from "./detect";
 import { processDocument } from "./process";
@@ -45,17 +46,15 @@ async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>>
 
 export async function seedDemoCorpus() {
   const db = getDb();
-  const ready = await db.execute(
-    sql`select count(*)::int as count from documents where is_demo_corpus = true and status = 'ready'`,
-  );
-  const readyCount = Number((ready.rows?.[0] as { count?: number } | undefined)?.count ?? 0);
-  if (readyCount >= demoDocuments.length) return;
+  const { available, status } = await demoReadiness();
+  if (status !== "incomplete") return;
 
   const demoUser = await ensureDemoUser();
   const files = await demoCorpus();
   for (const file of files) {
+    if (available.has(file.name)) continue;
     const [existing] = await db
-      .select({ id: documents.id, status: documents.status })
+      .select({ id: documents.id })
       .from(documents)
       .where(
         and(
@@ -65,25 +64,23 @@ export async function seedDemoCorpus() {
         ),
       )
       .limit(1);
-    if (existing?.status === "ready") {
-      const [embedded] = await db
-        .select({ id: chunks.id })
-        .from(chunks)
-        .where(and(eq(chunks.documentId, existing.id), isNotNull(chunks.embedding)))
-        .limit(1);
-      if (embedded) continue;
-    }
-
     const bytes = file.bytes;
     const detected = detectDocumentKind(bytes, file.name);
     if (!detected) continue;
     const id = existing?.id ?? crypto.randomUUID();
     await saveUpload(id, bytes);
     if (existing) {
-      await db.delete(chunks).where(eq(chunks.documentId, id));
       await db
         .update(documents)
-        .set({ status: "queued", error: null, mime: detected.mime, sizeBytes: bytes.byteLength })
+        .set({
+          status: "queued",
+          availableAt: sql`now()`,
+          attempts: 0,
+          claimId: null,
+          error: null,
+          mime: detected.mime,
+          sizeBytes: bytes.byteLength,
+        })
         .where(eq(documents.id, id));
     } else {
       await db.insert(documents).values({
