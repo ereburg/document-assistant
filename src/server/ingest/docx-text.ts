@@ -17,7 +17,8 @@ export async function docxToText(bytes: Uint8Array) {
   assertZipUncompressedSize(bytes);
   const xml = await readZipEntry(bytes, "word/document.xml", maxUncompressedBytes);
   const text = cleanText(docxXmlToText(xml));
-  if (text.length > 400_000) throw new Error("В файле слишком много текста. Сократите документ и загрузите снова.");
+  if (text.length > 400_000)
+    throw new Error("В файле слишком много текста. Сократите документ и загрузите снова.");
   return text;
 }
 
@@ -117,7 +118,13 @@ function inflateLimited(data: Buffer, maxBytes: number) {
 function findEocd(bytes: Uint8Array) {
   const start = Math.max(0, bytes.length - 66_000);
   for (let index = bytes.length - 22; index >= start; index -= 1) {
-    if (bytes[index] === 0x50 && bytes[index + 1] === 0x4b && bytes[index + 2] === 0x05 && bytes[index + 3] === 0x06) return index;
+    if (
+      bytes[index] === 0x50 &&
+      bytes[index + 1] === 0x4b &&
+      bytes[index + 2] === 0x05 &&
+      bytes[index + 3] === 0x06
+    )
+      return index;
   }
   throw new Error("Файл Word повреждён");
 }

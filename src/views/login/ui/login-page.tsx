@@ -31,7 +31,10 @@ export function LoginPage() {
           <DemoLoginButton />
           <p className="text-center text-sm text-muted-foreground">
             Нет аккаунта?{" "}
-            <Link href={routes.register} className="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+            <Link
+              href={routes.register}
+              className="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
               Зарегистрироваться
             </Link>
           </p>

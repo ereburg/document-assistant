@@ -18,7 +18,9 @@ export function RegisterPage() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Регистрация</CardTitle>
-          <CardDescription>Создайте аккаунт, чтобы хранить документы отдельно от других пользователей.</CardDescription>
+          <CardDescription>
+            Создайте аккаунт, чтобы хранить документы отдельно от других пользователей.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <RegisterForm />
@@ -31,7 +33,10 @@ export function RegisterPage() {
           <DemoLoginButton />
           <p className="text-center text-sm text-muted-foreground">
             Уже есть аккаунт?{" "}
-            <Link href={routes.login} className="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+            <Link
+              href={routes.login}
+              className="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
               Войти
             </Link>
           </p>

@@ -45,7 +45,12 @@ export function ExpensesPage() {
   const [days, setDays] = useState<(typeof periods)[number]["id"]>(7);
   const usageQuery = useUsageQuery(days);
   const summary = usageQuery.data ?? null;
-  const error = usageQuery.error instanceof Error ? usageQuery.error.message : usageQuery.error ? "Не удалось загрузить расходы" : null;
+  const error =
+    usageQuery.error instanceof Error
+      ? usageQuery.error.message
+      : usageQuery.error
+        ? "Не удалось загрузить расходы"
+        : null;
 
   const share = summary && summary.limit > 0 ? Math.min(100, (summary.today / summary.limit) * 100) : 0;
   const average = summary && summary.periodRequests > 0 ? summary.periodCost / summary.periodRequests : 0;
@@ -56,7 +61,9 @@ export function ExpensesPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl leading-8 font-semibold tracking-[-0.015em]">Расходы</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Оценка по таблице тарифов, не счёт провайдера. День считается по Europe/Moscow.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Оценка по таблице тарифов, не счёт провайдера. День считается по Europe/Moscow.
+            </p>
           </div>
           <div className="flex rounded-full bg-secondary p-1" role="tablist" aria-label="Период">
             {periods.map((period) => (
@@ -103,7 +110,9 @@ export function ExpensesPage() {
               <Empty className="border">
                 <EmptyHeader>
                   <EmptyTitle>Расходы появятся после первого вопроса</EmptyTitle>
-                  <EmptyDescription>Демо-ответы тоже пишутся в журнал как оценка, а не как счёт.</EmptyDescription>
+                  <EmptyDescription>
+                    Демо-ответы тоже пишутся в журнал как оценка, а не как счёт.
+                  </EmptyDescription>
                 </EmptyHeader>
                 <Button asChild variant="outline">
                   <Link href={routes.chat}>Перейти в чат</Link>
@@ -113,7 +122,9 @@ export function ExpensesPage() {
               <div className="rounded-xl border border-border p-4">
                 <h2 className="mb-3 text-sm font-medium">По дням</h2>
                 <ChartContainer config={chartConfig} className="h-[200px] w-full">
-                  <BarChart data={summary.byDay.map((day) => ({ label: day.day.slice(5), cost: day.costRub }))}>
+                  <BarChart
+                    data={summary.byDay.map((day) => ({ label: day.day.slice(5), cost: day.costRub }))}
+                  >
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} />
                     <YAxis hide />
@@ -159,7 +170,10 @@ function Breakdown({ title, rows }: { title: string; rows: UsageSummary["byProvi
                 <td className="py-2">
                   {kindLabel[row.key] ?? row.key}
                   <div className="mt-1 h-1 w-24 overflow-hidden rounded-full bg-secondary">
-                    <div className="h-full bg-chart-2" style={{ width: `${Math.max(4, (row.costRub / max) * 100)}%` }} />
+                    <div
+                      className="h-full bg-chart-2"
+                      style={{ width: `${Math.max(4, (row.costRub / max) * 100)}%` }}
+                    />
                   </div>
                 </td>
                 <td className="py-2 font-mono text-xs">{row.requests}</td>

@@ -15,7 +15,9 @@ export class DailyLimitError extends Error {
   readonly limit: number;
 
   constructor(spent: number, limit: number) {
-    super(`Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`);
+    super(
+      `Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`,
+    );
     this.spent = spent;
     this.limit = limit;
     this.name = "DailyLimitError";
@@ -32,7 +34,9 @@ export async function spendRub(userId: string, scope: "today" | "all") {
     scope === "today"
       ? sql`user_id = ${userId} and (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`
       : sql`user_id = ${userId}`;
-  const result = await getDb().execute(sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where ${where}`);
+  const result = await getDb().execute(
+    sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where ${where}`,
+  );
   return amountOf(result);
 }
 
@@ -68,7 +72,9 @@ export async function recordUsage(entry: {
   requestId: string;
 }) {
   const price = costRub(entry);
-  await getDb().insert(usageLogs).values({ ...entry, costRub: price });
+  await getDb()
+    .insert(usageLogs)
+    .values({ ...entry, costRub: price });
   return price;
 }
 

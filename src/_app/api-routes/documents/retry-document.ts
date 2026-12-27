@@ -64,7 +64,8 @@ export const POST = withApiUser(async (request, user, context: { params: Promise
       }
     });
   } catch (error) {
-    if (error instanceof RetryRejected) return jsonError(error.decision.status, error.decision.code, error.decision.message);
+    if (error instanceof RetryRejected)
+      return jsonError(error.decision.status, error.decision.code, error.decision.message);
     throw error;
   }
   const requestId = currentRequestId() ?? parsed.data.id;

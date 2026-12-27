@@ -2,14 +2,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 const forbidden = [/openrouter\.ai/i, /OPENROUTER_/, /sk-or-/, /HTTP-Referer/i];
-const roots = [
-  "src/features",
-  "src/widgets",
-  "src/entities",
-  "src/views",
-  "src/shared",
-  ".next/static",
-];
+const roots = ["src/features", "src/widgets", "src/entities", "src/views", "src/shared", ".next/static"];
 
 async function walk(dir, files = []) {
   let entries = [];

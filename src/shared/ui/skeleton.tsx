@@ -1,13 +1,9 @@
-import { cn } from "@/shared/lib/cn"
+import { cn } from "@/shared/lib/cn";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="skeleton"
-      className={cn("animate-pulse rounded-md bg-accent", className)}
-      {...props}
-    />
-  )
+    <div data-slot="skeleton" className={cn("animate-pulse rounded-md bg-accent", className)} {...props} />
+  );
 }
 
-export { Skeleton }
+export { Skeleton };

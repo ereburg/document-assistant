@@ -126,7 +126,11 @@ export async function deleteByokSettings(userId: string, providerId: string, isD
   return deleted.length > 0;
 }
 
-export async function readByokSecret(userId: string, providerId: string, isDemo = false): Promise<ByokSecretSettings | null> {
+export async function readByokSecret(
+  userId: string,
+  providerId: string,
+  isDemo = false,
+): Promise<ByokSecretSettings | null> {
   if (isDemo) throw new DemoReadonlyError();
   const id = asProviderId(providerId);
   if (!id) return null;

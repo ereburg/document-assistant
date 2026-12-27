@@ -58,16 +58,36 @@ export function SourceViewer({
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <p className="text-sm font-medium">Источник {source.n}</p>
         <div className="ml-auto flex items-center gap-1">
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onPrev} disabled={index <= 0} aria-label="Предыдущий источник">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onPrev}
+            disabled={index <= 0}
+            aria-label="Предыдущий источник"
+          >
             <ChevronLeft />
           </Button>
           <span className="font-mono text-xs text-muted-foreground">
             {index + 1} / {total}
           </span>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onNext} disabled={index >= total - 1} aria-label="Следующий источник">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onNext}
+            disabled={index >= total - 1}
+            aria-label="Следующий источник"
+          >
             <ChevronRight />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Закрыть источник">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label="Закрыть источник"
+          >
             ×
           </Button>
         </div>
@@ -81,17 +101,28 @@ export function SourceViewer({
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-          {source.heading ? <span className="rounded-md bg-secondary px-2 py-1">Раздел «{source.heading}»</span> : null}
-          {source.flagged ? <span className="rounded-md bg-warning-soft px-2 py-1 text-warning">Помечен при индексации</span> : null}
+          {source.heading ? (
+            <span className="rounded-md bg-secondary px-2 py-1">Раздел «{source.heading}»</span>
+          ) : null}
+          {source.flagged ? (
+            <span className="rounded-md bg-warning-soft px-2 py-1 text-warning">Помечен при индексации</span>
+          ) : null}
         </div>
-        <div className="rounded-xl border border-border bg-card p-4 text-sm leading-6 whitespace-pre-wrap">{highlight(body, answer)}</div>
+        <div className="rounded-xl border border-border bg-card p-4 text-sm leading-6 whitespace-pre-wrap">
+          {highlight(body, answer)}
+        </div>
         <div>
           <div className="mb-1 flex justify-between text-xs text-muted-foreground">
             <span>Релевантность фрагмента</span>
-            <span className="font-mono">{shown.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span className="font-mono">
+              {shown.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(shown * 100)}%` }} />
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${Math.round(shown * 100)}%` }}
+            />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Гибридный поиск: векторный + полнотекстовый</p>
         </div>

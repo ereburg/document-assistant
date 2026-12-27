@@ -44,6 +44,7 @@ export function costRub(input: {
   outputTokens: number;
 }): number {
   const rates = ratesFor(input.kind, input.provider);
-  const cost = (input.inputTokens / 1000) * rates.inputPer1k + (input.outputTokens / 1000) * rates.outputPer1k;
+  const cost =
+    (input.inputTokens / 1000) * rates.inputPer1k + (input.outputTokens / 1000) * rates.outputPer1k;
   return Math.round(cost * 10000) / 10000;
 }

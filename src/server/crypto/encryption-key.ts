@@ -36,7 +36,7 @@ export async function encryptionKey() {
   if (configured) {
     const valid = assertConfiguredLength(configured, "ENCRYPTION_KEY");
     if (valid) return valid;
-  } else if (isProductionRuntime() && !(process.env.BETTER_AUTH_SECRET?.trim())) {
+  } else if (isProductionRuntime() && !process.env.BETTER_AUTH_SECRET?.trim()) {
     throw new Error("ENCRYPTION_KEY must be set and at least 32 characters in production");
   }
   return deriveFromSecret(await betterAuthSecret());

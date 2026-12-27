@@ -35,7 +35,11 @@ export function keyHintFor(secret: string) {
   return `•••${tail || "****"}`;
 }
 
-export async function encryptSecret(plaintext: string, aad: string, secret?: string): Promise<EncryptedSecret> {
+export async function encryptSecret(
+  plaintext: string,
+  aad: string,
+  secret?: string,
+): Promise<EncryptedSecret> {
   const keyMaterial = secret ?? (await encryptionKey());
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", deriveKey(keyMaterial), iv);
@@ -59,7 +63,10 @@ function decryptWith(secret: string, payload: EncryptedSecret, aad: string) {
   const decipher = createDecipheriv("aes-256-gcm", deriveKey(secret), iv);
   decipher.setAAD(Buffer.from(aad, "utf8"));
   decipher.setAuthTag(authTag);
-  const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.encryptedApiKey, "base64")), decipher.final()]);
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(payload.encryptedApiKey, "base64")),
+    decipher.final(),
+  ]);
   return decrypted.toString("utf8");
 }
 

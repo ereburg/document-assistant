@@ -15,7 +15,11 @@ export function DemoLoginButton() {
     const response = await fetch("/api/auth/demo", { method: "POST" });
     setPending(false);
     if (!response.ok) {
-      toast.add({ type: "error", title: "Демо-вход недоступен", description: "Попробуйте ещё раз чуть позже." });
+      toast.add({
+        type: "error",
+        title: "Демо-вход недоступен",
+        description: "Попробуйте ещё раз чуть позже.",
+      });
       return;
     }
     router.push(routes.chat);

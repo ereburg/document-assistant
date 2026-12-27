@@ -46,15 +46,28 @@ export const POST = withApiUser(async (request, user) => {
     aborted = true;
   });
 
-  let payload: { id?: unknown; messages?: UIMessage[]; profileId?: unknown; provider?: unknown; documentId?: unknown; credentials?: unknown };
+  let payload: {
+    id?: unknown;
+    messages?: UIMessage[];
+    profileId?: unknown;
+    provider?: unknown;
+    documentId?: unknown;
+    credentials?: unknown;
+  };
   try {
     const raw = await readBodyLimited(request, 200_000);
     payload = JSON.parse(new TextDecoder().decode(raw)) as typeof payload;
   } catch (error) {
-    if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
+    if (error instanceof BodyTooLargeError)
+      return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
     return jsonError(400, "bad_request", "Некорректный запрос");
   }
-  if (typeof payload.id !== "string" || payload.id.length === 0 || payload.id.length > 200 || !Array.isArray(payload.messages)) {
+  if (
+    typeof payload.id !== "string" ||
+    payload.id.length === 0 ||
+    payload.id.length > 200 ||
+    !Array.isArray(payload.messages)
+  ) {
     return jsonError(400, "bad_request", "Некорректный запрос");
   }
   if (payload.credentials !== undefined) {
@@ -62,7 +75,10 @@ export const POST = withApiUser(async (request, user) => {
   }
   const history = chatTooLarge(payload.messages);
   if (history) return jsonError(400, "bad_request", history);
-  const documentId = typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success ? payload.documentId : null;
+  const documentId =
+    typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success
+      ? payload.documentId
+      : null;
 
   const question = latestUserText(payload.messages);
   if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
@@ -79,13 +95,18 @@ export const POST = withApiUser(async (request, user) => {
   }
 
   const requestedProfile =
-    typeof payload.profileId === "string" ? payload.profileId : typeof payload.provider === "string" ? payload.provider : null;
+    typeof payload.profileId === "string"
+      ? payload.profileId
+      : typeof payload.provider === "string"
+        ? payload.provider
+        : null;
 
   let resolvedModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   try {
     resolvedModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
   } catch (error) {
-    if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
+    if (error instanceof DemoReadonlyError)
+      return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
     const sanitized = sanitizeUpstreamError(error);
     logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
     return jsonError(sanitized.status, sanitized.code, sanitized.message);
@@ -203,7 +224,10 @@ export const POST = withApiUser(async (request, user) => {
           sendReasoning: false,
           onError: (error) => {
             const sanitized = sanitizeUpstreamError(error);
-            logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat stream failed");
+            logger.error(
+              { ...safeErrorFields(error), requestId, code: sanitized.code },
+              "chat stream failed",
+            );
             return sanitized.message;
           },
           messageMetadata: ({ part }) => {

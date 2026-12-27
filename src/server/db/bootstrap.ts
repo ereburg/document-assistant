@@ -84,7 +84,9 @@ function patchClient(client: pg.PoolClient) {
   const query = client.query.bind(client);
   client.query = ((config: unknown, values?: unknown) => {
     const stripped = withoutDrizzleTypeParsers(config, values);
-    return stripped ? query(stripped.config as never, stripped.values as never) : query(config as never, values as never);
+    return stripped
+      ? query(stripped.config as never, stripped.values as never)
+      : query(config as never, values as never);
   }) as typeof client.query;
   return client;
 }
@@ -137,7 +139,9 @@ async function migrationFiles() {
     const folder = path.join(process.cwd(), "drizzle");
     const names = (await readdir(folder)).filter((name) => name.endsWith(".sql")).sort();
     if (names.length > 0) {
-      return await Promise.all(names.map(async (name) => ({ name, sql: await readFile(path.join(folder, name), "utf8") })));
+      return await Promise.all(
+        names.map(async (name) => ({ name, sql: await readFile(path.join(folder, name), "utf8") })),
+      );
     }
   } catch {
     // Hosted runtime may not include the drizzle directory.
@@ -158,7 +162,11 @@ async function drizzleMigrationCount(pool: pg.Pool) {
   const tables = await pool.query<{ drizzle: string | null; pub: string | null }>(
     "select to_regclass('drizzle.__drizzle_migrations') as drizzle, to_regclass('public.__drizzle_migrations') as pub",
   );
-  const table = tables.rows[0]?.drizzle ? "drizzle.__drizzle_migrations" : tables.rows[0]?.pub ? "public.__drizzle_migrations" : null;
+  const table = tables.rows[0]?.drizzle
+    ? "drizzle.__drizzle_migrations"
+    : tables.rows[0]?.pub
+      ? "public.__drizzle_migrations"
+      : null;
   if (!table) return 0;
   const count = await pool.query<{ count: string }>(`select count(*)::text as count from ${table}`);
   return Number(count.rows[0]?.count ?? 0);
@@ -171,7 +179,9 @@ async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
     await client.query("set statement_timeout = 10000");
     let locked = false;
     while (Date.now() < deadline) {
-      const result = await client.query<{ locked: boolean }>("select pg_try_advisory_lock($1) as locked", [MIGRATION_LOCK]);
+      const result = await client.query<{ locked: boolean }>("select pg_try_advisory_lock($1) as locked", [
+        MIGRATION_LOCK,
+      ]);
       if (result.rows[0]?.locked) {
         locked = true;
         break;
@@ -190,10 +200,14 @@ async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
 async function applySqlFiles(pool: pg.Pool) {
   await pool.query("create table if not exists schema_migrations (name text primary key)");
   const files = await migrationFiles();
-  const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name));
+  const done = new Set(
+    (await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name),
+  );
   if (done.size === 0 && (await drizzleMigrationCount(pool)) >= files.length) {
     for (const file of files) {
-      await pool.query("insert into schema_migrations (name) values ($1) on conflict do nothing", [file.name]);
+      await pool.query("insert into schema_migrations (name) values ($1) on conflict do nothing", [
+        file.name,
+      ]);
       done.add(file.name);
     }
   }

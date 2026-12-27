@@ -15,7 +15,9 @@ const questionsPath = "eval/questions.jsonl";
 const resultsPath = "eval/results.md";
 
 function moscowDate() {
-  return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "long" }).format(new Date());
+  return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "long" }).format(
+    new Date(),
+  );
 }
 
 async function writeSkipped(reason: string) {
@@ -57,7 +59,8 @@ async function scoreMode(questions: Question[], mode: RetrieveMode) {
       if (found.sources.length === 0) unansweredHeld += 1;
       continue;
     }
-    if (!item.document || !item.phrase) throw new Error(`У вопроса нет ожидаемого источника: ${item.question}`);
+    if (!item.document || !item.phrase)
+      throw new Error(`У вопроса нет ожидаемого источника: ${item.question}`);
     ranks.push(firstHitRank(found.sources, { document: item.document, phrase: item.phrase }));
   }
   return {
@@ -72,14 +75,18 @@ async function scoreMode(questions: Question[], mode: RetrieveMode) {
 }
 
 if (!process.env.EMBEDDING_PROVIDER) process.env.EMBEDDING_PROVIDER = "local";
-if (process.env.EMBEDDING_PROVIDER !== "local" && !(process.env.EMBEDDING_BASE_URL && process.env.EMBEDDING_API_KEY)) {
+if (
+  process.env.EMBEDDING_PROVIDER !== "local" &&
+  !(process.env.EMBEDDING_BASE_URL && process.env.EMBEDDING_API_KEY)
+) {
   process.env.EMBEDDING_PROVIDER = "local";
 }
 
 await ensureDatabase();
 const questions = await loadQuestions();
 const env = getEnv();
-const provider = env.EMBEDDING_PROVIDER === "local" || !env.EMBEDDING_BASE_URL ? "local" : env.EMBEDDING_PROVIDER;
+const provider =
+  env.EMBEDDING_PROVIDER === "local" || !env.EMBEDDING_BASE_URL ? "local" : env.EMBEDDING_PROVIDER;
 const local = provider === "local";
 
 try {

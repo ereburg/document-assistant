@@ -45,13 +45,29 @@ export function LoginForm() {
     <form className="grid gap-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <div className="grid gap-2">
         <Label htmlFor="login-email">Email</Label>
-        <Input id="login-email" type="email" autoComplete="email" disabled={pending} {...form.register("email")} />
-        {form.formState.errors.email ? <p className="text-xs text-destructive">{form.formState.errors.email.message}</p> : null}
+        <Input
+          id="login-email"
+          type="email"
+          autoComplete="email"
+          disabled={pending}
+          {...form.register("email")}
+        />
+        {form.formState.errors.email ? (
+          <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+        ) : null}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="login-password">Пароль</Label>
-        <Input id="login-password" type="password" autoComplete="current-password" disabled={pending} {...form.register("password")} />
-        {form.formState.errors.password ? <p className="text-xs text-destructive">{form.formState.errors.password.message}</p> : null}
+        <Input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          disabled={pending}
+          {...form.register("password")}
+        />
+        {form.formState.errors.password ? (
+          <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+        ) : null}
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? "Входим…" : "Войти"}

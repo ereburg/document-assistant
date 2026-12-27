@@ -23,7 +23,9 @@ export const DELETE = withApiUser(async (_request, user, context: { params: Prom
   if (!decision.ok) return jsonError(decision.status, decision.code, decision.message);
   const removed = await db
     .delete(documents)
-    .where(and(eq(documents.id, parsed.data.id), eq(documents.userId, user.id), eq(documents.isDemoCorpus, false)))
+    .where(
+      and(eq(documents.id, parsed.data.id), eq(documents.userId, user.id), eq(documents.isDemoCorpus, false)),
+    )
     .returning({ id: documents.id });
   if (removed.length === 0) return jsonError(404, "not_found", "Документ не найден");
   await deleteUpload(parsed.data.id);

@@ -11,7 +11,9 @@ export type ExpectedHit = {
 };
 
 export function firstHitRank(rows: RankedChunk[], expected: ExpectedHit): number | null {
-  const index = rows.findIndex((row) => row.content.includes(expected.phrase) && row.documentTitle.includes(expected.document));
+  const index = rows.findIndex(
+    (row) => row.content.includes(expected.phrase) && row.documentTitle.includes(expected.document),
+  );
   return index === -1 ? null : index + 1;
 }
 

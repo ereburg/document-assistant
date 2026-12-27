@@ -22,19 +22,33 @@ export function OAuthButtons() {
     });
     if (error) {
       setPending(null);
-      toast.add({ type: "error", title: "Не удалось начать вход", description: "Попробуйте другой способ входа." });
+      toast.add({
+        type: "error",
+        title: "Не удалось начать вход",
+        description: "Попробуйте другой способ входа.",
+      });
     }
   }
 
   return (
     <div className="grid gap-2">
       {github ? (
-        <Button type="button" variant="outline" disabled={pending !== null} onClick={() => void start("github")}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending !== null}
+          onClick={() => void start("github")}
+        >
           {pending === "github" ? "Переходим в GitHub…" : "Войти через GitHub"}
         </Button>
       ) : null}
       {google ? (
-        <Button type="button" variant="outline" disabled={pending !== null} onClick={() => void start("google")}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending !== null}
+          onClick={() => void start("google")}
+        >
           {pending === "google" ? "Переходим в Google…" : "Войти через Google"}
         </Button>
       ) : null}

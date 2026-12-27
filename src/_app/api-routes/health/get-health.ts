@@ -27,7 +27,10 @@ export async function GET(request: Request) {
       return Response.json({ ok: true, database: "up", vector: true, engine });
     } catch (error) {
       logger.error(safeErrorFields(error), "health check failed");
-      return Response.json({ ok: false, database: "down", vector: false, engine: databaseEngine() ?? "unknown" }, { status: 503 });
+      return Response.json(
+        { ok: false, database: "down", vector: false, engine: databaseEngine() ?? "unknown" },
+        { status: 503 },
+      );
     }
   });
 }

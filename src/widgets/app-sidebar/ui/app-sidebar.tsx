@@ -16,10 +16,29 @@ import { finishUploadAfterDocuments, UploadBusy, useUploadDocument } from "@/fea
 import { Spinner } from "@/shared/ui/spinner";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarSeparator, useSidebar } from "@/shared/ui/sidebar";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarSeparator,
+  useSidebar,
+} from "@/shared/ui/sidebar";
 
 function moscowKey(date: Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }
 
 function groupChats(chats: ChatSummaryDto[]) {
@@ -87,7 +106,11 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
   return (
     <Sidebar collapsible="offcanvas" className="border-sidebar-border">
       <SidebarHeader className="h-14 justify-center px-3">
-        <Link href={routes.chat} className="flex items-center gap-2 rounded-md px-1 focus-visible:outline-none" aria-label="Ассистент по документам">
+        <Link
+          href={routes.chat}
+          className="flex items-center gap-2 rounded-md px-1 focus-visible:outline-none"
+          aria-label="Ассистент по документам"
+        >
           <span className="flex size-7 items-center justify-center rounded-lg bg-brand-soft text-brand-soft-foreground">
             <FileText className="size-4" />
           </span>
@@ -112,17 +135,29 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith(routes.documents)} tooltip="Документы">
-                  <Link href={routes.documents} aria-current={pathname.startsWith(routes.documents) ? "page" : undefined}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(routes.documents)}
+                  tooltip="Документы"
+                >
+                  <Link
+                    href={routes.documents}
+                    aria-current={pathname.startsWith(routes.documents) ? "page" : undefined}
+                  >
                     <FileText />
                     <span>Документы</span>
-                    <span className="ml-auto font-mono text-xs text-muted-foreground">{documents.length}</span>
+                    <span className="ml-auto font-mono text-xs text-muted-foreground">
+                      {documents.length}
+                    </span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={pathname.startsWith(routes.expenses)} tooltip="Расходы">
-                  <Link href={routes.expenses} aria-current={pathname.startsWith(routes.expenses) ? "page" : undefined}>
+                  <Link
+                    href={routes.expenses}
+                    aria-current={pathname.startsWith(routes.expenses) ? "page" : undefined}
+                  >
                     <Receipt />
                     <span>Расходы</span>
                   </Link>
@@ -161,7 +196,9 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
                 <SidebarMenuItem key={document.id}>
                   <SidebarMenuButton asChild className="h-8">
                     <Link href={routes.document(document.id)}>
-                      <span className="w-8 shrink-0 font-mono text-[10px] text-muted-foreground">{documentKind(document.title, document.mime)}</span>
+                      <span className="w-8 shrink-0 font-mono text-[10px] text-muted-foreground">
+                        {documentKind(document.title, document.mime)}
+                      </span>
                       <span className="truncate">{document.title}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -169,7 +206,12 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
               ))}
               <SidebarMenuItem>
                 {uploading ? (
-                  <SidebarMenuButton type="button" className="h-8 text-muted-foreground" aria-disabled="true" disabled>
+                  <SidebarMenuButton
+                    type="button"
+                    className="h-8 text-muted-foreground"
+                    aria-disabled="true"
+                    disabled
+                  >
                     <Spinner aria-hidden />
                     <span>Загрузка файла…</span>
                   </SidebarMenuButton>
@@ -194,7 +236,11 @@ export function AppSidebar({ onNewChat }: { onNewChat: () => void }) {
                               if (pathname.startsWith(routes.documents)) finishUploadAfterDocuments();
                               router.push(routes.documents);
                             })
-                            .catch((error: unknown) => setUploadError(error instanceof Error ? error.message : "Не удалось загрузить файл"));
+                            .catch((error: unknown) =>
+                              setUploadError(
+                                error instanceof Error ? error.message : "Не удалось загрузить файл",
+                              ),
+                            );
                         }}
                       />
                     </label>

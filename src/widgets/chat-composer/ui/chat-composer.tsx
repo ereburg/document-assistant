@@ -8,7 +8,13 @@ import { setDocumentScope, useDocumentScope } from "@/features/select-model";
 import { cn } from "@/shared/lib/cn";
 import { useKeyboardNav } from "@/shared/lib/keyboard-nav";
 import { Button } from "@/shared/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 
 export function ChatComposer({
   value,
@@ -36,7 +42,10 @@ export function ChatComposer({
   const [focused, setFocused] = useState(false);
   const scope = useDocumentScope();
   const ready = documents.filter((document) => document.status === "ready");
-  const current = scope === "all" ? "Все документы" : ready.find((document) => document.id === scope)?.title ?? "Все документы";
+  const current =
+    scope === "all"
+      ? "Все документы"
+      : (ready.find((document) => document.id === scope)?.title ?? "Все документы");
 
   useEffect(() => {
     const node = area.current;
@@ -77,11 +86,26 @@ export function ChatComposer({
       </label>
       <div className="flex items-center gap-1 px-2 pb-2">
         {uploading ? (
-          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full" aria-label="Прикрепить файл" aria-disabled="true" disabled>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full"
+            aria-label="Прикрепить файл"
+            aria-disabled="true"
+            disabled
+          >
             <Spinner aria-hidden />
           </Button>
         ) : (
-          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full" aria-label="Прикрепить файл" asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full"
+            aria-label="Прикрепить файл"
+            asChild
+          >
             <label>
               <Paperclip />
               <input
@@ -100,7 +124,12 @@ export function ChatComposer({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" variant="ghost" size="sm" className="h-8 max-w-[220px] rounded-full px-2 font-normal text-muted-foreground">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 max-w-[220px] rounded-full px-2 font-normal text-muted-foreground"
+              >
                 <Files data-icon="inline-start" />
                 <span className="truncate">{current}</span>
               </Button>
@@ -122,7 +151,9 @@ export function ChatComposer({
           size="icon"
           disabled={!busy && value.trim().length === 0}
           aria-label={busy ? "Остановить" : "Отправить"}
-          className={cn("ml-auto size-9 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:scale-[1.04] active:scale-95")}
+          className={cn(
+            "ml-auto size-9 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:scale-[1.04] active:scale-95",
+          )}
         >
           {busy ? <Square className="size-3.5 fill-current" /> : <ArrowUp />}
         </Button>

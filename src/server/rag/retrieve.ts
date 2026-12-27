@@ -9,7 +9,13 @@ import { getEnv } from "@/server/config/env";
 import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { tokenize } from "@/server/llm/extractive";
 import { reciprocalRankFusion } from "./rrf";
-import { buildRetrievalQuery, isFollowUpQuestion, isOverviewQuestion, previousCitationChunkIds, userTexts } from "./query-context";
+import {
+  buildRetrievalQuery,
+  isFollowUpQuestion,
+  isOverviewQuestion,
+  previousCitationChunkIds,
+  userTexts,
+} from "./query-context";
 import type { CitationSource } from "./types";
 
 export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview";
@@ -53,7 +59,12 @@ function toSource(hit: Hit, index: number): CitationSource {
   };
 }
 
-async function textSearch(userId: string, question: string, documentId: string | null | undefined, limit: number) {
+async function textSearch(
+  userId: string,
+  question: string,
+  documentId: string | null | undefined,
+  limit: number,
+) {
   const tokens = tokenize(question).slice(0, 12);
   const tsQuery = tokens.length
     ? sql.join(
@@ -91,7 +102,10 @@ export async function retrieve(
   const env = getEnv();
   const embedder = getEmbeddingProvider();
   const started = Date.now();
-  const embedded = mode === "fts-fallback" ? { embedding: null, tokens: 0, degraded: true } : await embedder.embedQuery(question);
+  const embedded =
+    mode === "fts-fallback"
+      ? { embedding: null, tokens: 0, degraded: true }
+      : await embedder.embedQuery(question);
   const db = getDb();
   let vectorHits: Hit[] = [];
   if (embedded.embedding) {
@@ -109,14 +123,23 @@ export async function retrieve(
       })
       .from(chunks)
       .innerJoin(documents, eq(chunks.documentId, documents.id))
-      .where(and(readyFilter(userId, documentId), isNotNull(chunks.embedding), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
+      .where(
+        and(
+          readyFilter(userId, documentId),
+          isNotNull(chunks.embedding),
+          gt(similarity, env.RETRIEVAL_MIN_SIMILARITY),
+        ),
+      )
       .orderBy(desc(similarity))
       .limit(env.RETRIEVAL_TOP_K);
     vectorHits = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
   }
 
   const useHybrid = mode !== "vector";
-  const textHits = useHybrid || !embedded.embedding ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K) : [];
+  const textHits =
+    useHybrid || !embedded.embedding
+      ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K)
+      : [];
   let hits = vectorHits;
   let resolvedMode: RetrieveMode = embedded.embedding ? mode : "fts-fallback";
 

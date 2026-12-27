@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { byokProviderIds, deleteByokSettings, emptyByokSettings, listByokSettings, saveByokSettings, DemoReadonlyError } from "@/server/byok/store";
+import {
+  byokProviderIds,
+  deleteByokSettings,
+  emptyByokSettings,
+  listByokSettings,
+  saveByokSettings,
+  DemoReadonlyError,
+} from "@/server/byok/store";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
 import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
 import { jsonError, rateLimitedError } from "../lib/json-error";
@@ -31,7 +38,8 @@ export const PUT = withApiUser(async (request, user) => {
   try {
     payload = JSON.parse(new TextDecoder().decode(await readBodyLimited(request, 16_000)));
   } catch (error) {
-    if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
+    if (error instanceof BodyTooLargeError)
+      return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
     return jsonError(400, "bad_request", "Проверьте поля подключения");
   }
   const parsed = saveSchema.safeParse(payload);

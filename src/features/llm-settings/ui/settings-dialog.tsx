@@ -118,7 +118,8 @@ export function LlmSettingsButton() {
           <div className="flex flex-col gap-2">
             <Dialog.Title className="text-lg leading-none font-semibold">Свои ключи</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">
-              Ключ шифруется на сервере. В ответе видна только маска, исходное значение больше не возвращается.
+              Ключ шифруется на сервере. В ответе видна только маска, исходное значение больше не
+              возвращается.
             </Dialog.Description>
           </div>
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="Провайдер">
@@ -146,11 +147,20 @@ export function LlmSettingsButton() {
           </p>
           <label className="flex flex-col gap-1 text-sm">
             Новый ключ
-            <Input type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+            <Input
+              type="password"
+              value={apiKey}
+              autoComplete="off"
+              onChange={(event) => setApiKey(event.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             Модель
-            <Input value={model} placeholder="необязательно" onChange={(event) => setModel(event.target.value)} />
+            <Input
+              value={model}
+              placeholder="необязательно"
+              onChange={(event) => setModel(event.target.value)}
+            />
           </label>
           {provider === "yandex" ? (
             <label className="flex flex-col gap-1 text-sm">
@@ -160,7 +170,12 @@ export function LlmSettingsButton() {
           ) : null}
           {status ? <p className="text-sm">{status}</p> : null}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" disabled={pending || !current?.isConfigured} onClick={() => void remove()}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || !current?.isConfigured}
+              onClick={() => void remove()}
+            >
               Удалить
             </Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => void check()}>

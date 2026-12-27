@@ -47,11 +47,19 @@ function AnswerBody({
   onOpen: (source: CitationSource) => void;
 }) {
   return (
-    <div className={cn("answer-md min-w-0 max-w-full text-base leading-[26px] break-words text-foreground [&_p]:my-0 [&_p]:inline", streaming && "stream-caret")}>
+    <div
+      className={cn(
+        "answer-md min-w-0 max-w-full text-base leading-[26px] break-words text-foreground [&_p]:my-0 [&_p]:inline",
+        streaming && "stream-caret",
+      )}
+    >
       <Streamdown
         components={{
           a: ({ href, children }) => {
-            const n = typeof href === "string" && href.startsWith("#cite-") ? Number(href.slice("#cite-".length)) : Number.NaN;
+            const n =
+              typeof href === "string" && href.startsWith("#cite-")
+                ? Number(href.slice("#cite-".length))
+                : Number.NaN;
             if (!Number.isFinite(n)) {
               return (
                 <a href={href} className="break-all underline underline-offset-2">
@@ -111,7 +119,9 @@ export function ChatThread({
         if (mine) {
           return (
             <Appear key={message.id} className="flex min-w-0 justify-end">
-              <div className="max-w-[80%] min-w-0 rounded-[20px] rounded-br-lg bg-user-bubble px-4 py-2.5 text-base leading-[26px] break-words whitespace-pre-wrap">{text}</div>
+              <div className="max-w-[80%] min-w-0 rounded-[20px] rounded-br-lg bg-user-bubble px-4 py-2.5 text-base leading-[26px] break-words whitespace-pre-wrap">
+                {text}
+              </div>
             </Appear>
           );
         }
@@ -126,8 +136,11 @@ export function ChatThread({
             {found.length > 0 ? (
               <Collapsible>
                 <CollapsibleTrigger className="mb-3 text-left text-sm text-muted-foreground hover:text-foreground">
-                  ✓ Нашёл {found.length} {found.length === 1 ? "фрагмент" : "фрагмента"} в {documents} {documents === 1 ? "документе" : "документах"}
-                  {meta?.retrievalMs != null ? ` · ${(meta.retrievalMs / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с` : ""}
+                  ✓ Нашёл {found.length} {found.length === 1 ? "фрагмент" : "фрагмента"} в {documents}{" "}
+                  {documents === 1 ? "документе" : "документах"}
+                  {meta?.retrievalMs != null
+                    ? ` · ${(meta.retrievalMs / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с`
+                    : ""}
                 </CollapsibleTrigger>
                 <CollapsibleContent className="mb-3 space-y-1 text-sm text-muted-foreground">
                   {found.map((source) => (
@@ -148,20 +161,37 @@ export function ChatThread({
                 onOpen={(source) => onOpenSource(source, shown.length > 0 ? shown : found)}
               />
             ) : streaming ? (
-              <p className="shimmer text-sm text-muted-foreground">{status === "streaming" ? "Отвечаю…" : "Ищу в документах…"}</p>
+              <p className="shimmer text-sm text-muted-foreground">
+                {status === "streaming" ? "Отвечаю…" : "Ищу в документах…"}
+              </p>
             ) : null}
             {message.parts.map((part) => {
               if (part.type !== "tool-create_lead") return null;
-              if (!("input" in part) || !part.input?.name || !part.input.contact || !part.input.summary) return null;
-              const approvalId = "approval" in part && part.approval && typeof part.approval.id === "string" ? part.approval.id : "";
-              const input = { name: part.input.name, contact: part.input.contact, summary: part.input.summary };
+              if (!("input" in part) || !part.input?.name || !part.input.contact || !part.input.summary)
+                return null;
+              const approvalId =
+                "approval" in part && part.approval && typeof part.approval.id === "string"
+                  ? part.approval.id
+                  : "";
+              const input = {
+                name: part.input.name,
+                contact: part.input.contact,
+                summary: part.input.summary,
+              };
               return (
                 <LeadApprovalCard
                   key={part.toolCallId}
                   input={input}
                   state={part.state}
                   onApprove={() => approvalId && addToolApprovalResponse({ id: approvalId, approved: true })}
-                  onDeny={() => approvalId && addToolApprovalResponse({ id: approvalId, approved: false, reason: "Пользователь отклонил заявку" })}
+                  onDeny={() =>
+                    approvalId &&
+                    addToolApprovalResponse({
+                      id: approvalId,
+                      approved: false,
+                      reason: "Пользователь отклонил заявку",
+                    })
+                  }
                 />
               );
             })}
@@ -189,7 +219,8 @@ export function ChatThread({
                         <span className="truncate font-medium">{source.documentTitle}</span>
                       </span>
                       <span className="mt-1 line-clamp-2 text-xs break-words text-muted-foreground">
-                        {source.heading ?? (source.page ? `стр. ${source.page}` : "фрагмент")} · {previewOf(source)}
+                        {source.heading ?? (source.page ? `стр. ${source.page}` : "фрагмент")} ·{" "}
+                        {previewOf(source)}
                       </span>
                     </button>
                   ))}
@@ -200,7 +231,9 @@ export function ChatThread({
           </Appear>
         );
       })}
-      {busy && messages.at(-1)?.role !== "assistant" ? <p className="shimmer text-sm text-muted-foreground">Ищу в документах…</p> : null}
+      {busy && messages.at(-1)?.role !== "assistant" ? (
+        <p className="shimmer text-sm text-muted-foreground">Ищу в документах…</p>
+      ) : null}
       {error ? (
         <div className="rounded-xl border border-destructive/30 bg-card px-4 py-3" role="alert">
           <p className="text-sm">{error}</p>
@@ -224,7 +257,9 @@ function MessageActions({
 }) {
   const [copied, setCopied] = useState(false);
   const [vote, setVote] = useState<"up" | "down" | null>(null);
-  const profile = meta?.profileLabel ?? (meta?.profileId === "demo" || meta?.provider === "demo" ? "демо" : meta?.profileId);
+  const profile =
+    meta?.profileLabel ??
+    (meta?.profileId === "demo" || meta?.provider === "demo" ? "демо" : meta?.profileId);
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1 text-muted-foreground">
       <Button
@@ -241,10 +276,24 @@ function MessageActions({
       >
         {copied ? <Check /> : <Copy />}
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Полезный ответ" aria-pressed={vote === "up"} onClick={() => setVote("up")}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Полезный ответ"
+        aria-pressed={vote === "up"}
+        onClick={() => setVote("up")}
+      >
         <ThumbsUp />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Слабый ответ" aria-pressed={vote === "down"} onClick={() => setVote("down")}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Слабый ответ"
+        aria-pressed={vote === "down"}
+        onClick={() => setVote("down")}
+      >
         <ThumbsDown />
       </Button>
       <Button type="button" variant="ghost" size="icon-sm" aria-label="Повторить" onClick={onRetry}>
@@ -256,7 +305,9 @@ function MessageActions({
           meta?.isFree ? "бесплатно" : null,
           meta?.inputTokens != null ? `${(meta.inputTokens ?? 0) + (meta.outputTokens ?? 0)} ток.` : null,
           meta?.costRub != null ? formatRub(meta.costRub) : null,
-          meta?.latencyMs != null ? `${(meta.latencyMs / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с` : null,
+          meta?.latencyMs != null
+            ? `${(meta.latencyMs / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с`
+            : null,
         ]
           .filter(Boolean)
           .join(" · ")}

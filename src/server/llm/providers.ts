@@ -134,7 +134,9 @@ function ollamaModel(env: Env): ChatModel {
   };
 }
 
-async function platformModel(profileId: "assistant-default" | "assistant-fast" | "assistant-deep"): Promise<ChatModel> {
+async function platformModel(
+  profileId: "assistant-default" | "assistant-fast" | "assistant-deep",
+): Promise<ChatModel> {
   const chain = modelChainFor(profileId);
   const primary = chain[0];
   if (!primary) throw new Error("platform_unconfigured");
@@ -212,9 +214,14 @@ function byokChat(profileId: string, model: LanguageModel): ChatModel {
   };
 }
 
-export async function resolveChatModel(requested: string | null | undefined, userId: string, isDemo = false): Promise<ChatModel> {
+export async function resolveChatModel(
+  requested: string | null | undefined,
+  userId: string,
+  isDemo = false,
+): Promise<ChatModel> {
   const env = getEnv();
-  const ask = requested && requested.length > 0 ? requested : platformConfigured() ? "assistant-default" : "demo";
+  const ask =
+    requested && requested.length > 0 ? requested : platformConfigured() ? "assistant-default" : "demo";
   if (ask === "demo" || ask === "auto") {
     if (ask === "auto" && platformConfigured()) return platformModel("assistant-default");
     if (ask === "demo" || !platformConfigured()) return demoModel();

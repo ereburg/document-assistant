@@ -10,7 +10,16 @@ function DropdownMenu({ ...props }: Menu.Root.Props) {
 }
 
 function DropdownMenuTrigger({ className, ...props }: Menu.Trigger.Props) {
-  return <Menu.Trigger data-slot="dropdown-menu-trigger" className={cn("cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed", className)} {...props} />;
+  return (
+    <Menu.Trigger
+      data-slot="dropdown-menu-trigger"
+      className={cn(
+        "cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuContent({
@@ -99,15 +108,34 @@ function DropdownMenuLabel({
 }: React.ComponentProps<"div"> & {
   inset?: boolean;
 }) {
-  return <div data-slot="dropdown-menu-label" data-inset={inset} className={cn("px-2 py-1.5 text-sm font-medium data-[inset]:pl-8", className)} {...props} />;
+  return (
+    <div
+      data-slot="dropdown-menu-label"
+      data-inset={inset}
+      className={cn("px-2 py-1.5 text-sm font-medium data-[inset]:pl-8", className)}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<"div">) {
-  return <Menu.Separator data-slot="dropdown-menu-separator" className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />;
+  return (
+    <Menu.Separator
+      data-slot="dropdown-menu-separator"
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="dropdown-menu-shortcut" className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)} {...props} />;
+  return (
+    <span
+      data-slot="dropdown-menu-shortcut"
+      className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuSub({ ...props }: Menu.SubmenuRoot.Props) {
@@ -142,7 +170,14 @@ function DropdownMenuSubContent({ className, ...props }: Menu.Popup.Props) {
   return (
     <Menu.Portal>
       <Menu.Positioner className="z-50 outline-none">
-        <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn("min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg", className)} {...props} />
+        <Menu.Popup
+          data-slot="dropdown-menu-sub-content"
+          className={cn(
+            "min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg",
+            className,
+          )}
+          {...props}
+        />
       </Menu.Positioner>
     </Menu.Portal>
   );

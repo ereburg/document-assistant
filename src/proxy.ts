@@ -4,7 +4,12 @@ import { readAuthSessionCookie } from "@/server/auth/session-cookie";
 function isPublicPath(pathname: string) {
   if (pathname === "/api/health") return true;
   if (pathname.startsWith("/api/auth/")) return true;
-  return pathname === "/login" || pathname.startsWith("/login/") || pathname === "/register" || pathname.startsWith("/register/");
+  return (
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/register" ||
+    pathname.startsWith("/register/")
+  );
 }
 
 export async function proxy(request: NextRequest) {

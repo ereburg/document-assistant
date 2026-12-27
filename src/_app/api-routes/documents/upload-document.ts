@@ -22,60 +22,69 @@ import { withApiUser } from "../lib/require-api-user";
 const TYPE_ERROR = "Нужен PDF, DOCX или Markdown до 10 МБ";
 
 export const POST = withApiUser(async (request, user) => {
-    const env = getEnv();
-    const announced = announcedBody(request.headers.get("content-length"), env.MAX_UPLOAD_BYTES);
-    // Hosted proxies often drop Content-Length and forward a chunked body.
-    // Size is enforced while the stream is read, so a missing header is not a format error.
-    if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+  const env = getEnv();
+  const announced = announcedBody(request.headers.get("content-length"), env.MAX_UPLOAD_BYTES);
+  // Hosted proxies often drop Content-Length and forward a chunked body.
+  // Size is enforced while the stream is read, so a missing header is not a format error.
+  if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+  try {
+    const userId = user.id;
     try {
-      const userId = user.id;
-      try {
-        await assertWithinDailyLimit(userId);
-      } catch (error) {
-        if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
-        throw error;
-      }
-      const room = sessionDocumentRoom(await storedDocumentCount(userId));
-      if (!room.ok) return jsonError(429, "session_document_limit", room.message);
-      const limited = await takeActorRateLimit(request.headers, userId, "upload");
-      if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
-      const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
-      const file = form.get("file");
-      if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");
-      if (file.size <= 0) return jsonError(400, "empty_file", "Файл пустой. Выберите PDF, DOCX или Markdown.");
-      if (file.size > env.MAX_UPLOAD_BYTES) {
-        return jsonError(413, "payload_too_large", payloadTooLargeMessage());
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (bytes.byteLength > env.MAX_UPLOAD_BYTES) return jsonError(413, "payload_too_large", payloadTooLargeMessage());
-      const title = z.string().min(1).max(300).parse(file.name || "document");
-      const detected = detectDocumentKind(bytes, title);
-      if (!detected) return jsonError(415, "unsupported_type", TYPE_ERROR);
-
-      const id = crypto.randomUUID();
-      await saveUpload(id, bytes);
-      await getDb().insert(documents).values({
-        id,
-        userId,
-        isDemoCorpus: false,
-        title,
-        mime: detected.mime,
-        sizeBytes: bytes.byteLength,
-        status: "queued",
-      });
-      const requestId = currentRequestId() ?? id;
-      after(() => processDocument(id, requestId));
-      logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
-      return Response.json({ id, status: "queued" }, { status: 201 });
+      await assertWithinDailyLimit(userId);
     } catch (error) {
-      logger.error(safeErrorFields(error), "document upload failed");
-      if (error instanceof BodyTooLargeError || isPayloadTooLarge(error)) {
-        return jsonError(413, "payload_too_large", payloadTooLargeMessage());
-      }
-      if (error instanceof InvalidUploadFormError) {
-        return jsonError(400, "invalid_form", "Не удалось прочитать файл. Отправьте PDF, DOCX или Markdown ещё раз.");
-      }
-      if (error instanceof z.ZodError) return jsonError(400, "bad_filename", "Некорректное имя файла.");
-      return jsonError(400, "upload_failed", "Не удалось принять файл. Попробуйте ещё раз.");
+      if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
+      throw error;
     }
+    const room = sessionDocumentRoom(await storedDocumentCount(userId));
+    if (!room.ok) return jsonError(429, "session_document_limit", room.message);
+    const limited = await takeActorRateLimit(request.headers, userId, "upload");
+    if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
+    const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
+    const file = form.get("file");
+    if (!(file instanceof File)) return jsonError(400, "missing_file", "Файл не передан");
+    if (file.size <= 0) return jsonError(400, "empty_file", "Файл пустой. Выберите PDF, DOCX или Markdown.");
+    if (file.size > env.MAX_UPLOAD_BYTES) {
+      return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength > env.MAX_UPLOAD_BYTES)
+      return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+    const title = z
+      .string()
+      .min(1)
+      .max(300)
+      .parse(file.name || "document");
+    const detected = detectDocumentKind(bytes, title);
+    if (!detected) return jsonError(415, "unsupported_type", TYPE_ERROR);
+
+    const id = crypto.randomUUID();
+    await saveUpload(id, bytes);
+    await getDb().insert(documents).values({
+      id,
+      userId,
+      isDemoCorpus: false,
+      title,
+      mime: detected.mime,
+      sizeBytes: bytes.byteLength,
+      status: "queued",
+    });
+    const requestId = currentRequestId() ?? id;
+    after(() => processDocument(id, requestId));
+    logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
+    return Response.json({ id, status: "queued" }, { status: 201 });
+  } catch (error) {
+    logger.error(safeErrorFields(error), "document upload failed");
+    if (error instanceof BodyTooLargeError || isPayloadTooLarge(error)) {
+      return jsonError(413, "payload_too_large", payloadTooLargeMessage());
+    }
+    if (error instanceof InvalidUploadFormError) {
+      return jsonError(
+        400,
+        "invalid_form",
+        "Не удалось прочитать файл. Отправьте PDF, DOCX или Markdown ещё раз.",
+      );
+    }
+    if (error instanceof z.ZodError) return jsonError(400, "bad_filename", "Некорректное имя файла.");
+    return jsonError(400, "upload_failed", "Не удалось принять файл. Попробуйте ещё раз.");
+  }
 });

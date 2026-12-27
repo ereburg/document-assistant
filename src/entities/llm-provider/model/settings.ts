@@ -11,7 +11,10 @@ const httpUrl = z
   .trim()
   .url()
   .max(300)
-  .refine((value) => value.startsWith("http://") || value.startsWith("https://"), "Нужен адрес http или https");
+  .refine(
+    (value) => value.startsWith("http://") || value.startsWith("https://"),
+    "Нужен адрес http или https",
+  );
 
 export const llmSettingsSchema = z
   .object({
@@ -49,7 +52,9 @@ export const llmSettingsSchema = z
 
 export type LlmSettings = z.infer<typeof llmSettingsSchema>;
 
-export function officialEndpointFromSettings(settings: LlmSettings["openaiCompatible"]): OpenAiCompatibleEndpointId {
+export function officialEndpointFromSettings(
+  settings: LlmSettings["openaiCompatible"],
+): OpenAiCompatibleEndpointId {
   if (settings?.endpoint === "openai" || settings?.endpoint === "openrouter") return settings.endpoint;
   if (settings?.baseURL) {
     try {
@@ -83,8 +88,10 @@ export function providerHint(id: ServerProviderId) {
 export function isClientReady(settings: LlmSettings | null | undefined, id: ServerProviderId) {
   if (!settings) return false;
   if (id === "ollama") return false;
-  if (id === "openai-compatible") return Boolean(settings.openaiCompatible?.apiKey && settings.openaiCompatible.model);
-  if (id === "yandex") return Boolean(settings.yandex?.apiKey && settings.yandex.folderId && settings.yandex.model);
+  if (id === "openai-compatible")
+    return Boolean(settings.openaiCompatible?.apiKey && settings.openaiCompatible.model);
+  if (id === "yandex")
+    return Boolean(settings.yandex?.apiKey && settings.yandex.folderId && settings.yandex.model);
   if (id === "gigachat") return Boolean(settings.gigachat?.authKey && settings.gigachat.model);
   return false;
 }
@@ -105,7 +112,8 @@ export function resolveProviderChoice(
   const ask = !requested || requested === "auto" ? "auto" : requested;
   if (ask === "demo") return { ok: true, id: "demo", source: "demo" };
   if (ask !== "auto") {
-    if (!providerIds.includes(ask as ServerProviderId)) return { ok: false, message: "Неизвестный провайдер" };
+    if (!providerIds.includes(ask as ServerProviderId))
+      return { ok: false, message: "Неизвестный провайдер" };
     const id = ask as ServerProviderId;
     if (isClientReady(client, id)) return { ok: true, id, source: "client" };
     if (isEnvReady(env, id)) return { ok: true, id, source: "env" };

@@ -16,7 +16,10 @@ import { humanizeServerError } from "@/server/observability/humanize";
 import { isSuspicious } from "@/server/rag/guard";
 
 function failureMessage(error: unknown) {
-  return humanizeServerError(error, "Не удалось прочитать файл. Проверьте, что это PDF, DOCX или Markdown с текстом.").slice(0, 500);
+  return humanizeServerError(
+    error,
+    "Не удалось прочитать файл. Проверьте, что это PDF, DOCX или Markdown с текстом.",
+  ).slice(0, 500);
 }
 
 export async function processDocument(documentId: string, requestId: string) {
@@ -42,7 +45,10 @@ export async function processDocument(documentId: string, requestId: string) {
     const drafts = chunkPages(pages, { size: env.CHUNK_SIZE, overlap: env.CHUNK_OVERLAP });
     if (drafts.length === 0) throw new Error("После очистки не осталось фрагментов");
 
-    await db.update(documents).set({ status: "embedding", pageCount: pages.length }).where(eq(documents.id, documentId));
+    await db
+      .update(documents)
+      .set({ status: "embedding", pageCount: pages.length })
+      .where(eq(documents.id, documentId));
 
     const embedder = getEmbeddingProvider();
     const batchSize = env.EMBED_BATCH_SIZE;
@@ -67,7 +73,10 @@ export async function processDocument(documentId: string, requestId: string) {
       );
     }
 
-    await db.update(documents).set({ status: "ready", error: null, pageCount: pages.length }).where(eq(documents.id, documentId));
+    await db
+      .update(documents)
+      .set({ status: "ready", error: null, pageCount: pages.length })
+      .where(eq(documents.id, documentId));
     await recordUsage({
       userId: document.userId,
       kind: "embed",
@@ -82,6 +91,9 @@ export async function processDocument(documentId: string, requestId: string) {
   } catch (error) {
     logger.error({ ...safeErrorFields(error), documentId }, "document indexing failed");
     await db.delete(chunks).where(eq(chunks.documentId, documentId));
-    await db.update(documents).set({ status: "failed", error: failureMessage(error) }).where(eq(documents.id, documentId));
+    await db
+      .update(documents)
+      .set({ status: "failed", error: failureMessage(error) })
+      .where(eq(documents.id, documentId));
   }
 }

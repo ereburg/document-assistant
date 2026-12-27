@@ -47,7 +47,9 @@ export async function demoUserPassword() {
   const configured = configuredDemoPassword();
   if (configured) return configured;
   const secret = await betterAuthSecret();
-  return Buffer.from(hkdfSync("sha256", secret, "document-assistant-demo", "password-v1", 32)).toString("base64url");
+  return Buffer.from(hkdfSync("sha256", secret, "document-assistant-demo", "password-v1", 32)).toString(
+    "base64url",
+  );
 }
 
 export async function ensureDemoUser() {
@@ -69,13 +71,7 @@ export async function ensureDemoUser() {
   } else {
     const emailTaken =
       existing.email.toLowerCase() !== email.toLowerCase()
-        ? (
-            await db
-              .select({ id: user.id })
-              .from(user)
-              .where(eq(user.email, email))
-              .limit(1)
-          )[0]
+        ? (await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1))[0]
         : undefined;
     const nextEmail = emailTaken && emailTaken.id !== DEMO_USER_ID ? existing.email : email;
     if (
@@ -109,7 +105,10 @@ export async function ensureDemoUser() {
       password: await hashPassword(password),
     });
   } else if (!credential.password || !(await verifyPassword({ hash: credential.password, password }))) {
-    await db.update(account).set({ password: await hashPassword(password) }).where(eq(account.id, credential.id));
+    await db
+      .update(account)
+      .set({ password: await hashPassword(password) })
+      .where(eq(account.id, credential.id));
   }
 
   return { id: DEMO_USER_ID, email: resolvedEmail };
@@ -160,7 +159,10 @@ export async function cleanupExpiredDemoUsers(now = new Date()) {
         try {
           await deleteUpload(upload.id);
         } catch (error) {
-          logger.warn({ ...safeErrorFields(error), documentId: upload.id }, "expired demo upload cleanup failed");
+          logger.warn(
+            { ...safeErrorFields(error), documentId: upload.id },
+            "expired demo upload cleanup failed",
+          );
         }
       }
       await db.delete(user).where(eq(user.id, row.id));
