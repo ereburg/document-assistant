@@ -28,7 +28,16 @@ jobs:
       - run: bun run eval --check --scan
       - run: bun run test:smoke
       - run: bun run perf:ui --repeat-each=1
-      - run: bun run test:e2e --workers=1
+      - name: Run browser tests and check the dev server runtime boundary
+        shell: bash
+        run: |
+          set -eo pipefail
+          log="$RUNNER_TEMP/next-dev.log"
+          bun run test:e2e --workers=1 2>&1 | tee "$log"
+          if grep -Fq 'not supported in the Edge Runtime' "$log"; then
+            echo "::error::Node.js dependency detected in the Edge runtime"
+            exit 1
+          fi
 
   docker:
     runs-on: ubuntu-latest
