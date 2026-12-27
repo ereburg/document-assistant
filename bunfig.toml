@@ -1,4 +1,4 @@
 [test]
-# Playwright owns e2e/*.spec.ts and runs in Node.js.
-pathIgnorePatterns = ["e2e/**", ".next/**", ".cache/**", "data/**", "test-results/**", "playwright-report/**"]
+# Playwright owns e2e/*.spec.ts and perf/*.spec.ts and runs in Node.js.
+pathIgnorePatterns = ["e2e/**", "perf/**", ".next/**", ".cache/**", "data/**", "test-results/**", "playwright-report/**"]
 preload = ["./src/server/test-server-only.ts"]

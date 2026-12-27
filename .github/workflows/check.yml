@@ -24,6 +24,7 @@ jobs:
       - run: bun run audit:bundle
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: bun run eval --check --scan
+      - run: bun run perf:ui --repeat-each=1
       - run: bun run test:e2e --workers=1
 
   docker:

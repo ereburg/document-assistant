@@ -88,6 +88,7 @@ node node_modules/@playwright/test/cli.js install chromium
 bun run test:e2e --workers=1
 ```
 
+- `bun run build && bun run perf:ui` запускает три прогона интерфейса в Chromium с отдельной БД в памяти. [Методика, результаты и ограничения](docs/ui-performance.md).
 - `bun run typecheck` генерирует типы маршрутов и запускает TypeScript 7. Включены проверки неиспользуемых локальных переменных и параметров.
 - `bun run format` применяет Oxfmt. Oxlint проверяет зависимости FSD, React Hooks, доступность и правила Next.js.
 - `bun run test` запускает Bun Test с двумя воркерами и изоляцией файлов. Для тестов используются PGlite в памяти и временные загрузки. Заглушка `server-only` подключена только в Bun Test.
