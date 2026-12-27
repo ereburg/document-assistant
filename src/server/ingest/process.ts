@@ -5,6 +5,9 @@ import { claimDocument, finishDeletion, lease } from "./queue";
 import { chunkPages } from "./chunk";
 import { detectDocumentKind } from "./detect";
 import { getEmbeddingProvider } from "./embed";
+import { demoScanName } from "./demo-sources";
+import { readDemoScan } from "./demo-scan";
+import type { OcrProgress } from "./ocr";
 import { parseDocument } from "./parse";
 import { chunks, documents, ocrPages } from "@/server/db/schema";
 import { getDb } from "@/server/db/client";
@@ -32,22 +35,18 @@ export async function processDocument(id?: string, requestId?: string) {
     const bytes = new Uint8Array(await readUpload(documentId));
     const detected = detectDocumentKind(bytes, job.title);
     if (!detected) throw new InvalidDocument("Формат файла не поддерживается");
-    const pages = await parseDocument(
-      bytes,
-      detected.kind,
-      async (page, count, layer) => {
-        pageCount = count;
-        await db.transaction(async (tx) => {
-          const renewed = await tx
-            .update(documents)
-            .set({ pageCount: count, availableAt: lease })
-            .where(owner);
-          if (!renewed.rowCount) throw new Error("Document claim lost");
-          if (layer) await tx.insert(ocrPages).values({ documentId, page, layer });
-        });
-      },
-      job.userId,
-    );
+    const progress: OcrProgress = async (page, count, layer) => {
+      pageCount = count;
+      await db.transaction(async (tx) => {
+        const renewed = await tx.update(documents).set({ pageCount: count, availableAt: lease }).where(owner);
+        if (!renewed.rowCount) throw new Error("Document claim lost");
+        if (layer) await tx.insert(ocrPages).values({ documentId, page, layer });
+      });
+    };
+    const pages =
+      job.isDemoCorpus && job.title === demoScanName
+        ? await readDemoScan(bytes, progress)
+        : await parseDocument(bytes, detected.kind, progress, job.userId);
     pageCount = pages.length;
     const env = getEnv();
     const drafts = chunkPages(pages, { size: env.CHUNK_SIZE, overlap: env.CHUNK_OVERLAP });

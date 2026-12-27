@@ -38,9 +38,15 @@ async function markdownFromDisk() {
 
 async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>> {
   const markdown = await markdownFromDisk();
+  const scan = await readFile(path.join(process.cwd(), "eval/demo/results.pdf"));
   return demoDocuments.map((document) => ({
     name: document.name,
-    bytes: document.kind === "md" ? (markdown.get(document.name) ?? bytesFor(document)) : bytesFor(document),
+    bytes:
+      document.kind === "scan"
+        ? scan
+        : document.kind === "md"
+          ? (markdown.get(document.name) ?? bytesFor(document))
+          : bytesFor(document),
   }));
 }
 

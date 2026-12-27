@@ -79,8 +79,11 @@ export function splitSentences(content: string) {
     content
       .split(/(?<=[.!?])\s+|\n+/)
       .map((sentence) => sentence.replace(/\s+/g, " ").trim())
-      // A short line can still be a complete opening-hours fact in a scan.
-      .filter((sentence) => sentence.length > 24 || /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(sentence))
+      // A short line can still be a complete tariff or opening-hours fact.
+      .filter(
+        (sentence) =>
+          sentence.length > 24 || /\d\s*₽/.test(sentence) || /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(sentence),
+      )
   );
 }
 
@@ -90,13 +93,14 @@ export function composeExtractiveAnswer(question: string, sources: CitationSourc
 
   const scored = sources.flatMap((source) =>
     splitSentences(source.content).map((sentence) => {
-      const tokens = tokenize(sentence);
+      const tokens = [...new Set(tokenize(sentence))];
       const overlap = tokens.filter((token) => questionTokens.has(token)).length;
       return { sentence, n: source.n, overlap };
     }),
   );
   scored.sort((left, right) => right.overlap - left.overlap);
-  const picked = scored.filter((item) => item.overlap > 0).slice(0, 3);
+  const best = scored[0]?.overlap ?? 0;
+  const picked = scored.filter((item) => item.overlap > 0 && item.overlap === best);
   if (picked.length === 0) return NO_ANSWER;
 
   const seen = new Set<string>();
@@ -106,7 +110,10 @@ export function composeExtractiveAnswer(question: string, sources: CitationSourc
     seen.add(key);
     return true;
   });
-  return unique.map((item) => `${item.sentence.replace(/[.!?…]+$/u, "")}. [${item.n}]`).join(" ");
+  return unique
+    .slice(0, 3)
+    .map((item) => `${item.sentence.replace(/[.!?…]+$/u, "")}. [${item.n}]`)
+    .join(" ");
 }
 
 export function parseLeadRequest(text: string): LeadInput | null {

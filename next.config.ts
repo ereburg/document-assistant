@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./eval/docs/**/*",
+      "./eval/demo/**/*",
       "./node_modules/@tesseract.js-data/**/*",
       "./node_modules/tesseract.js-core/**/*",
       "./node_modules/tesseract.js/**/*",
