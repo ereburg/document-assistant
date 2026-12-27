@@ -34,7 +34,7 @@ try {
     await document.fonts.ready;
     await document.images[0].decode();
   });
-  await page.screenshot({ path: "docs/social-preview.png" });
+  await page.screenshot({ path: "public/login/social-preview.png" });
 } finally {
   await browser.close();
 }

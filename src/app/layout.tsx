@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { description } from "@/_app/portfolio-metadata";
 import { QueryProvider } from "@/_app";
 import { themeTransitionBlocker } from "@/shared/lib/theme-transition";
 import "./globals.css";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
     default: "Контекст · Ассистент по документам",
     template: "%s · Ассистент по документам",
   },
-  description: "Пет-проект: ассистент отвечает по загруженным документам и ссылается на фрагменты.",
+  description,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
