@@ -1,23 +1,22 @@
 "use client";
-
-import * as React from "react";
+import type { ComponentProps } from "react";
+import { Progress as Primitive } from "@base-ui/react/progress";
 import { cn } from "@/shared/lib/cn";
-import { Progress as ProgressPrimitive } from "radix-ui";
 
-function Progress({ className, value, ...props }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+export function Progress({ className, value, ...props }: ComponentProps<"div"> & { value: number | null }) {
   return (
-    <ProgressPrimitive.Root
+    <Primitive.Root
       data-slot="progress"
+      value={value}
       className={cn("relative h-2 w-full overflow-hidden rounded-full bg-primary/20", className)}
       {...props}
     >
-      <ProgressPrimitive.Indicator
-        data-slot="progress-indicator"
-        className="h-full w-full flex-1 bg-primary transition-all"
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
-      />
-    </ProgressPrimitive.Root>
+      <Primitive.Track className="h-full">
+        <Primitive.Indicator
+          data-slot="progress-indicator"
+          className="bg-primary motion-safe:transition-[width]"
+        />
+      </Primitive.Track>
+    </Primitive.Root>
   );
 }
-
-export { Progress };

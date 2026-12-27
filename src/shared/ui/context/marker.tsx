@@ -1,7 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/context-utils";
-import { Slot } from "radix-ui";
 
 const markerVariants = cva(
   "group/marker relative flex min-h-4 w-full items-center gap-2 text-left text-sm text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [a]:underline [a]:underline-offset-3 [a]:hover:text-foreground",
@@ -20,16 +19,10 @@ const markerVariants = cva(
 function Marker({
   className,
   variant = "default",
-  asChild = false,
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof markerVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot.Root : "div";
-
+}: React.ComponentProps<"div"> & VariantProps<typeof markerVariants>) {
   return (
-    <Comp
+    <div
       data-slot="marker"
       data-variant={variant}
       className={cn(markerVariants({ variant, className }))}

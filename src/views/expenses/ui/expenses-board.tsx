@@ -8,7 +8,7 @@ import { money, percent } from "@/entities/chat-message/model/display";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { useResource } from "@/shared/lib/use-resource";
 import { Button } from "@/shared/ui/context/button";
-import { Progress } from "@/shared/ui/context/progress";
+import { Progress } from "@/shared/ui/progress";
 import { Skeleton } from "@/shared/ui/context/skeleton";
 
 type Summary = z.infer<typeof usageResponse>;

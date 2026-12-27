@@ -581,7 +581,7 @@ dialog.outline-pane {
 @media (prefers-reduced-motion: no-preference) {
   .file-menu {
     animation: reveal 140ms var(--ease-out-ui);
-    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+    transform-origin: var(--transform-origin);
   }
   .outline-pane nav button {
     transition:

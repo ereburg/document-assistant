@@ -32,14 +32,22 @@ export async function processDocument(id?: string, requestId?: string) {
     const bytes = new Uint8Array(await readUpload(documentId));
     const detected = detectDocumentKind(bytes, job.title);
     if (!detected) throw new InvalidDocument("Формат файла не поддерживается");
-    const pages = await parseDocument(bytes, detected.kind, async (page, count, layer) => {
-      pageCount = count;
-      await db.transaction(async (tx) => {
-        const renewed = await tx.update(documents).set({ pageCount: count, availableAt: lease }).where(owner);
-        if (!renewed.rowCount) throw new Error("Document claim lost");
-        if (layer) await tx.insert(ocrPages).values({ documentId, page, layer });
-      });
-    });
+    const pages = await parseDocument(
+      bytes,
+      detected.kind,
+      async (page, count, layer) => {
+        pageCount = count;
+        await db.transaction(async (tx) => {
+          const renewed = await tx
+            .update(documents)
+            .set({ pageCount: count, availableAt: lease })
+            .where(owner);
+          if (!renewed.rowCount) throw new Error("Document claim lost");
+          if (layer) await tx.insert(ocrPages).values({ documentId, page, layer });
+        });
+      },
+      job.userId,
+    );
     pageCount = pages.length;
     const env = getEnv();
     const drafts = chunkPages(pages, { size: env.CHUNK_SIZE, overlap: env.CHUNK_OVERLAP });

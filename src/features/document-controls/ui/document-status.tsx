@@ -4,7 +4,7 @@ import { documentLabels, type DocumentState } from "@/entities/chat-message/mode
 import { percent } from "@/entities/chat-message/model/display";
 import { Button } from "@/shared/ui/context/button";
 import { Spinner } from "@/shared/ui/context/spinner";
-import { Progress } from "@/shared/ui/context/progress";
+import { Progress } from "@/shared/ui/progress";
 
 export function DocumentStatus({
   row,
