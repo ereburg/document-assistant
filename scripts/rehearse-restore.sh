@@ -63,6 +63,11 @@ compose source stop app
 compose source exec -T db pg_dump -Fc -U assistant assistant > "$work/db.dump"
 compose source run --rm -T --no-deps app tar -C /app/data/uploads -cf - . > "$work/files.tar"
 compose recovery up --wait db
+# Require a writable SQL session on the final TCP listener before consuming the dump.
+compose recovery exec -T db sh -ec '
+  export PGPASSWORD="$POSTGRES_PASSWORD"
+  test "$(psql -XAt -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "show transaction_read_only")" = off
+'
 compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant < "$work/db.dump"
 compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$work/files.tar"
 compose recovery up --wait --no-build app
