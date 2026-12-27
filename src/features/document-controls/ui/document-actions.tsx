@@ -41,7 +41,7 @@ export function DocumentActions({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} collisionPadding={8}>
-          <Menu.Popup className="file-menu">
+          <Menu.Popup className="file-menu floating-surface">
             <Menu.Group>
               <Menu.LinkItem closeOnClick render={<Link href={"/documents/" + row.id} />}>
                 <FileText />

@@ -73,6 +73,10 @@ test("two owners keep PDF, OCR, settings, usage and chat private across sign-out
     check(sse);
     expect(sse).toContain("data-citations");
     expect(sse).toContain(id);
+    const citation = page.getByRole("button", { name: /Источник \[1\]/ }).first();
+    await citation.click();
+    await expect(page.locator(".ocr-layer mark").filter({ hasText: "20:00" }).first()).toBeInViewport();
+    await page.keyboard.press("Escape");
     const chat = "/api/chats/" + response.request().postDataJSON().id;
     await expect.poll(async () => (await owner.get(chat)).status()).toBe(200);
     check(await (await owner.get(chat)).text());

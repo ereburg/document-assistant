@@ -370,7 +370,7 @@ export function DocumentReader({
       <dialog
         ref={drawer}
         aria-label="Разделы"
-        className="outline-pane fixed inset-x-0 bottom-0 mx-auto mt-auto w-full max-w-none rounded-t-2xl text-foreground backdrop:bg-black/40"
+        className="outline-pane fixed inset-x-0 bottom-0 mx-auto mt-auto w-full max-w-none rounded-t-2xl text-foreground"
       >
         <Button
           variant="ghost"

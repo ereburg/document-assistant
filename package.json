@@ -12,6 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "bun test --parallel=2",
     "audit:bundle": "node scripts/audit-bundle.mjs",
+    "portfolio": "node node_modules/@playwright/test/cli.js test -c playwright.portfolio.config.ts",
     "perf:ui": "node node_modules/@playwright/test/cli.js test -c playwright.perf.config.ts",
     "test:e2e": "node --conditions=react-server node_modules/@playwright/test/cli.js test",
     "db:repair-index": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/repair-index.ts",
@@ -20,10 +21,13 @@
     "db:migrate": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/migrate.ts",
     "eval": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/eval.ts",
     "seed": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/seed.ts",
-    "format": "oxfmt --write src scripts e2e perf *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
-    "format:check": "oxfmt --check src scripts e2e perf *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
+    "format": "oxfmt --write src .storybook catalog-tests scripts e2e perf *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
+    "format:check": "oxfmt --check src .storybook catalog-tests scripts e2e perf *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
     "prebuild": "node scripts/pdf-assets.mjs",
-    "predev": "node scripts/pdf-assets.mjs"
+    "predev": "node scripts/pdf-assets.mjs",
+    "storybook": "storybook dev -h 127.0.0.1 -p 6006 --no-open --disable-telemetry",
+    "build:storybook": "storybook build -o .cache/storybook --disable-telemetry",
+    "test:storybook": "node node_modules/@playwright/test/cli.js test -c playwright.storybook.config.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.112",
@@ -60,8 +64,12 @@
   },
   "devDependencies": {
     "@ai-sdk/provider": "4.0.43",
+    "@axe-core/playwright": "4.14.1",
     "@next/eslint-plugin-next": "16.5.3",
     "@playwright/test": "1.66.0",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-docs": "11.1.0",
+    "@storybook/nextjs-vite": "11.1.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/bun": "1.5.0",
     "@types/node": "24.10.2",
@@ -74,8 +82,10 @@
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "postcss": "8.5.35",
+    "storybook": "11.1.0",
     "tailwindcss": "4.3.5",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   },
   "engines": {
     "node": ">=22.13"

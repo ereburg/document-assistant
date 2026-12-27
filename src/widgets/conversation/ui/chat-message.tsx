@@ -113,10 +113,10 @@ export const ChatMessage = memo(function ChatMessage({
               key={source.n}
               type="button"
               className="quote-card"
-              aria-label={`Открыть цитату ${source.n} из ${source.documentTitle}`}
               aria-pressed={active?.messageId === message.id && active.source.n === source.n}
               onClick={(event) => select(source, event.currentTarget, claim)}
             >
+              <span className="sr-only">Открыть цитату {source.n} из </span>
               <span className="flex items-center gap-2 text-[13px]">
                 <FileText size={17} className="shrink-0 text-primary" />
                 <strong className="min-w-0 truncate">{source.documentTitle}</strong>

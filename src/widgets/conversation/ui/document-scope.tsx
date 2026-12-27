@@ -44,7 +44,7 @@ function ScopeDialog({ ids, change, close }: Scope & { close: () => void }) {
       ref={dialog}
       onCancel={close}
       aria-label="Область поиска"
-      className="m-auto w-[min(94vw,28rem)] rounded-xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(94vw,28rem)] floating-surface p-5"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-xl">Искать в документах</h2>

@@ -1,0 +1,79 @@
+import { expect, test, type Locator } from "@playwright/test";
+
+async function checkSurface(node: Locator) {
+  await expect(node).toBeVisible();
+  const style = await node.evaluate((el) => {
+    const css = getComputedStyle(el);
+
+    return {
+      line: css.borderTopColor,
+      text: css.color,
+      shadow: css.boxShadow,
+      width: css.borderTopWidth,
+
+      animation: css.animationName,
+    };
+  });
+  expect(style.line).not.toBe(style.text);
+  expect(style.width).toBe("1px");
+  expect(style.shadow).not.toBe("none");
+  await expect(node).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => node.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  return style;
+}
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const width of [360, 1280]) {
+    test(`surfaces ${colorScheme} ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme, reducedMotion: width === 360 ? "reduce" : "no-preference" });
+      await page.addInitScript((theme) => localStorage.setItem("theme", theme), colorScheme);
+      expect((await page.request.post("/api/auth/demo")).ok()).toBe(true);
+      await page.goto("/chat");
+      await expect(page.getByRole("textbox").first()).toBeVisible();
+      const trigger = page.getByRole("combobox", { name: "Провайдер" });
+      await trigger.press("Enter");
+      const menu = page.locator('[data-slot="select-content"]');
+      await expect(page.getByRole("option", { name: "Демо" })).toBeVisible();
+      const base = await checkSurface(menu);
+      if (width === 360) {
+        expect(base.animation).toBe("none");
+        expect((await page.getByRole("option").first().boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({ path: info.outputPath("provider.png"), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveCSS("outline-style", "solid");
+      await expect(trigger).toHaveCSS("outline-width", "2px");
+      await page.goto("/documents");
+      const name = "Регламент_приёма_на_следующий_календарный_год.md";
+      await page
+        .locator('input[type="file"]')
+        .first()
+        .setInputFiles({
+          name,
+          mimeType: "text/markdown",
+          buffer: Buffer.from("Запись открыта до 20:00. Первичный приём занимает 30 минут."),
+        });
+      const toast = page.locator('[data-slot="toast"]');
+      await expect(toast).toContainText(name);
+      expect((await checkSurface(toast)).line).toBe(base.line);
+      await page.screenshot({ path: info.outputPath("toast.png"), animations: "disabled" });
+      await toast.focus();
+      await toast.getByRole("button", { name: "Закрыть уведомление" }).click();
+      await expect(toast).toBeHidden();
+      const actions = page.getByRole("button", { name: "Действия с файлом «" + name + "»" });
+      await actions.click();
+      expect((await checkSurface(page.getByRole("menu"))).line).toBe(base.line);
+      await page.screenshot({ path: info.outputPath("actions.png"), animations: "disabled" });
+      await page.getByRole("menuitem", { name: "Удалить" }).click();
+      const dialog = page.getByRole("dialog");
+      expect((await checkSurface(dialog)).line).toBe(base.line);
+      const cancel = dialog.getByText("Отмена");
+      await expect(cancel).toBeFocused();
+      if (width === 360) expect((await cancel.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await page.screenshot({ path: info.outputPath("dialog.png"), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeFocused();
+    });
+  }
+}

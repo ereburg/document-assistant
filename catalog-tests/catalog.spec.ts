@@ -1,0 +1,144 @@
+import { test, expect, type Page } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
+
+type Entry = { id: string; type: string; name: string; title: string; exportName: string };
+const entries: Record<string, Entry> = JSON.parse(
+  readFileSync(".cache/storybook/index.json", "utf8"),
+).entries;
+const stories = Object.values(entries).filter((entry) => entry.type === "story");
+
+async function open(page: Page, story: Entry, theme = "light") {
+  // Playwright owns the axe run here. The interactive catalog keeps automatic checks.
+  const params = new URLSearchParams({
+    id: story.id,
+    viewMode: "story",
+    globals: `theme:${theme};a11y.manual:!true`,
+  });
+  await page.goto("/iframe.html?" + params);
+  await expect(page.locator(".catalog")).toHaveAttribute("data-theme", theme);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    // Measure final colours after entrance transitions. Spinners are intentionally infinite.
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    );
+  });
+}
+function find(name: string) {
+  const story = stories.find((entry) => entry.exportName === name);
+  if (!story) throw Error("Missing story " + name);
+  return story;
+}
+test("every section has examples", () => {
+  expect(new Set(stories.map((s) => s.title.split("/")[0]))).toEqual(
+    new Set(["Основы", "Компоненты", "Сценарии", "Состояния", "Доступность"]),
+  );
+});
+for (const story of stories) {
+  test(story.title + " · " + story.name, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("request", (req) => {
+      if (new URL(req.url()).pathname.startsWith("/api/")) errors.push(req.method() + " " + req.url());
+    });
+    for (const width of [320, 1280]) {
+      for (const theme of ["light", "dark"]) {
+        await page.setViewportSize({ width, height: 840 });
+        await open(page, story, theme);
+        await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          page.viewportSize()!.width,
+        );
+        const report = await new AxeBuilder({ page })
+          .include(".catalog")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        expect
+          .soft(
+            report.violations.map((v) => [v.id, v.nodes.map((n) => [n.target, n.failureSummary])]),
+            theme + " " + width,
+          )
+          .toEqual([]);
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+}
+test("keyboard and focus return", async ({ page }) => {
+  await open(page, find("Provider"), "dark");
+  const trigger = page.getByRole("combobox");
+  await trigger.press("Enter");
+  await expect(page.getByRole("option", { name: /OpenRouter/ })).toBeDisabled();
+  await expect(page.locator('[data-slot="select-content"]')).toHaveCSS("background-color", "rgb(37, 41, 38)");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await open(page, find("Keyboard"));
+  await page.getByRole("textbox").fill("Клиника");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Клиника");
+});
+test("confirmation has no network side effects", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/api/**", (route) => {
+    calls.push(route.request().url());
+    return route.abort();
+  });
+  for (const name of ["Dialog", "Failure"]) {
+    await open(page, find(name));
+    const trigger = page.getByRole("button", { name: "Удалить документ" });
+    await trigger.click();
+    await expect(page.getByText("Отмена")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.getByRole("button", { name: "Удалить", exact: true }).click();
+    await expect(page.getByRole(name === "Dialog" ? "status" : "alert")).toBeVisible();
+  }
+  expect(calls).toEqual([]);
+});
+test("citation, retry and reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, find("Reduced"));
+  await expect(page.locator(".working")).toHaveCSS("animation-name", "none");
+  await open(page, find("Cited"));
+  const quote = page.getByRole("button", { name: /Открыть цитату/ }).last();
+  await expect(quote).toHaveAccessibleName(/Открыть цитату 1 из .*30 минут/);
+  await quote.click();
+  await expect(page.getByRole("region")).toContainText("Приходите за 10 минут");
+  await page.getByText("Закрыть цитату").click();
+  await expect(quote).toBeFocused();
+  await open(page, find("Offline"));
+  await page.getByText("Повторить").click();
+  await expect(page.getByRole("status")).toHaveText("Список обновлён");
+});
+
+test("upload progress, toast and file menu", async ({ page }) => {
+  await open(page, find("Upload"));
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+  await open(page, find("Toasts"), "dark");
+  await page.getByText("Успех").click();
+  const toast = page.getByRole("dialog", { name: "Файл загружен" });
+  await toast.hover();
+  await toast.getByRole("button", { name: "Закрыть уведомление" }).click();
+  await expect(toast).toBeHidden();
+  await open(page, find("Actions"));
+  await page.getByRole("button", { name: /Действия с файлом/ }).click();
+  await page.getByRole("menuitem", { name: "Удалить" }).click();
+  await expect(page.getByRole("status")).toHaveText("Выбрано удаление");
+});
+
+test("overview opens first and links to all sections", async ({ page }) => {
+  expect(stories[0].exportName).toBe("Overview");
+  await open(page, stories[0]);
+  const links = await page
+    .locator(".catalog-links a")
+    .evaluateAll((nodes) => nodes.map((el) => el.getAttribute("href")?.split("/story/")[1]));
+  expect(links).toHaveLength(4);
+  for (const id of links) expect(entries[id!]?.type).toBe("story");
+});
