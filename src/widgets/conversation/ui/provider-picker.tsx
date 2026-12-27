@@ -9,7 +9,7 @@ import {
 } from "@/shared/ui/context/select";
 import { setProviderId, useProviderId } from "@/features/select-model";
 import type { z } from "zod";
-import { providersResponse } from "@/entities/chat-message/model/contracts";
+import { providersResponse } from "@/entities/llm-provider";
 
 type ProviderOption = z.infer<typeof providersResponse>["providers"][number];
 

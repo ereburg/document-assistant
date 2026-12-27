@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Folders, X } from "lucide-react";
-import { documentList } from "@/entities/chat-message/model/contracts";
+import { documentList, documentKeys } from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
@@ -32,7 +32,7 @@ export function DocumentScope({ ids, change, busy }: Scope & { busy: boolean }) 
 function ScopeDialog({ ids, change, close }: Scope & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(ids);
-  const { data, error, refresh } = useResource("/api/documents", documentList, "Не удалось получить файлы");
+  const { data, error, refresh } = useResource(documentKeys.list, documentList, "Не удалось получить файлы");
   const ready = data?.documents.filter((row) => row.status === "ready");
   useEffect(() => {
     const element = dialog.current!;

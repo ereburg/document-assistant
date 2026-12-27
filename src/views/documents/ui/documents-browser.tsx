@@ -5,8 +5,7 @@ import { useRef, useState } from "react";
 import { Search, ListFilter, Files, Upload, ArrowDown, ArrowUp } from "lucide-react";
 import type { z } from "zod";
 import { useUploadDocument, UploadBusy } from "@/features/upload-document";
-import { documentList } from "@/entities/chat-message/model/contracts";
-import { fileInfo, formatSize, pending } from "@/entities/chat-message/model/display";
+import { documentList, fileInfo, formatSize, pending, documentKeys } from "@/entities/document";
 import { InputGroup, InputGroupInput, InputGroupAddon } from "@/shared/ui/context/input-group";
 import { Button } from "@/shared/ui/context/button";
 import { Skeleton } from "@/shared/ui/context/skeleton";
@@ -22,7 +21,7 @@ const indexing = (data: List) => data.documents.some(pending);
 
 export function DocumentsBrowser() {
   const { data, error, refresh } = useResource(
-    "/api/documents",
+    documentKeys.list,
     documentList,
     "Не удалось загрузить список документов",
     indexing,

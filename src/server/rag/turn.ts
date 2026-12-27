@@ -1,4 +1,4 @@
-import type { TurnRequest } from "@/entities/chat-message/model/contracts";
+import type { TurnRequest } from "@/entities/chat-message";
 import type { ChatUIMessage } from "../rag/types";
 import { ChatConflict } from "../rag/persist";
 

@@ -4,8 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, TextLayer, RenderTask } from "pdfjs-dist";
 import { makeOcrLayer } from "@/features/read-pdf/ui/ocr-layer";
 import { useResource } from "@/shared/lib/use-resource";
-import { ocrLayer, type OcrLayer } from "@/entities/chat-message/model/contracts";
-import { pdfMatch } from "@/entities/chat-message/model/pdf-match";
+import { ocrLayer, type OcrLayer, pdfMatch, documentKeys } from "@/entities/document";
 import { RotateCw } from "lucide-react";
 import { Button } from "@/shared/ui/context/button";
 import { Spinner } from "@/shared/ui/context/spinner";
@@ -115,7 +114,7 @@ function Original({ id, number, scanned, zoom, context = "", range, children }: 
           number={number}
           zoom={zoom}
           context={context}
-          scanUrl={scanned ? "/api/documents/" + encodeURIComponent(id) + "/ocr?page=" + number : undefined}
+          scanKey={scanned ? documentKeys.ocr(id, number) : undefined}
           range={range}
           onFailure={setFailed}
         />
@@ -140,12 +139,18 @@ type CanvasProps = {
   onFailure: (failed: boolean) => void;
 };
 
-function PageWithLayer({ scanUrl, ...props }: CanvasProps & { scanUrl?: string }) {
-  return scanUrl ? <ScannedPage url={scanUrl} {...props} /> : <PageCanvas {...props} />;
+function PageWithLayer({
+  scanKey,
+  ...props
+}: CanvasProps & { scanKey?: ReturnType<typeof documentKeys.ocr> }) {
+  return scanKey ? <ScannedPage queryKey={scanKey} {...props} /> : <PageCanvas {...props} />;
 }
 
-function ScannedPage({ url, ...props }: CanvasProps & { url: string }) {
-  const { data, error, refresh } = useResource(url, ocrLayer, "Не удалось загрузить распознанный текст");
+function ScannedPage({
+  queryKey,
+  ...props
+}: CanvasProps & { queryKey: ReturnType<typeof documentKeys.ocr> }) {
+  const { data, error, refresh } = useResource(queryKey, ocrLayer, "Не удалось загрузить распознанный текст");
   return (
     <>
       {error && (

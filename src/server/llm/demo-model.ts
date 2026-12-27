@@ -8,7 +8,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
-import type { CitationSource } from "@/entities/source/model/types";
+import type { CitationSource } from "@/entities/source";
 import {
   isFollowUpQuestion,
   isOverviewQuestion,

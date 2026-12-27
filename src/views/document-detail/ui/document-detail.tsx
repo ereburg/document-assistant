@@ -6,13 +6,12 @@ import { DocumentReader } from "@/widgets/document-reader/ui/document-reader";
 import { DocumentStatus, DocumentProgress } from "@/features/document-controls/ui/document-status";
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
-import { fileInfo, pending } from "@/entities/chat-message/model/display";
+import { fileInfo, pending, documentDetail, documentKeys } from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/context/empty";
 import { Skeleton } from "@/shared/ui/context/skeleton";
 
 import type { z } from "zod";
-import { documentDetail } from "@/entities/chat-message/model/contracts";
 
 type Payload = z.infer<typeof documentDetail>;
 
@@ -33,7 +32,7 @@ export function DocumentDetail({ id }: { id: string }) {
     data: payload,
     error,
     refresh,
-  } = useResource(`/api/documents/${id}`, documentDetail, "Не удалось открыть документ", indexing);
+  } = useResource(documentKeys.detail(id), documentDetail, "Не удалось открыть документ", indexing);
   const ready = payload?.document.status === "ready";
 
   if (

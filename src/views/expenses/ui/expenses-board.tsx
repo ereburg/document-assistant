@@ -3,8 +3,8 @@
 import { CalendarDays, Layers, Info } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
-import { usageResponse } from "@/entities/chat-message/model/contracts";
-import { money, percent } from "@/entities/chat-message/model/display";
+import { usageResponse, money, usageKey } from "@/entities/usage";
+import { percent } from "@/shared/lib/percent";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { useResource } from "@/shared/lib/use-resource";
 import { Button } from "@/shared/ui/context/button";
@@ -124,7 +124,7 @@ function SummaryView({ data }: { data: Summary }) {
 }
 
 export function ExpensesBoard() {
-  const { data, error, refresh } = useResource("/api/usage", usageResponse, "Не удалось загрузить расходы");
+  const { data, error, refresh } = useResource(usageKey, usageResponse, "Не удалось загрузить расходы");
   return (
     <div className="costs flex flex-col gap-6 tabular-nums">
       <h1>Расходы</h1>

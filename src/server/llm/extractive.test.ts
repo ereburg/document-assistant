@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { NO_ANSWER } from "@/entities/chat-message/model/no-answer";
-import type { CitationSource } from "@/entities/source/model/types";
+import { NO_ANSWER } from "@/entities/chat-message";
+import type { CitationSource } from "@/entities/source";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
 
 const source: CitationSource = {

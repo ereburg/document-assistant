@@ -19,8 +19,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { matchRange, paginate, type ReaderData } from "@/entities/chat-message/model/reader";
-import { fileInfo, formatSize } from "@/entities/chat-message/model/display";
+import { matchRange, paginate, type ReaderData, fileInfo, formatSize } from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 import { Input } from "@/shared/ui/context/input";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";

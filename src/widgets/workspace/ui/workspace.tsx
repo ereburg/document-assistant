@@ -17,7 +17,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import type { ChatSummary } from "@/entities/chat-message/model/contracts";
+import type { ChatSummary } from "@/entities/chat";
 import { Mark } from "@/shared/ui/context/brand";
 import { Button } from "@/shared/ui/context/button";
 import { ThemeToggle } from "@/shared/ui/context/theme-toggle";

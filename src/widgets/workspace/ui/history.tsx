@@ -4,7 +4,8 @@ import { Button } from "@/shared/ui/context/button";
 import Link from "next/link";
 import { useResource } from "@/shared/lib/use-resource";
 import { useHistory } from "../model/use-history";
-import { documentList, type ChatSummary } from "@/entities/chat-message/model/contracts";
+import { documentList, documentKeys } from "@/entities/document";
+import { type ChatSummary } from "@/entities/chat";
 
 type Props = {
   renamed: (title: string) => void;
@@ -30,7 +31,7 @@ export function HistoryDialog({
     const timer = setTimeout(() => setSearch(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
-  const { data } = useResource("/api/documents", documentList, "Файлы недоступны");
+  const { data } = useResource(documentKeys.list, documentList, "Файлы недоступны");
   const files = query.trim()
     ? data?.documents.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()))
     : [];

@@ -16,11 +16,16 @@ const sliced = new Set(["views", "widgets", "features", "entities"]);
 
 export function canImport(from, to, typeOnly) {
   const [layer, slice] = from.split("/");
-  const [target, other, folder] = to.split("/");
+  const [target, other, ...rest] = to.split("/");
   if (!Object.hasOwn(allowed, layer)) return false;
-  if (layer === target)
-    return !sliced.has(layer) || slice === other || (layer === "entities" && folder === "@x");
-  if (layer === "server" && target === "entities") return typeOnly || folder === "model";
+  if (layer === target) {
+    if (!sliced.has(layer) || slice === other) return true;
+    return layer === "entities" && rest.join("/") === "@x/" + slice;
+  }
+  if (target === "entities") {
+    if (!other || rest.length) return false;
+    if (layer === "server") return typeOnly || other === "chat-message";
+  }
   return allowed[layer].includes(target);
 }
 

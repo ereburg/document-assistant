@@ -2,7 +2,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { Ellipsis, FileText, MessageSquare, Trash2 } from "lucide-react";
-import type { DocumentState } from "@/entities/chat-message/model/contracts";
+import type { DocumentState } from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 
 export function DocumentActions({

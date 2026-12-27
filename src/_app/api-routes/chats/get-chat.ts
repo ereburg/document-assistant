@@ -1,7 +1,7 @@
 import { getDb } from "@/server/db/client";
 import { chats } from "@/server/db/schema";
 import { ownedChat } from "@/server/rag/persist";
-import { renameChat } from "@/entities/chat-message/model/contracts";
+import { renameChat } from "@/entities/chat";
 import { z } from "zod";
 import { readChat } from "@/server/rag/history";
 import { jsonError } from "../lib/json-error";

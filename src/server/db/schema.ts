@@ -15,7 +15,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
-import type { ChatUIMessage } from "@/entities/chat-message/model/types";
+import type { ChatUIMessage } from "@/entities/chat-message";
 import { user } from "./auth-schema";
 import { EMBEDDING_DIMENSIONS } from "./constants";
 

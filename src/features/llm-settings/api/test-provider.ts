@@ -1,4 +1,4 @@
-import type { ByokProviderId } from "@/entities/llm-provider/model/types";
+import type { ByokProviderId } from "@/entities/llm-provider";
 import { readApiError } from "@/shared/api/errors";
 
 export type ProbeResponse = { ok: boolean; message: string };

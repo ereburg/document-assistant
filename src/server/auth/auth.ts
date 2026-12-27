@@ -4,7 +4,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import type { OAuthProvider } from "@/entities/session/model/types";
+import type { OAuthProvider } from "@/entities/session";
 import { getDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { isDemoAccountEmail } from "./demo-user";

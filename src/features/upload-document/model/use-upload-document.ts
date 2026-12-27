@@ -20,8 +20,7 @@ export function useUploadDocument() {
     mutationFn: ({ file, onProgress }: { file: File; onProgress?: (ratio: number) => void }) =>
       uploadDocument(file, onProgress),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-      await queryClient.invalidateQueries({ queryKey: ["context", "/api/documents"] });
+      await queryClient.invalidateQueries({ queryKey: documentKeys.list, exact: true });
     },
   });
 

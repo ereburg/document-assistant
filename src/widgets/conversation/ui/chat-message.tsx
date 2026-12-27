@@ -4,14 +4,9 @@ import { Mark } from "@/shared/ui/context/brand";
 import { AnswerActions } from "@/widgets/conversation/ui/answer-actions";
 import { Bubble, BubbleContent } from "@/shared/ui/context/bubble";
 import { Message, MessageContent, MessageFooter, MessageHeader } from "@/shared/ui/context/message";
-import type { ChatUIMessage, CitationSource } from "@/entities/chat-message/model/types";
-import { sentenceRange } from "@/entities/chat-message/model/reader";
-import {
-  followUps,
-  inlineFact,
-  matchingPassage,
-  parseCitations,
-} from "@/entities/chat-message/model/citations";
+import type { ChatUIMessage, CitationSource } from "@/entities/chat-message";
+import { sentenceRange } from "@/entities/document";
+import { followUps, inlineFact, matchingPassage, parseCitations } from "@/entities/chat-message";
 import { LeadApproval, type Approval } from "@/widgets/conversation/ui/lead-approval";
 import type { Selection } from "@/widgets/conversation/ui/source-panel";
 

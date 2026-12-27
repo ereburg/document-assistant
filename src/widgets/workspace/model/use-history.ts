@@ -1,14 +1,12 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { chatList } from "@/entities/chat-message/model/contracts";
-
-const historyKey = ["context", "/api/chats"] as const;
+import { chatList, historyKeys } from "@/entities/chat";
 
 export function useHistory(search = "") {
   const client = useQueryClient();
-  const refresh = useCallback(() => void client.invalidateQueries({ queryKey: historyKey }), [client]);
+  const refresh = useCallback(() => void client.invalidateQueries({ queryKey: historyKeys.all }), [client]);
   const query = useInfiniteQuery({
-    queryKey: [...historyKey, search],
+    queryKey: historyKeys.search(search),
     initialPageParam: null as string | null,
     staleTime: 15000,
     retry: false,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspectPages, renderPageAsImage, type getDocumentProxy } from "unpdf";
 import type { Worker, Block } from "tesseract.js";
-import type { OcrLayer } from "@/entities/document/model/ocr";
+import type { OcrLayer } from "@/entities/document";
 import { createOcrCache } from "./ocr-worker";
 import { cleanText } from "./clean";
 

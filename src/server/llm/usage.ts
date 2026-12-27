@@ -1,7 +1,7 @@
 import "server-only";
 
 import { eq, sql } from "drizzle-orm";
-import type { UsageBreakdown, UsageDay, UsageSummary } from "@/entities/usage/model/types";
+import type { UsageBreakdown, UsageDay, UsageSummary } from "@/entities/usage";
 import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { usageLogs } from "@/server/db/schema";
