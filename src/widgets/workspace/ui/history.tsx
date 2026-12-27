@@ -3,7 +3,8 @@ import { FileText, MessageSquare, Pencil, Search, Trash2, X } from "lucide-react
 import { Button } from "@/shared/ui/context/button";
 import Link from "next/link";
 import { useResource } from "@/shared/lib/use-resource";
-import { documentList, chatList, type ChatSummary } from "@/entities/chat-message/model/contracts";
+import { useHistory } from "../model/use-history";
+import { documentList, type ChatSummary } from "@/entities/chat-message/model/contracts";
 
 type Props = {
   renamed: (title: string) => void;
@@ -22,8 +23,13 @@ export function HistoryDialog({
   close,
 }: Omit<Props, "busy"> & { initial: string; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [rows, setRows] = useState<ChatSummary[] | null>(null);
+  const [search, setSearch] = useState(initial.trim());
+  const { rows, refresh, hasMore, loading, more, error: loadError } = useHistory(search);
   const [query, setQuery] = useState(initial);
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
   const { data } = useResource("/api/documents", documentList, "Файлы недоступны");
   const files = query.trim()
     ? data?.documents.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()))
@@ -34,19 +40,7 @@ export function HistoryDialog({
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    const controller = new AbortController();
-    void fetch("/api/chats", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        setRows(chatList.parse(await response.json()));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError("Не удалось загрузить историю. Откройте её ещё раз.");
-      });
-    return () => {
-      controller.abort();
-      element.close();
-    };
+    return () => element.close();
   }, []);
 
   async function submit(data: FormData) {
@@ -68,11 +62,10 @@ export function HistoryDialog({
             },
       );
       if (!response.ok) throw new Error();
+      refresh();
       if (kind === "delete") {
-        setRows((list) => list?.filter((item) => item.id !== row.id) ?? []);
         if (row.id === current) select(null);
       } else {
-        setRows((list) => list?.map((item) => (item.id === row.id ? { ...item, title } : item)) ?? []);
         if (row.id === current) renamed(title);
         setQuery("");
       }
@@ -84,7 +77,7 @@ export function HistoryDialog({
     }
   }
 
-  const filtered = rows?.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = query.trim() === search ? rows : undefined;
   return (
     <dialog
       ref={dialog}
@@ -163,13 +156,19 @@ export function HistoryDialog({
                 className="min-w-0 flex-1 outline-none"
                 type="search"
                 aria-label="Поиск по названию"
+                maxLength={120}
                 placeholder="Найти диалог или файл"
                 autoFocus
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
-            {!rows && !error && <p role="status">Загружаю диалоги…</p>}
+            {loadError && (
+              <Button variant="ghost" onClick={refresh}>
+                История недоступна · Повторить
+              </Button>
+            )}
+            {!filtered && !error && !loadError && <p role="status">Загружаю диалоги…</p>}
             {!!files?.length && (
               <div className="max-h-40 overflow-auto">
                 {files.map((file) => (
@@ -187,7 +186,7 @@ export function HistoryDialog({
             )}
             {!files?.length && filtered?.length === 0 && (
               <p className="py-5 text-center text-sm text-muted-foreground">
-                {rows?.length ? "Диалоги не найдены" : "Здесь появятся ваши диалоги после первого ответа."}
+                {search ? "Диалоги не найдены" : "Здесь появятся ваши диалоги после первого ответа."}
               </p>
             )}
             <ul className="min-h-0 flex flex-col gap-1 overflow-y-auto">
@@ -228,6 +227,11 @@ export function HistoryDialog({
                 </li>
               ))}
             </ul>
+            {filtered && hasMore && !loadError && (
+              <Button variant="ghost" disabled={loading} onClick={more}>
+                Показать ещё
+              </Button>
+            )}
           </>
         )}
       </div>

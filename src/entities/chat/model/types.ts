@@ -3,4 +3,5 @@ export type ChatSummaryDto = {
   externalId: string;
   title: string;
   createdAt: string;
+  updatedAt: string;
 };

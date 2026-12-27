@@ -174,18 +174,19 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("workspace switches between rail, search, reader and mobile drawer", async ({ page }, info) => {
   await page.setViewportSize({ width: 1500, height: 890 });
-  await page.route("**/api/chats", (route) =>
-    route.fulfill({
-      json: [
-        { id: "first", title: "Отмена записи", updatedAt: new Date().toISOString() },
-        { id: "second", title: "Цены на консультации", updatedAt: new Date().toISOString() },
-      ],
-    }),
-  );
+  await page.route(/\/api\/chats(\?.*)?$/, (route) => {
+    const term = new URL(route.request().url()).searchParams.get("q") ?? "";
+    const chats = [
+      { externalId: "first", title: "Отмена записи", updatedAt: new Date().toISOString() },
+      { externalId: "second", title: "Цены на консультации", updatedAt: new Date().toISOString() },
+    ].filter((row) => row.title.toLowerCase().includes(term.toLowerCase()));
+    return route.fulfill({ json: { chats, nextCursor: null } });
+  });
   await fixture(page);
   await page.keyboard.press("Control+k");
   await page.getByRole("searchbox").fill("цены");
   await expect(page.getByRole("dialog").getByText("Цены на консультации")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Отмена записи", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await page.keyboard.press("Escape");

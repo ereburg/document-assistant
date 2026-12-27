@@ -122,9 +122,9 @@ test("two answers, restored sources, deleted document and isolated history", asy
     await page.getByLabel("Название диалога").fill("Правила и тарифы");
     await page.getByRole("button", { name: "Сохранить" }).click();
     await page.getByRole("searchbox").fill("тарифы");
-    await expect(page.getByText("Правила и тарифы", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Правила и тарифы", { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("history.png") });
-    await page.getByText("Правила и тарифы", { exact: true }).click();
+    await page.getByRole("dialog").getByText("Правила и тарифы", { exact: true }).click();
     await expect(citations).toHaveCount(2);
     await page.setViewportSize({ width: 320, height: 568 });
     await history.click();
@@ -499,4 +499,37 @@ test.beforeEach(async ({ page }) => {
   const login = await page.request.post("/api/auth/demo");
   expect(login.status()).toBe(200);
   await page.addInitScript(() => localStorage.setItem("da-llm-provider", "local-qwen"));
+});
+
+test("shared history loads more and searches beyond the first page", async ({ page }) => {
+  let initial = 0;
+  await page.route(/\/api\/chats(\?.*)?$/, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const more = params.has("cursor"),
+      search = params.has("q");
+    if (!more && !search) initial++;
+    const title = search ? "Дальний результат" : more ? "Вторая страница" : "Первая страница";
+    return route.fulfill({
+      json: {
+        chats: [
+          {
+            externalId: search ? "found" : more ? "second" : "first",
+            title,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        nextCursor: more || search ? null : "next",
+      },
+    });
+  });
+  await page.goto("/chat");
+  await expect(page.getByRole("button", { name: "Первая страница", exact: true })).toBeVisible();
+  expect(initial).toBe(1);
+  await page.getByRole("button", { name: "История диалогов" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Показать ещё" }).click();
+  await expect(dialog.getByText("Вторая страница", { exact: true })).toBeVisible();
+  expect(initial).toBe(1);
+  await dialog.getByRole("searchbox").fill("Дальний");
+  await expect(dialog.getByText("Дальний результат", { exact: true })).toBeVisible();
 });
