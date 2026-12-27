@@ -1,12 +1,19 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 const target = "/documents?tab=files&q=a%26b";
+
+async function openAuthPage(page: Page, path: string) {
+  // The server-rendered button is visible before hydration attaches its click handler.
+  const providers = page.waitForResponse("**/api/auth/providers");
+  await page.goto(path);
+  await providers;
+}
 
 test("mobile demo recovers from network and service errors without losing the destination", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto(target);
+  await openAuthPage(page, target);
   const demo = page.getByRole("button", { name: "Войти в демо" });
   await page.route("**/api/auth/demo", (route) => route.abort(), { times: 1 });
   await demo.click();
@@ -14,9 +21,11 @@ test("mobile demo recovers from network and service errors without losing the de
   await expect(demo).toBeEnabled();
   await page.route("**/api/auth/demo", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await demo.click();
+  await expect(page.getByText("Сервис временно недоступен. Попробуйте позже.")).toBeVisible();
   await expect(demo).toBeEnabled();
   await demo.click();
   await page.waitForURL((url) => url.pathname + url.search === target);
+  await expect(page.getByText("Демо-вход недоступен")).toHaveCount(0, { timeout: 1500 });
 });
 
 test("registration and email login preserve credentials for retry and return to the requested page", async ({
@@ -26,7 +35,7 @@ test("registration and email login preserve credentials for retry and return to 
   const email = crypto.randomUUID() + "@example.org";
   const password = "test-only-" + crypto.randomUUID();
   for (const signup of [true, false]) {
-    await page.goto(target);
+    await openAuthPage(page, target);
     if (signup) {
       await page.getByRole("link", { name: "Создать аккаунт" }).click();
       await page.locator("#register-name").fill("Анна Лесина");
@@ -50,7 +59,7 @@ test("registration and email login preserve credentials for retry and return to 
 test("OAuth retries with local success and cancellation destinations", async ({ page }) => {
   await page.route("**/api/auth/providers", (r) => r.fulfill({ json: { github: true, google: true } }));
   await page.route("**/api/auth/sign-in/social", (r) => r.abort());
-  await page.goto(target);
+  await openAuthPage(page, target);
   await page.getByRole("link", { name: "Создать аккаунт" }).click();
   await page.getByRole("link", { name: /Уже есть аккаунт/ }).click();
   const button = page.getByRole("button", { name: "Войти через GitHub" });
@@ -72,7 +81,7 @@ test("a stalled request times out and releases the demo button", async ({ page }
     await new Promise((resolve) => setTimeout(resolve, 500));
     await r.abort();
   });
-  await page.goto("/login");
+  await openAuthPage(page, "/login");
   const button = page.getByRole("button", { name: "Войти в демо" });
   await button.click();
   await expect(page.getByText("Сервер долго не отвечает. Попробуйте ещё раз.")).toBeVisible();

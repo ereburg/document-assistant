@@ -2,18 +2,24 @@
 
 import { toast } from "@/shared/ui/toast";
 
+let lastAuthError: string | undefined;
+
 // A retry may create a second account. Always let the visitor initiate it.
 export async function attemptAuth(
   title: string,
   rejected: string,
   request: (signal: AbortSignal) => Promise<number>,
 ) {
+  if (lastAuthError) {
+    toast.close(lastAuthError);
+    lastAuthError = undefined;
+  }
   const signal = AbortSignal.timeout(20_000);
   let status: number;
   try {
     status = await request(signal);
   } catch {
-    toast.add({
+    lastAuthError = toast.add({
       type: "error",
       title,
       description: signal.aborted
@@ -29,6 +35,6 @@ export async function attemptAuth(
       : status >= 500
         ? "Сервис временно недоступен. Попробуйте позже."
         : rejected;
-  toast.add({ type: "error", title, description });
+  lastAuthError = toast.add({ type: "error", title, description });
   return false;
 }
