@@ -29,9 +29,15 @@ export function ProviderPicker() {
 
   return (
     <div className="flex items-center gap-3">
-      <Select value={provider} onValueChange={setProviderId}>
+      <Select
+        value={provider}
+        items={{ auto: "Авто", ...Object.fromEntries(providers.map((p) => [p.id, p.label])) }}
+        onValueChange={(value) => {
+          if (value) setProviderId(value);
+        }}
+      >
         <SelectTrigger aria-label="Провайдер" className="max-w-24 min-w-0 border-0 shadow-none sm:max-w-36">
-          <SelectValue placeholder="Авто" />
+          <SelectValue data-slot="select-value" placeholder="Авто" />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
