@@ -15,7 +15,10 @@ export function reciprocalRankFusion<T>(
       else fused.set(entry.id, { item: entry.item, score: addition });
     });
   }
-  return [...fused.entries()]
-    .map(([id, value]) => ({ id, item: value.item, score: value.score }))
-    .sort((left, right) => right.score - left.score || left.id.localeCompare(right.id));
+  return (
+    [...fused.entries()]
+      .map(([id, value]) => ({ id, item: value.item, score: value.score }))
+      // Stable sort preserves the primary ranking on ties, independent of random chunk IDs.
+      .sort((left, right) => right.score - left.score)
+  );
 }
