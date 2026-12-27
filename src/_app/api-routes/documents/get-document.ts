@@ -17,6 +17,21 @@ export const GET = withApiUser(async (_request, user, context: { params: Promise
     .from(documents)
     .where(and(eq(documents.id, parsed.data.id), visibleDocumentsFilter(user.id)));
   if (!document) return jsonError(404, "not_found", "Документ не найден");
+  const detail = {
+    id: document.id,
+    originalPdf: document.mime === "application/pdf",
+    processedChunks: document.processedChunks,
+    totalChunks: document.totalChunks,
+    demo: document.isDemoCorpus,
+    title: document.title,
+    mime: document.mime,
+    sizeBytes: document.sizeBytes,
+    status: document.status,
+    error: document.error,
+    pageCount: document.pageCount,
+    createdAt: document.createdAt.toISOString(),
+  };
+  if (document.status !== "ready") return Response.json({ document: detail, ocrPages: [], chunks: [] });
   const fragmentRows = await db
     .select({
       id: chunks.id,
@@ -33,22 +48,5 @@ export const GET = withApiUser(async (_request, user, context: { params: Promise
     .select({ page: ocrPages.page })
     .from(ocrPages)
     .where(eq(ocrPages.documentId, document.id));
-  return Response.json({
-    ocrPages: layers.map((l) => l.page),
-    document: {
-      id: document.id,
-      originalPdf: document.mime === "application/pdf",
-      processedChunks: document.processedChunks,
-      totalChunks: document.totalChunks,
-      demo: document.isDemoCorpus,
-      title: document.title,
-      mime: document.mime,
-      sizeBytes: document.sizeBytes,
-      status: document.status,
-      error: document.error,
-      pageCount: document.pageCount,
-      createdAt: document.createdAt.toISOString(),
-    },
-    chunks: fragmentRows,
-  });
+  return Response.json({ document: detail, ocrPages: layers.map((l) => l.page), chunks: fragmentRows });
 });

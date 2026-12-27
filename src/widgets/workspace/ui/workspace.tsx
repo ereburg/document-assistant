@@ -17,13 +17,13 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { chatList, type ChatSummary } from "@/entities/chat-message/model/contracts";
+import type { ChatSummary } from "@/entities/chat-message/model/contracts";
 import { Mark } from "@/shared/ui/context/brand";
 import { Button } from "@/shared/ui/context/button";
 import { ThemeToggle } from "@/shared/ui/context/theme-toggle";
 import { rememberConversation } from "@/widgets/workspace/ui/conversation";
 import { HistoryDialog } from "@/widgets/workspace/ui/history";
-import { useResource } from "@/shared/lib/use-resource";
+import { useHistory } from "../model/use-history";
 
 type Props = {
   current?: string;
@@ -53,7 +53,7 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
   const [rail, setRail] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
   const menu = useRef<HTMLDialogElement>(null);
-  const { data, error, refresh } = useResource("/api/chats", chatList, "История недоступна");
+  const { rows: data, error, refresh, hasMore, loading, more } = useHistory();
   const wasBusy = useRef(busy);
   useEffect(() => {
     if (wasBusy.current && !busy) refresh();
@@ -215,6 +215,11 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
                 </div>
               ))
             ))}
+          {!compact && hasMore && !error && (
+            <Button variant="ghost" disabled={busy || loading} onClick={more}>
+              Показать ещё
+            </Button>
+          )}
         </div>
         <div className="border-t border-border py-3">
           <Link
@@ -251,10 +256,7 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
           current={current ?? ""}
           renamed={renamed ?? (() => {})}
           initial={history}
-          close={() => {
-            setHistory(null);
-            refresh();
-          }}
+          close={() => setHistory(null)}
           select={go}
         />
       )}
