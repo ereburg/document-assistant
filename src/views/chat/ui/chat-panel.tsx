@@ -168,7 +168,11 @@ function ChatSession({
           {error ? (
             <div className="mx-auto w-full max-w-3xl px-4 pb-2">
               <Alert variant="destructive">
-                <AlertTitle>Не удалось получить ответ</AlertTitle>
+                <AlertTitle>
+                  {error.message.startsWith("Не удалось сохранить диалог")
+                    ? "Ответ не сохранён"
+                    : "Не удалось получить ответ"}
+                </AlertTitle>
                 <AlertDescription>
                   {error.message}
                   <button className="underline" onClick={() => select(chat.id)}>

@@ -44,4 +44,62 @@ describe("openrouter timeouts", () => {
     expect(elapsed).toBeGreaterThan(8_000);
     expect(elapsed).toBeLessThan(24_000);
   }, 30_000);
+
+  it("switches models on 429 and 503 without replaying the successful body", async () => {
+    const models: string[] = [];
+    globalThis.fetch = (async (_: unknown, init: RequestInit) => {
+      models.push(JSON.parse(String(init.body)).model);
+      return new Response("ok", { status: [429, 503, 200][models.length - 1] });
+    }) as typeof fetch;
+    const fetcher = await openRouterChatFetch(["a", "b", "c"], "fake");
+    expect(await (await fetcher("https://example.test", { body: "{}" })).text()).toBe("ok");
+    expect(models).toEqual(["a", "b", "c"]);
+  });
+  for (const partial of [false, true])
+    it(
+      "bounds a stalled HTTP 200 stream, partial=" + partial,
+      async () => {
+        let cancelled = false;
+        let requests = 0;
+        globalThis.fetch = (async () => {
+          requests++;
+          return new Response(
+            new ReadableStream({
+              start(c) {
+                if (partial) c.enqueue(new Uint8Array([65]));
+              },
+              cancel() {
+                cancelled = true;
+              },
+            }),
+          );
+        }) as typeof fetch;
+        const fetcher = await openRouterChatFetch(["a", "b"], "fake", 50);
+        const reader = (await fetcher("https://example.test")).body!.getReader();
+        if (partial) expect((await reader.read()).value?.[0]).toBe(65);
+        await expect(reader.read()).rejects.toThrow();
+        expect(cancelled).toBe(true);
+        expect(requests).toBe(1);
+      },
+      1500,
+    );
+
+  it("cancels a stalled reader immediately on user abort", async () => {
+    let cancelled = false;
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream({
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      )) as typeof fetch;
+    const abort = new AbortController();
+    const fetcher = await openRouterChatFetch(["a"], "fake");
+    const response = await fetcher("https://example.test", { signal: abort.signal });
+    const pending = response.text();
+    abort.abort();
+    await expect(pending).rejects.toThrow();
+    expect(cancelled).toBe(true);
+  });
 });

@@ -56,7 +56,8 @@ function SummaryView({ data }: { data: Summary }) {
   const [daily, setDaily] = useState(true);
   const rows = daily ? data.todayBreakdown : data;
   const total = daily ? data.today : data.total;
-  const remaining = data.limit - data.today;
+  const spent = data.platformToday ?? data.today;
+  const remaining = data.limit - spent;
   return (
     <>
       <div className="budget">
@@ -66,10 +67,11 @@ function SummaryView({ data }: { data: Summary }) {
             Сегодня
           </h2>
           <p className="amount">{money(data.today)}</p>
+          {spent !== data.today && <p>Из бюджета платформы — {money(spent)}</p>}
           <Progress
             aria-label="Дневной лимит"
-            aria-valuetext={money(data.today) + " из " + money(data.limit)}
-            value={percent(data.today, data.limit)}
+            aria-valuetext={money(spent) + " из " + money(data.limit)}
+            value={percent(spent, data.limit)}
           />
           <div className="mt-3 flex flex-wrap justify-between gap-1">
             <span className={remaining > 0 ? undefined : "text-destructive"}>

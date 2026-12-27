@@ -14,6 +14,7 @@ export type UsageDay = {
 
 export type UsageSummary = {
   today: number;
+  platformToday: number;
   total: number;
   limit: number;
   days: number;

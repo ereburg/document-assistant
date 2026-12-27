@@ -11,6 +11,7 @@ import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
 import { currentRequestId } from "@/server/observability/request-context";
+import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { assertWithinDailyLimit, DailyLimitError } from "@/server/llm/usage";
 import { storedDocumentCount } from "@/server/documents/stored-count";
 import { takeActorRateLimit } from "@/server/rate-limit/pg-rate-limit";
@@ -28,7 +29,7 @@ export const POST = withApiUser(async (request, user) => {
   try {
     const userId = user.id;
     try {
-      await assertWithinDailyLimit(userId);
+      if (getEmbeddingProvider().id === "openai-compatible") await assertWithinDailyLimit(userId);
     } catch (error) {
       if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
       throw error;

@@ -12,6 +12,7 @@ const chatRates: Record<string, TokenRates> = {
   yandex: { inputPer1k: 0.4, outputPer1k: 1.2 },
   gigachat: { inputPer1k: 0.2, outputPer1k: 0.6 },
   "openai-compatible": { inputPer1k: 0.15, outputPer1k: 0.6 },
+  "local-qwen": { inputPer1k: 0, outputPer1k: 0 },
   ollama: { inputPer1k: 0, outputPer1k: 0 },
   "assistant-default": { inputPer1k: 0, outputPer1k: 0 },
   "assistant-fast": { inputPer1k: 0, outputPer1k: 0 },

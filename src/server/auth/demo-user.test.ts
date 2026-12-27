@@ -3,9 +3,16 @@ import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { DEMO_USER_ID } from "@/server/db/constants";
-import { account, user } from "@/server/db/schema";
+import { account, user, documents } from "@/server/db/schema";
 import { resetEnvCache } from "@/server/config/env";
-import { ensureDemoUser, isDemoAccountEmail, isReservedDemoEmail, temporaryDemoEmail } from "./demo-user";
+import {
+  cleanupExpiredDemoUsers,
+  createTemporaryDemoUser,
+  ensureDemoUser,
+  isDemoAccountEmail,
+  isReservedDemoEmail,
+  temporaryDemoEmail,
+} from "./demo-user";
 
 describe("ensureDemoUser", () => {
   beforeAll(async () => {
@@ -64,5 +71,40 @@ describe("ensureDemoUser", () => {
     const second = await demoUserPassword();
     expect(first).toBe(second);
     expect(first.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it("keeps the expired owner and file for a retry, even after concurrent cleanup", async () => {
+    const { id } = await createTemporaryDemoUser();
+    const db = getDb();
+    const file = crypto.randomUUID();
+    await db
+      .update(user)
+      .set({ createdAt: new Date(0) })
+      .where(eq(user.id, id));
+    await db.insert(documents).values({
+      id: file,
+      userId: id,
+      title: "retry",
+      status: "ready",
+      mime: "application/pdf",
+      sizeBytes: 12,
+    });
+    const now = new Date("2000-01-01");
+    expect(
+      await cleanupExpiredDemoUsers(now, async () => {
+        throw Error("disk busy");
+      }),
+    ).toBe(0);
+    expect(await db.select().from(documents).where(eq(documents.id, file))).toHaveLength(1);
+    const remove = async (key: string) => {
+      expect(key).toBe(file);
+    };
+    const counts = await Promise.all([
+      cleanupExpiredDemoUsers(now, remove),
+      cleanupExpiredDemoUsers(now, remove),
+    ]);
+    expect(counts[0] + counts[1]).toBe(1);
+    expect(await db.select().from(documents).where(eq(documents.id, file))).toHaveLength(0);
+    expect(await db.select().from(user).where(eq(user.id, DEMO_USER_ID))).toHaveLength(1);
   });
 });
