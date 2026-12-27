@@ -9,7 +9,12 @@ const entries: Record<string, Entry> = JSON.parse(
 const stories = Object.values(entries).filter((entry) => entry.type === "story");
 
 async function open(page: Page, story: Entry, theme = "light") {
-  const params = new URLSearchParams({ id: story.id, viewMode: "story", globals: "theme:" + theme });
+  // Playwright owns the axe run here. The interactive catalog keeps automatic checks.
+  const params = new URLSearchParams({
+    id: story.id,
+    viewMode: "story",
+    globals: `theme:${theme};a11y.manual:!true`,
+  });
   await page.goto("/iframe.html?" + params);
   await expect(page.locator(".catalog")).toHaveAttribute("data-theme", theme);
   await page.evaluate(async () => {
