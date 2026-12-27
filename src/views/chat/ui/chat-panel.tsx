@@ -6,11 +6,15 @@ import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
 import { ChatMessage, messageText } from "@/widgets/conversation/ui/chat-message";
-import { makeTurn } from "@/entities/chat-message";
-import type { Conversation } from "@/entities/chat";
+import { makeTurn, remainingQuestionChars } from "@/entities/chat-message";
 import { Workspace } from "@/widgets/workspace/ui/workspace";
 import { Mark } from "@/shared/ui/context/brand";
-import { ConversationLoader, rememberConversation } from "@/widgets/workspace/ui/conversation";
+import {
+  ConversationLoader,
+  rememberConversation,
+  type OpenChat,
+  type SelectChat,
+} from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
 import { readProviderId } from "@/features/select-model";
@@ -34,19 +38,14 @@ export function ChatPanel() {
   );
 }
 
-function ChatSession({
-  chat,
-  select,
-}: {
-  chat: Conversation & { initialFile?: string };
-  select: (id: string | null) => void;
-}) {
+function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   useEffect(() => {
-    if (chat.initialFile) window.history.replaceState(null, "", "/chat");
-  }, [chat.initialFile]);
+    if (chat.initialFile || chat.draft) window.history.replaceState(null, "", "/chat");
+  }, [chat.initialFile, chat.draft]);
   const [title, setTitle] = useState(chat.title);
   const [ids, setIds] = useState(
-    chat.messages.findLast((m) => m.role === "user")?.metadata?.documentIds ??
+    chat.draft?.ids ??
+      chat.messages.findLast((m) => m.role === "user")?.metadata?.documentIds ??
       (chat.initialFile ? [chat.initialFile] : []),
   );
   const [transport] = useState(
@@ -65,6 +64,7 @@ function ChatSession({
   const { messages, sendMessage, stop, status, error, addToolApprovalResponse } = useChat<ChatUIMessage>({
     id: chat.id,
     messages: chat.messages,
+    throttle: 60,
     transport,
     onFinish: ({ isError }) => {
       if (!isError) rememberConversation(chat.id);
@@ -80,12 +80,14 @@ function ChatSession({
   }, [active]);
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
+  const remaining = busy ? Infinity : remainingQuestionChars(messages);
   const waitingForText =
     busy && (last?.role === "user" || (last?.role === "assistant" && messageText(last).length === 0));
 
   function ask(text: string) {
     const question = text.trim();
     if (!question || busy) return;
+    if (question.length > remaining) return;
     if (!title) setTitle(question.slice(0, 120));
     void sendMessage({ text: question }, { body: { ids } });
   }
@@ -137,6 +139,7 @@ function ChatSession({
                             open={setActive}
                             approve={addToolApprovalResponse}
                             ask={message === last && !busy && !message.metadata?.aborted ? ask : undefined}
+                            remaining={message === last ? remaining : undefined}
                             question={
                               message === last && messages.length > 1
                                 ? messageText(messages[messages.length - 2])
@@ -182,7 +185,16 @@ function ChatSession({
               </Alert>
             </div>
           ) : null}
-          <Composer ids={ids} change={setIds} ask={ask} busy={busy} stop={stop} />
+          <Composer
+            initialText={chat.draft?.text}
+            remaining={remaining}
+            continueChat={(text) => select(null, { text, ids })}
+            ids={ids}
+            change={setIds}
+            ask={ask}
+            busy={busy}
+            stop={stop}
+          />
           {!messages.length && (
             <div className="mb-auto pb-5 sm:pb-[10dvh]">
               <Examples scoped={!!ids.length} ask={ask} />

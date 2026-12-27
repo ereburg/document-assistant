@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ArrowUpRight, FileText, ChevronDown } from "lucide-react";
 import { Mark } from "@/shared/ui/context/brand";
 import { AnswerActions } from "@/widgets/conversation/ui/answer-actions";
@@ -31,17 +31,26 @@ type Props = {
   active: Selection | null;
   open: (selection: Selection) => void;
   approve: Approval;
+  remaining?: number;
   ask?: (question: string) => void;
   question?: string;
 };
 
-export function ChatMessage({ message, active, open, approve, ask, question }: Props) {
+export const ChatMessage = memo(function ChatMessage({
+  message,
+  active,
+  open,
+  approve,
+  ask,
+  remaining = Infinity,
+  question,
+}: Props) {
   const meta = message.metadata;
   const [expanded, setExpanded] = useState(false);
   const text = messageText(message);
   const mine = message.role === "user";
   const { parts, used, other, refused } = parseCitations(text, mine ? [] : messageCitations(message));
-  const suggestions = ask ? followUps(used, question ?? "") : [];
+  const suggestions = ask ? followUps(used, question ?? "").filter((label) => label.length <= remaining) : [];
   function select(source: CitationSource, trigger: HTMLButtonElement, claim = "") {
     open({ source, trigger, claim, messageId: message.id });
   }
@@ -207,4 +216,4 @@ export function ChatMessage({ message, active, open, approve, ask, question }: P
       </MessageContent>
     </Message>
   );
-}
+});

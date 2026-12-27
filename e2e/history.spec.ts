@@ -486,6 +486,8 @@ test("OCR indexes only the scanned page, retrieves it and places citations on th
     const [rx, ry] = await relative();
     expect(rx).toBeCloseTo(1 - y, 2);
     expect(ry).toBeCloseTo(x, 2);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: /Источник \[1\]/ })).toBeFocused();
   } finally {
     model.closeAllConnections();
     model.close();

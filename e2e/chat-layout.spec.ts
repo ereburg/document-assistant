@@ -17,7 +17,13 @@ const sources = [1, 2].map((n) => ({
       : "Дополнительная информация.",
 }));
 
-async function fixture(page: Page, answer = ["Запись открыта до 20:00 [", "1]."]) {
+async function fixture(
+  page: Page,
+  answer = ["Запись открыта до 20:00 [", "1]."],
+  title = documentTitle,
+  path = "/chat",
+) {
+  const citations = sources.map((s) => ({ ...s, documentTitle: title }));
   await page.context().route("**/api/documents/*", (route) =>
     route.fulfill({
       json: {
@@ -45,7 +51,7 @@ async function fixture(page: Page, answer = ["Запись открыта до 2
       contentType: "text/event-stream",
       body:
         [
-          { type: "data-citations", data: sources },
+          { type: "data-citations", data: citations },
           { type: "start" },
           { type: "text-start", id: "a" },
           ...answer.map((delta) => ({ type: "text-delta", id: "a", delta })),
@@ -56,11 +62,11 @@ async function fixture(page: Page, answer = ["Запись открыта до 2
           .join("") + "data: [DONE]\n\n",
     }),
   );
-  await Promise.all([page.waitForResponse("**/api/providers"), page.goto("/chat")]);
+  await Promise.all([page.waitForResponse("**/api/providers"), page.goto(path)]);
   await page.evaluate(() => document.fonts.ready);
 }
 
-for (const width of [320, 390, 768, 1024, 1440]) {
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
   for (const theme of ["light", "dark"] as const) {
     test(`chat ${width} ${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
@@ -147,6 +153,26 @@ test("keeps the composer available with a reduced visual viewport", async ({ pag
   await page.keyboard.press("Shift+Enter");
   await expect(input).toHaveValue("Текст\n");
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test("long filenames and 200% reflow " + theme, async ({ page }, info) => {
+    // Effective CSS viewport of 1440 × 900 at 200% page zoom.
+    await page.setViewportSize({ width: 720, height: 450 });
+    await page.emulateMedia({ colorScheme: theme });
+    await fixture(page, undefined, "Регламент".repeat(22) + ".pdf");
+    await page.getByRole("button", { name: /До которого/ }).click();
+    const citation = page.getByRole("button", { name: /Источник \[1\]/ });
+    await citation.click();
+    const panel = page.getByRole("dialog", { name: "Источник [1]" });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Закрыть источник" })).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("link")).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("reflow.png") });
+    await page.keyboard.press("Escape");
+    await expect(citation).toBeFocused();
+    await expect(page.getByRole("textbox")).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test("refusal hides unrelated results and source markers", async ({ page }) => {
   await fixture(page, ["В документах этого нет."]);
@@ -332,4 +358,74 @@ test("restored conversation links a verbatim fact and offers related questions",
 test.beforeEach(async ({ page }) => {
   const login = await page.request.post("/api/auth/demo");
   expect(login.status()).toBe(200);
+});
+
+for (const limit of ["messages", "characters"] as const) {
+  test("keeps a scoped draft at the " + limit + " limit", async ({ page }, info) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const messages = Array.from({ length: limit === "messages" ? 32 : 6 }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      id: String(i),
+      metadata: { documentIds: [documentId] },
+      parts: [
+        { type: "text", text: limit === "messages" ? "Вопрос и ответ" : "я".repeat(i === 5 ? 3998 : 4000) },
+      ],
+    }));
+    await page.addInitScript(() => sessionStorage.setItem("da-active-conversation", "full"));
+    await page.route("**/api/chats/full", (route) =>
+      route.fulfill({ json: { id: "full", title: "История", messages } }),
+    );
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/chat")) requests.push(r.url());
+    });
+    await fixture(page, undefined, undefined, limit === "messages" ? "/chat/full" : "/chat");
+    await expect(page.getByRole("heading", { name: "История" })).toBeVisible();
+    const input = page.getByRole("textbox", { name: "Вопрос по документам" });
+    await input.focus();
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { value: 380 });
+      visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    if (limit === "characters") {
+      await input.fill("да");
+      await expect(page.getByRole("button", { name: "Спросить" })).toBeEnabled();
+    }
+    const text = "Какой телефон у регистратуры?";
+    await input.fill(text);
+    await input.press("Enter");
+    await expect(input).toHaveValue(text);
+    await expect(page.getByRole("button", { name: "Спросить" })).toBeDisabled();
+    const transfer = page.getByRole("button", { name: "Перенести в новый чат" });
+    await expect(transfer).toBeVisible();
+    await page.screenshot({ path: info.outputPath("limit.png") });
+    await transfer.click();
+    await expect(page).toHaveURL(/\/chat$/);
+    await expect(input).toHaveValue(text);
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("button", { name: "Спросить" })).toBeEnabled();
+    const box = await input.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(380);
+    expect(requests).toHaveLength(0);
+    const request = page.waitForRequest("**/api/chat");
+    await input.press("Enter");
+    const body = (await request).postDataJSON();
+    expect(body.id).not.toBe("full");
+    expect(body.previousId).toBeNull();
+    expect(body.turn).toMatchObject({ text, documentIds: [documentId] });
+  });
+}
+
+test("preserves an oversized paste for editing and accepts exactly 4000 characters", async ({ page }) => {
+  await fixture(page);
+  const input = page.getByRole("textbox");
+  const text = "я".repeat(4000);
+  await input.fill(text + "а");
+  await input.press("Enter");
+  await expect(input).toHaveValue(text + "а");
+  await expect(input).toHaveAccessibleDescription(/Сократите вопрос/);
+  await input.fill(text);
+  const request = page.waitForRequest("**/api/chat");
+  await input.press("Enter");
+  expect((await request).postDataJSON().turn.text).toBe(text);
 });

@@ -9,19 +9,22 @@ export function rememberConversation(id: string | null) {
   else sessionStorage.removeItem(activeKey);
 }
 
+export type Draft = { text: string; ids: string[] };
+export type OpenChat = Conversation & { initialFile?: string; draft?: Draft };
+export type SelectChat = (id: string | null, draft?: Draft) => void;
 type Props = {
-  children: (chat: Conversation & { initialFile?: string }, select: (id: string | null) => void) => ReactNode;
+  children: (chat: OpenChat, select: SelectChat) => ReactNode;
 };
 
 export function ConversationLoader({ children }: Props) {
-  const [selection, setSelection] = useState<{ id: string | null }>();
-  const [chat, setChat] = useState<Conversation & { initialFile?: string }>();
+  const [selection, setSelection] = useState<{ id: string | null; draft?: Draft }>();
+  const [chat, setChat] = useState<OpenChat>();
   const [failed, setFailed] = useState(false);
 
-  function select(id: string | null) {
+  function select(id: string | null, draft?: Draft) {
     setFailed(false);
     setChat(undefined);
-    setSelection({ id });
+    setSelection({ id, draft });
   }
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export function ConversationLoader({ children }: Props) {
         if (response.status !== 404) throw new Error();
       }
       rememberConversation(null);
-      setChat({ initialFile, id: crypto.randomUUID(), title: "", messages: [] });
+      setChat({ initialFile, draft: selection?.draft, id: crypto.randomUUID(), title: "", messages: [] });
     }
     void restore().catch(() => {
       if (!controller.signal.aborted) setFailed(true);
