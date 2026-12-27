@@ -108,9 +108,14 @@ export async function retrieve(
   const embedder = getEmbeddingProvider();
   const started = Date.now();
   let reservation: string | undefined;
-  if (requestId && mode !== "fts-fallback" && embedder.id === "openai-compatible") {
+  if (mode !== "fts-fallback" && embedder.id === "openai-compatible") {
     try {
-      reservation = await reserveEmbedding(userId, embedder.model, Buffer.byteLength(question), requestId);
+      reservation = await reserveEmbedding(
+        userId,
+        embedder.model,
+        Buffer.byteLength(question),
+        requestId || crypto.randomUUID(),
+      );
     } catch (error) {
       if (!(error instanceof DailyLimitError)) throw error;
       mode = "fts-fallback";

@@ -61,20 +61,23 @@ describe("chat stream start", () => {
     await response.text();
   });
 
-  async function ask(id: string) {
+  async function visitorCookie() {
     const login = await demoLogin(
       new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.56" } }),
     );
+    return cookieHeader(login.headers);
+  }
+  async function ask(id: string, cookie?: string, messageId = "initial") {
     const response = await postChat(
       new Request("http://local/api/chat", {
         method: "POST",
-        headers: { cookie: cookieHeader(login.headers), "content-type": "application/json" },
+        headers: { cookie: cookie ?? (await visitorCookie()), "content-type": "application/json" },
         body: JSON.stringify({
           id,
           profileId: "demo",
           messages: [
             {
-              id: "initial",
+              id: messageId,
               role: "user",
               parts: [{ type: "text", text: "До которого часа открыта запись?" }],
             },
@@ -117,5 +120,19 @@ describe("chat stream start", () => {
     } finally {
       await db.execute(sql`alter table chats drop constraint test_save_failure`);
     }
+  }, 15000);
+
+  it("reports a competing tab without overwriting the first committed turn", async () => {
+    const cookie = await visitorCookie();
+    const id = "two-tabs";
+    const streams = await Promise.all([ask(id, cookie, "tab-a"), ask(id, cookie, "tab-b")]);
+    expect(streams.filter((text) => text.includes("Не удалось сохранить диалог"))).toHaveLength(1);
+    const rows = await getDb()
+      .select({ role: messages.role })
+      .from(chats)
+      .innerJoin(messages, eq(messages.chatId, chats.id))
+      .where(eq(chats.externalId, id))
+      .orderBy(messages.position);
+    expect(rows.map((row) => row.role)).toEqual(["user", "assistant"]);
   }, 15000);
 });

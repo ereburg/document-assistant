@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { retrieve } from "@/server/rag/retrieve";
 import { takeRateLimit } from "@/server/rate-limit/pg-rate-limit";
 
 import { ensureDatabase } from "@/server/db/bootstrap";
@@ -72,4 +73,17 @@ it("isolates BYOK spend, idempotent retries and concurrent platform reservations
   expect(await spendToday()).toBeCloseTo(before + 0.11);
   await settleEmbedding(unreported, 0, 20);
   expect(await spendToday()).toBeCloseTo(before + 0.01);
+  // Exhaust the last part of the platform allowance. Even a direct search
+  // without a request ID must fall back locally, before consulting the embedder.
+  await reserveEmbedding(DEMO_USER_ID, "paid", 99000, "last");
+  Object.assign(process.env, {
+    EMBEDDING_PROVIDER: "openai-compatible",
+    EMBEDDING_BASE_URL: "https://example.invalid",
+    EMBEDDING_API_KEY: "fixture",
+  });
+  resetEnvCache();
+  const result = await retrieve("До которого часа открыта запись?", DEMO_USER_ID);
+  expect(result.mode).toBe("fts-fallback");
+  expect(result.sources.length).toBeGreaterThan(0);
+  expect(await spendToday()).toBeCloseTo(1);
 }, 60000);
