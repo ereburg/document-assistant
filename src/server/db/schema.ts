@@ -226,3 +226,17 @@ export const rateLimitCounters = pgTable(
     index("rate_limit_counters_window_start_idx").on(table.windowStart),
   ],
 );
+
+export const questionQuota = pgTable(
+  "question_quota",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    slot: integer("slot").notNull(),
+    dayStart: timestamp("day_start", { withTimezone: true }).notNull(),
+    reservation: uuid("reservation").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.slot] })],
+);
