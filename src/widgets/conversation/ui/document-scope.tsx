@@ -21,7 +21,13 @@ export function DocumentScope({ ids, change, busy }: Scope & { busy: boolean }) 
       >
         <Folders />
         <span className="hidden min-[380px]:inline max-sm:text-xs">
-          {ids.length ? "Выбрано" : "Все документы"}
+          {ids.length ? (
+            "Выбрано"
+          ) : (
+            <>
+              <span className="hidden sm:inline">Все </span>документы
+            </>
+          )}
         </span>
         {!!ids.length && ids.length}
         <ChevronDown />

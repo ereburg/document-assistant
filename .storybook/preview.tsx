@@ -3,6 +3,7 @@ import { useLayoutEffect } from "react";
 import "../src/app/globals.css";
 import "../src/app/workspace.css";
 import "../src/app/account.css";
+import "../src/app/quota.css";
 import "./catalog.css";
 
 export default {

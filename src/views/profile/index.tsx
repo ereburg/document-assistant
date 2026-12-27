@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authClient, sessionIsDemo } from "@/shared/api/auth-client";
@@ -6,9 +7,11 @@ import { AccountFrame } from "@/widgets/account/ui/account-frame";
 import { ThemeToggle } from "@/shared/ui/context/theme-toggle";
 import { LlmSettingsButton } from "@/features/llm-settings";
 import { fetchByokSettings } from "@/features/llm-settings/api/test-provider";
-import { UserRound, KeyRound, LogOut, ChevronRight, ShieldCheck, Monitor } from "lucide-react";
+import { Compass, UserRound, KeyRound, LogOut, ChevronRight, ShieldCheck, Monitor } from "lucide-react";
 export function Profile() {
-  const [keys, select] = useState(false);
+  const [keys, select] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(location.search).has("keys"),
+  );
   const { data } = authClient.useSession();
   const user = data?.user;
   const demo = sessionIsDemo(user);
@@ -95,6 +98,11 @@ export function Profile() {
               </small>
               <ChevronRight />
             </button>
+            <Link href="/chat?tour=1" className="row">
+              <Compass />
+              <span>Знакомство с Контекстом</span>
+              <ChevronRight />
+            </Link>
             <div className="info">
               <ShieldCheck />
               {demo

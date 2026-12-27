@@ -31,11 +31,18 @@ function SelectTrigger({
   );
 }
 
-function SelectContent({ children }: React.PropsWithChildren) {
+function SelectContent({ children, modes }: React.PropsWithChildren<{ modes?: boolean }>) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Positioner alignItemWithTrigger={false} align="end" sideOffset={4}>
+      {modes && <SelectPrimitive.Backdrop className="mode-shade" />}
+      <SelectPrimitive.Positioner
+        className={modes ? "mode-layer" : undefined}
+        alignItemWithTrigger={false}
+        align="end"
+        sideOffset={4}
+      >
         <SelectPrimitive.Popup data-slot="select-content" className="floating-surface min-w-32">
+          {modes && <div className="mode-title">Режим ответа</div>}
           <SelectPrimitive.List className="max-h-[calc(var(--available-height)-2px)] overflow-y-auto p-1">
             {children}
           </SelectPrimitive.List>

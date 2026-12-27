@@ -79,7 +79,7 @@ export function DemoIntro() {
   );
 }
 
-export function DemoInfo() {
+export function DemoInfo({ startTour }: { startTour?: () => void } = {}) {
   const heading = useId();
   const ref = useRef<HTMLDialogElement>(null);
   return (
@@ -119,6 +119,18 @@ export function DemoInfo() {
             документов и вопросы могут передаваться провайдеру.
           </p>
           <strong>Используйте только тестовые данные.</strong>
+          {startTour && (
+            <Button
+              type="button"
+              className="mt-4 w-full"
+              onClick={() => {
+                ref.current?.close();
+                startTour();
+              }}
+            >
+              Показать тур
+            </Button>
+          )}
         </div>
       </dialog>
     </>

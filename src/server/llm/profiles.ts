@@ -46,7 +46,7 @@ function splitModels(value: string | undefined) {
 }
 
 export function platformConfigured() {
-  return Boolean(getEnv().OPENROUTER_API_KEY);
+  return Boolean(getEnv().OPENROUTER_API_KEY?.trim());
 }
 
 export function modelChainFor(profileId: PlatformProfileId) {
