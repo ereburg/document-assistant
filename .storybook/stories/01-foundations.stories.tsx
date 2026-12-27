@@ -8,7 +8,7 @@ export default { title: "Основы/Контекст" } satisfies Meta;
 type Story = StoryObj;
 export const Overview: Story = {
   name: "Интерфейс по документам",
-  render: () => (
+  render: (_, { globals }) => (
     <div className="catalog-stack">
       <div className="catalog-intro">
         <Mark />
@@ -20,11 +20,18 @@ export const Overview: Story = {
       <div className="catalog-links">
         {[
           ["Компоненты", "Кнопки, формы, списки и уведомления", "компоненты-кнопка--variants"],
-          ["Сценарии", "Загрузка файла и ответ с цитатой", "сценарии-чат--cited"],
+          ["Первый визит", "Скан PDF, тарифы и вопрос без ответа", "сценарии-вход--first-visit"],
+          ["Чат", "Ответ с переходом к цитате", "сценарии-чат--cited"],
+          ["Квоты", "Остаток запросов и лимиты", "сценарии-квоты-и-знакомство--quota-meter"],
           ["Состояния", "Ожидание, ошибки и длинный текст", "состояния-библиотека--offline"],
           ["Доступность", "Клавиатура, фокус и движение", "доступность-проверки--keyboard"],
         ].map(([title, note, id]) => (
-          <a key={title} className="catalog-panel" href={"./?path=/story/" + id} target="_parent">
+          <a
+            key={title}
+            className="catalog-panel"
+            href={"./?path=/story/" + id + (globals.theme === "dark" ? "&globals=theme:dark" : "")}
+            target="_parent"
+          >
             <h2>
               {title}
               <ArrowUpRight aria-hidden="true" size={18} />

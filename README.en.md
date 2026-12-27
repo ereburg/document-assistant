@@ -85,12 +85,13 @@ bun run test
 bun run build
 bun run audit:bundle
 node node_modules/@playwright/test/cli.js install chromium firefox webkit
-bun run build:storybook
-bun run test:storybook
+bun run check:storybook
 bun run eval --check --scan
 bun run test:smoke
 bun run perf:ui --reporter=list --repeat-each=5
 bun run test:e2e --workers=1
 ```
 
-Bun runs unit and integration tests. Node.js runs the production build and Playwright. The smoke suite tests the standalone build in Chromium, Firefox and WebKit with disposable data. Run the smoke and performance suites sequentially because they share port 3187. Open the interactive catalog with `bun run storybook` at [127.0.0.1:6006](http://127.0.0.1:6006).
+Bun runs unit and integration tests. Node.js runs the production build and Playwright. The smoke suite tests the standalone build in Chromium, Firefox and WebKit with disposable data. Run the smoke and performance suites sequentially because they share port 3187. The same `bun run check:storybook` command runs on branches and on pushes to `main` without deployment. It builds the static site in `.cache/storybook/`, checks for private files and credential patterns, and tests both themes under a subpath with API and external requests blocked. Use a clean checkout of the verified main commit without local credentials for release preparation. Run `bun run preview:storybook` to inspect the result at [the local static preview](http://127.0.0.1:6106/catalog/).
+
+Open the interactive catalog with `bun run storybook` at [127.0.0.1:6006](http://127.0.0.1:6006).

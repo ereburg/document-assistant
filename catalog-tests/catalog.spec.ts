@@ -15,7 +15,7 @@ async function open(page: Page, story: Entry, theme = "light") {
     viewMode: "story",
     globals: `theme:${theme};a11y.manual:!true`,
   });
-  await page.goto("/iframe.html?" + params);
+  await page.goto("iframe.html?" + params);
   await expect(page.locator(".catalog")).toHaveAttribute("data-theme", theme);
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -33,6 +33,17 @@ function find(name: string) {
   if (!story) throw Error("Missing story " + name);
   return story;
 }
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.href.startsWith(baseURL!) || url.pathname.includes("/api/")) {
+      expect.soft(false, "Unexpected catalog request: " + url.origin + url.pathname).toBe(true);
+      return route.abort();
+    }
+    return route.continue();
+  });
+});
+
 test("every section has examples", () => {
   expect(new Set(stories.map((s) => s.title.split("/")[0]))).toEqual(
     new Set(["Основы", "Компоненты", "Сценарии", "Состояния", "Доступность"]),
@@ -42,9 +53,6 @@ for (const story of stories) {
   test(story.title + " · " + story.name, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("request", (req) => {
-      if (new URL(req.url()).pathname.startsWith("/api/")) errors.push(req.method() + " " + req.url());
-    });
     for (const width of [320, 1280]) {
       for (const theme of ["light", "dark"]) {
         await page.setViewportSize({ width, height: 840 });
@@ -139,7 +147,7 @@ test("overview opens first and links to all sections", async ({ page }) => {
   const links = await page
     .locator(".catalog-links a")
     .evaluateAll((nodes) => nodes.map((el) => el.getAttribute("href")?.split("/story/")[1]));
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(6);
   for (const id of links) expect(entries[id!]?.type).toBe("story");
 });
 
@@ -195,4 +203,83 @@ test("reader navigation and zoom limits are consistent across surfaces", async (
   const plus = button("Увеличить текст");
   for (let i = 0; i < 8; i++) await plus.press("Enter");
   await expect(plus).toBeDisabled();
+});
+
+test("static manager opens every overview link under a subpath and retains the theme", async ({ page }) => {
+  test.setTimeout(45000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(new URL(response.url()).pathname);
+  });
+  const canvas = page.frameLocator("#storybook-preview-iframe");
+  const overview = "./?path=/story/" + stories[0].id + "&globals=theme:dark";
+  await page.goto(overview);
+  const links = canvas.locator(".catalog-links a");
+  await expect(links).toHaveCount(6);
+  for (let i = 0; i < 6; i++) {
+    const link = links.nth(i);
+    const id = (await link.getAttribute("href"))!.split("/story/")[1].split("&")[0];
+    await link.click();
+    await expect(canvas.locator(".catalog h1")).toHaveText(entries[id].name);
+    await expect(canvas.locator(".catalog")).toHaveAttribute("data-theme", "dark");
+    expect(new URL(page.url()).searchParams.get("path")).toBe("/story/" + id);
+    if (i < 5) await page.goBack();
+  }
+  await page.reload();
+  await expect(canvas.locator(".catalog")).toHaveAttribute("data-theme", "dark");
+  expect(errors).toEqual([]);
+});
+
+test("entry sources are standalone and keyboard accessible", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, theme] of [
+    [320, "dark"],
+    [1280, "light"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 780 });
+    await open(page, find("FirstVisit"), theme);
+    const citation = page.locator(".entry-cite");
+    await citation.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() => dialog.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    const report = await new AxeBuilder({ page })
+      .include(".entry-dialog")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(report.violations.map((v) => v.id)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(citation).toBeFocused();
+    await page.getByRole("button", { name: "Тарифы", exact: true }).click();
+    await citation.click();
+    await expect(dialog.locator("mark")).toContainText("3 100");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Нет данных" }).click();
+    await expect(citation).toHaveCount(0);
+  }
+});
+
+test("mobile tour and quota reset work with local sample data", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const button = (name: RegExp) => page.getByRole("button", { name });
+  await open(page, find("QuotaMeter"));
+  for (let n = 5; n >= 0; n--) {
+    await expect(page.getByRole("button", { name: "Вопросы к ИИ: осталось " + n + "/5" })).toBeVisible();
+    await button(n ? /Списать вопрос/ : /Сбросить/).click();
+  }
+  await expect(page.getByRole("button", { name: "Вопросы к ИИ: осталось 5/5" })).toBeVisible();
+  await open(page, find("Onboarding"), "dark");
+  await button(/Показать знакомство/).click();
+  await button(/Показать за 3 шага/).click();
+  for (let i = 1; i <= 3; i++) {
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(i + " ИЗ 3");
+    await expect(page.locator(".tour-focus")).toBeInViewport();
+    await button(i === 3 ? /Готово/ : /Далее/).click();
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

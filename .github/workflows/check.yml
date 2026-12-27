@@ -27,8 +27,10 @@ jobs:
           OPENROUTER_API_KEY: context-build-only-secret-marker
       - run: bun run audit:bundle
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium firefox webkit
-      - run: bun run build:storybook
-      - run: bun run test:storybook
+      - name: Verify standalone Storybook without deploying
+        run: bun run check:storybook
+        env:
+          OPENROUTER_API_KEY: context-build-only-secret-marker
       - run: bun run eval --check --scan
       - run: bun run test:smoke
       - run: bun run perf:ui --repeat-each=1

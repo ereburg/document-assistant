@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { Mark } from "@/shared/ui/context/brand";
 import { Overlay } from "./overlay";
 
-function Citation({ scan }: { scan: boolean }) {
+function Citation({ scan, scanUrl }: { scan: boolean; scanUrl: string }) {
   return (
     <Overlay
       source
@@ -24,7 +24,7 @@ function Citation({ scan }: { scan: boolean }) {
           <p>Скан PDF · Страница 2 из 2</p>
           <div className="entry-page">
             <Image
-              src="/login/demo-scan.png"
+              src={scanUrl}
               width={1035}
               height={1380}
               unoptimized
@@ -49,7 +49,7 @@ function Citation({ scan }: { scan: boolean }) {
   );
 }
 
-function Preview({ index }: { index: number }) {
+function Preview({ index, scanUrl }: { index: number; scanUrl: string }) {
   const [settled, settle] = useState(false);
   const item = demoExamples[index];
   const scan = index === 0;
@@ -126,18 +126,18 @@ function Preview({ index }: { index: number }) {
               ? "В документах нет номера телефона регистратуры."
               : "Приём невролога стоит 3 100 ₽."}
         </strong>
-        {!missing && <Citation scan={scan} />}
+        {!missing && <Citation scan={scan} scanUrl={scanUrl} />}
       </div>
     </div>
   );
 }
 
-export function ExamplePreview() {
+export function ExamplePreview({ scanUrl = "/login/demo-scan.png" }: { scanUrl?: string }) {
   const [index, select] = useState(0);
   return (
     <section className="entry-scene" aria-label="Примеры ответов">
       <div className="entry-stage" aria-live="polite" aria-atomic="true">
-        <Preview key={index} index={index} />
+        <Preview scanUrl={scanUrl} key={index} index={index} />
       </div>
       <div className="entry-options" role="group" aria-label="Выберите пример">
         {demoExamples.map(({ Icon, label }, i) => (
