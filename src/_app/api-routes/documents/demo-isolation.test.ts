@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { DELETE as deleteDocument } from "./delete-document";
 import { GET as getDocument } from "./get-document";
 import { GET as listDocuments } from "./list-documents";
@@ -24,7 +24,9 @@ function cookieHeader(responseHeaders: Headers) {
 }
 
 async function loginDemo(ip: string) {
-  const response = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": ip } }));
+  const response = await demoLogin(
+    new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": ip } }),
+  );
   expect(response.status).toBe(200);
   const cookie = cookieHeader(response.headers);
   const session = await (await getAuth()).api.getSession({ headers: new Headers({ cookie }) });
@@ -38,7 +40,7 @@ describe("temporary demo accounts", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
@@ -74,18 +76,28 @@ describe("temporary demo accounts", () => {
       title: "Чат первого демо",
     });
 
-    const foreignDocument = await getDocument(new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: documentId }),
-    });
+    const foreignDocument = await getDocument(
+      new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: documentId }),
+      },
+    );
     expect(foreignDocument.status).toBe(404);
 
-    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: second.cookie } }));
+    const listed = await listDocuments(
+      new Request("http://local/api/documents", { headers: { cookie: second.cookie } }),
+    );
     const body = (await listed.json()) as { documents: Array<{ id: string; title: string }> };
-    expect(body.documents.some((row) => row.id === documentId || row.title === "first-demo-secret.md")).toBe(false);
+    expect(body.documents.some((row) => row.id === documentId || row.title === "first-demo-secret.md")).toBe(
+      false,
+    );
 
-    const foreignChat = await getChat(new Request("http://local/api/chats/first-demo-chat", { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: "first-demo-chat" }),
-    });
+    const foreignChat = await getChat(
+      new Request("http://local/api/chats/first-demo-chat", { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: "first-demo-chat" }),
+      },
+    );
     expect(foreignChat.status).toBe(404);
 
     await db.delete(documents).where(eq(documents.id, documentId));
@@ -95,29 +107,49 @@ describe("temporary demo accounts", () => {
   it("shows clinic documents to both demo users and refuses delete", async () => {
     const first = await loginDemo("203.0.113.43");
     const second = await loginDemo("203.0.113.44");
-    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: first.cookie } }));
+    const listed = await listDocuments(
+      new Request("http://local/api/documents", { headers: { cookie: first.cookie } }),
+    );
     const body = (await listed.json()) as { documents: Array<{ id: string; demo: boolean; title: string }> };
     const clinic = body.documents.find((row) => row.demo);
     expect(clinic?.id).toBeTruthy();
 
-    const visible = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const visible = await getDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(visible.status).toBe(200);
 
-    const removed = await deleteDocument(new Request(`http://local/api/documents/${clinic!.id}`, { method: "DELETE", headers: { cookie: first.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const removed = await deleteDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, {
+        method: "DELETE",
+        headers: { cookie: first.cookie },
+      }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(removed.status).toBe(403);
 
-    const retried = await retryDocument(new Request(`http://local/api/documents/${clinic!.id}/retry`, { method: "POST", headers: { cookie: first.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const retried = await retryDocument(
+      new Request(`http://local/api/documents/${clinic!.id}/retry`, {
+        method: "POST",
+        headers: { cookie: first.cookie },
+      }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(retried.status).toBe(403);
 
-    const stillThere = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const stillThere = await getDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(stillThere.status).toBe(200);
   });
 
@@ -157,7 +189,10 @@ describe("temporary demo accounts", () => {
 
     const [gone] = await db.select({ id: user.id }).from(user).where(eq(user.id, expiredId));
     expect(gone).toBeUndefined();
-    const [document] = await db.select({ id: documents.id }).from(documents).where(eq(documents.id, documentId));
+    const [document] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.id, documentId));
     expect(document).toBeUndefined();
     const [chat] = await db.select({ id: chats.id }).from(chats).where(eq(chats.id, chatId));
     expect(chat).toBeUndefined();

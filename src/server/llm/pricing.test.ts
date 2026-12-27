@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { costRub } from "./pricing";
 
 describe("costRub", () => {
@@ -11,6 +11,8 @@ describe("costRub", () => {
   });
 
   it("rounds to four decimal places", () => {
-    expect(costRub({ kind: "chat", provider: "openai-compatible", inputTokens: 100, outputTokens: 0 })).toBe(0.015);
+    expect(costRub({ kind: "chat", provider: "openai-compatible", inputTokens: 100, outputTokens: 0 })).toBe(
+      0.015,
+    );
   });
 });

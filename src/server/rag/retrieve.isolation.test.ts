@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { chunks, documents, user } from "@/server/db/schema";
@@ -12,7 +12,7 @@ describe("hybrid rag isolation", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     resetEnvCache();
     await ensureDatabase();
   }, 60_000);
@@ -26,8 +26,22 @@ describe("hybrid rag isolation", () => {
     const aliceDoc = crypto.randomUUID();
     const bobDoc = crypto.randomUUID();
     await db.insert(documents).values([
-      { id: aliceDoc, userId: "rag-alice", title: "alice.md", mime: "text/markdown", sizeBytes: 10, status: "ready" },
-      { id: bobDoc, userId: "rag-bob", title: "bob.md", mime: "text/markdown", sizeBytes: 10, status: "ready" },
+      {
+        id: aliceDoc,
+        userId: "rag-alice",
+        title: "alice.md",
+        mime: "text/markdown",
+        sizeBytes: 10,
+        status: "ready",
+      },
+      {
+        id: bobDoc,
+        userId: "rag-bob",
+        title: "bob.md",
+        mime: "text/markdown",
+        sizeBytes: 10,
+        status: "ready",
+      },
     ]);
     const aliceText = "Секретный телефон Алисы 111";
     const bobText = "Секретный телефон Боба 222";

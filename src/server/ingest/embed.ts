@@ -32,8 +32,11 @@ function assertDimensions(vectors: number[][]) {
 }
 
 export function localEmbedding(text: string, dimensions = EMBEDDING_DIMENSIONS): number[] {
-  const vector = new Array<number>(dimensions).fill(0);
-  const tokens = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const vector = Array.from({ length: dimensions }, () => 0);
+  const tokens = text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
   const source = tokens.length > 0 ? tokens : [text];
   for (const token of source) {
     const digest = createHash("sha256").update(token).digest();
@@ -52,7 +55,12 @@ function localProvider(): EmbeddingProvider {
     id: "local",
     model: "local-hash",
     async embedDocuments(texts) {
-      return { embeddings: texts.map((text) => localEmbedding(text)), tokens: 0, model: "local-hash", degraded: false };
+      return {
+        embeddings: texts.map((text) => localEmbedding(text)),
+        tokens: 0,
+        model: "local-hash",
+        degraded: false,
+      };
     },
     async embedQuery(text) {
       return { embedding: localEmbedding(text), tokens: 0, degraded: false };
@@ -81,7 +89,12 @@ function compatibleProvider(env: Env, modelId: string): EmbeddingProvider {
       try {
         const result = await embedMany({ model: documentModel, values: texts });
         assertDimensions(result.embeddings);
-        return { embeddings: result.embeddings, tokens: result.usage.tokens, model: modelId, degraded: false };
+        return {
+          embeddings: result.embeddings,
+          tokens: result.usage.tokens,
+          model: modelId,
+          degraded: false,
+        };
       } catch {
         return { embeddings: texts.map(() => null), tokens: 0, model: modelId, degraded: true };
       }
@@ -108,7 +121,12 @@ function platformProvider(): EmbeddingProvider {
       try {
         const result = await openRouterEmbeddings(texts, modelId);
         assertDimensions(result.embeddings);
-        return { embeddings: result.embeddings, tokens: result.tokens, model: "platform-embed", degraded: false };
+        return {
+          embeddings: result.embeddings,
+          tokens: result.tokens,
+          model: "platform-embed",
+          degraded: false,
+        };
       } catch {
         return { embeddings: texts.map(() => null), tokens: 0, model: "platform-embed", degraded: true };
       }

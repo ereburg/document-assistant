@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { POST as postChat } from "./chat/post-chat";
 import { GET as getChat } from "./chats/get-chat";
 import { GET as listChats } from "./chats/list-chats";
@@ -21,7 +21,7 @@ describe("protected API route guards", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
@@ -31,9 +31,15 @@ describe("protected API route guards", () => {
     const responses = await Promise.all([
       listDocuments(new Request("http://local/api/documents")),
       uploadDocument(new Request("http://local/api/documents", { method: "POST" })),
-      getDocument(new Request(`http://local/api/documents/${documentId}`), { params: Promise.resolve({ id: documentId }) }),
-      deleteDocument(new Request(`http://local/api/documents/${documentId}`, { method: "DELETE" }), { params: Promise.resolve({ id: documentId }) }),
-      retryDocument(new Request(`http://local/api/documents/${documentId}/retry`, { method: "POST" }), { params: Promise.resolve({ id: documentId }) }),
+      getDocument(new Request(`http://local/api/documents/${documentId}`), {
+        params: Promise.resolve({ id: documentId }),
+      }),
+      deleteDocument(new Request(`http://local/api/documents/${documentId}`, { method: "DELETE" }), {
+        params: Promise.resolve({ id: documentId }),
+      }),
+      retryDocument(new Request(`http://local/api/documents/${documentId}/retry`, { method: "POST" }), {
+        params: Promise.resolve({ id: documentId }),
+      }),
       listChats(new Request("http://local/api/chats")),
       getChat(new Request("http://local/api/chats/chat-1"), { params: Promise.resolve({ id: "chat-1" }) }),
       postChat(new Request("http://local/api/chat", { method: "POST", body: "{}" })),

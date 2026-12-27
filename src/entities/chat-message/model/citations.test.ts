@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { NO_ANSWER } from "./no-answer";
 import { citedSources } from "./citations";
 import type { CitationSource } from "@/entities/source/@x/chat-message";

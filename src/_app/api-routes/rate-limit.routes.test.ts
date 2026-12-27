@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { POST as authPost } from "./auth/catch-all";
 import { POST as demoLogin } from "./auth/demo-login";
 import { POST as postChat } from "./chat/post-chat";
@@ -20,7 +20,7 @@ describe("route rate limits", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.DEMO_RPM_LIMIT = "2";
     process.env.FREE_RPM_LIMIT = "1";
     process.env.FREE_RPD_LIMIT = "10";
@@ -38,13 +38,21 @@ describe("route rate limits", () => {
   it("returns 429 and Retry-After for demo login and chat", async () => {
     await resetRateLimits();
     const headers = { "x-real-ip": "203.0.113.77" };
-    expect((await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers }))).status).toBe(200);
-    expect((await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers }))).status).toBe(200);
-    const blockedDemo = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers }));
+    expect(
+      (await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers }))).status,
+    ).toBe(200);
+    expect(
+      (await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers }))).status,
+    ).toBe(200);
+    const blockedDemo = await demoLogin(
+      new Request("http://local/api/auth/demo", { method: "POST", headers }),
+    );
     expect(blockedDemo.status).toBe(429);
     expect(blockedDemo.headers.get("Retry-After")).toBeTruthy();
 
-    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.78" } }));
+    const login = await demoLogin(
+      new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.78" } }),
+    );
     const cookie = cookieHeader(login.headers);
     const chatBody = {
       id: "rate-chat",
@@ -52,11 +60,19 @@ describe("route rate limits", () => {
       profileId: "demo",
     };
     const first = await postChat(
-      new Request("http://local/api/chat", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(chatBody) }),
+      new Request("http://local/api/chat", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(chatBody),
+      }),
     );
     expect(first.status).toBe(200);
     const second = await postChat(
-      new Request("http://local/api/chat", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ ...chatBody, id: "rate-chat-2" }) }),
+      new Request("http://local/api/chat", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ ...chatBody, id: "rate-chat-2" }),
+      }),
     );
     expect(second.status).toBe(429);
     expect(second.headers.get("Retry-After")).toBeTruthy();
@@ -87,7 +103,11 @@ describe("route rate limits", () => {
       "x-real-ip": "203.0.113.90",
     });
     const first = await postChat(
-      new Request("http://local/api/chat", { method: "POST", headers: headersFor(cookieA), body: JSON.stringify(chatBody) }),
+      new Request("http://local/api/chat", {
+        method: "POST",
+        headers: headersFor(cookieA),
+        body: JSON.stringify(chatBody),
+      }),
     );
     expect(first.status).toBe(200);
     const second = await postChat(
@@ -105,7 +125,11 @@ describe("route rate limits", () => {
     process.env.DEMO_RPM_LIMIT = "1";
     resetEnvCache();
     await resetRateLimits();
-    const headers = { "content-type": "application/json", "x-real-ip": "203.0.113.91", origin: "http://local" };
+    const headers = {
+      "content-type": "application/json",
+      "x-real-ip": "203.0.113.91",
+      origin: "http://local",
+    };
     const signUp = (email: string) =>
       authPost(
         new Request("http://local/api/auth/sign-up/email", {

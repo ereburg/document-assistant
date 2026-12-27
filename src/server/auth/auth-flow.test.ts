@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { getAuth } from "./auth";
@@ -9,7 +9,7 @@ describe("email auth flow", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = process.env.DA_PGLITE_DIR || "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();

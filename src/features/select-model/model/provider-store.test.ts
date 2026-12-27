@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { readProviderId, setProviderId } from "./provider-store";
 
 const memory = new Map<string, string>();

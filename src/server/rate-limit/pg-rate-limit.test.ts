@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { resetRateLimits, takeRateLimit, userRateSubject } from "./pg-rate-limit";
@@ -8,7 +8,7 @@ describe("postgres rate limit", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.FREE_RPM_LIMIT = "2";
     process.env.FREE_RPD_LIMIT = "10";
     resetEnvCache();

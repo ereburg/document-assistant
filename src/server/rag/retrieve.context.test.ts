@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import type { UIMessage } from "ai";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
@@ -17,7 +17,7 @@ describe("contextual and overview retrieval", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     resetEnvCache();
     await ensureDatabase();
   }, 60_000);
@@ -26,7 +26,9 @@ describe("contextual and overview retrieval", () => {
     const found = await retrieveForChat([userMessage("q1", "А что там есть?")], "demo");
     expect(found.mode).toBe("overview");
     expect(found.sources.length).toBeGreaterThan(0);
-    expect(found.sources.some((source) => source.documentTitle.includes("severnaya") || source.content.length > 0)).toBe(true);
+    expect(
+      found.sources.some((source) => source.documentTitle.includes("severnaya") || source.content.length > 0),
+    ).toBe(true);
   });
 
   it("limits an overview to the selected document", async () => {
@@ -89,13 +91,17 @@ describe("contextual and overview retrieval", () => {
 
     expect(followUp.sources.length).toBeGreaterThan(0);
     expect(followUp.sources.some((source) => source.content.includes("FORGED_CLIENT_CONTENT"))).toBe(false);
-    expect(followUp.sources.some((source) => source.chunkId === chunk!.id && source.content === chunk!.content)).toBe(true);
+    expect(
+      followUp.sources.some((source) => source.chunkId === chunk!.id && source.content === chunk!.content),
+    ).toBe(true);
     expect(followUp.sources.some((source) => source.documentTitle === "forged.md")).toBe(false);
   });
 
   it("does not reload a citation chunk the caller cannot see", async () => {
     const db = getDb();
-    await db.insert(user).values({ id: "rag-cite-bob", name: "Bob", email: "rag-cite-bob@example.com", emailVerified: true });
+    await db
+      .insert(user)
+      .values({ id: "rag-cite-bob", name: "Bob", email: "rag-cite-bob@example.com", emailVerified: true });
     const documentId = crypto.randomUUID();
     const chunkId = crypto.randomUUID();
     await db.insert(documents).values({
@@ -146,7 +152,9 @@ describe("contextual and overview retrieval", () => {
       [userMessage("q1", "Какой телефон у регистратуры?"), userMessage("q2", "Какая погода в Токио?")],
       "demo",
     );
-    expect(found.sources.map((source) => source.chunkId)).toEqual(direct.sources.map((source) => source.chunkId));
+    expect(found.sources.map((source) => source.chunkId)).toEqual(
+      direct.sources.map((source) => source.chunkId),
+    );
     expect(found.sources.some((source) => source.content.toLowerCase().includes("телефон"))).toBe(false);
   });
 
@@ -158,6 +166,8 @@ describe("contextual and overview retrieval", () => {
       "demo",
     );
     expect(found.mode).not.toBe("overview");
-    expect(found.sources.map((source) => source.chunkId)).toEqual(direct.sources.map((source) => source.chunkId));
+    expect(found.sources.map((source) => source.chunkId)).toEqual(
+      direct.sources.map((source) => source.chunkId),
+    );
   });
 });

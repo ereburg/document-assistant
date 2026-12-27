@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { configuredOllamaBaseUrl, officialOpenAiCompatibleBaseUrl } from "./provider-endpoints";
 
 afterEach(() => {
@@ -10,8 +10,12 @@ afterEach(() => {
 describe("officialOpenAiCompatibleBaseUrl", () => {
   it("maps a known official host and ignores any other visitor URL", () => {
     expect(officialOpenAiCompatibleBaseUrl({ endpoint: "openai" })).toBe("https://api.openai.com/v1");
-    expect(officialOpenAiCompatibleBaseUrl({ baseURL: "https://openrouter.ai/api/v1" })).toBe("https://openrouter.ai/api/v1");
-    expect(officialOpenAiCompatibleBaseUrl({ baseURL: "https://visitor-ssrf.example/v1" })).toBe("https://openrouter.ai/api/v1");
+    expect(officialOpenAiCompatibleBaseUrl({ baseURL: "https://openrouter.ai/api/v1" })).toBe(
+      "https://openrouter.ai/api/v1",
+    );
+    expect(officialOpenAiCompatibleBaseUrl({ baseURL: "https://visitor-ssrf.example/v1" })).toBe(
+      "https://openrouter.ai/api/v1",
+    );
   });
 });
 

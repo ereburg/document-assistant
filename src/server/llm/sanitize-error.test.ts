@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { containsUpstreamLeak, sanitizeUpstreamError, sanitizeUserText } from "./sanitize-error";
 
 describe("sanitizeUpstreamError", () => {
   it("maps upstream failures to closed codes and hides vendor details", () => {
-    const error = Object.assign(new Error("OpenRouter 429 from https://openrouter.ai/api/v1 model google/gemma-4-31b-it:free key sk-or-secret"), {
-      status: 429,
-    });
+    const error = Object.assign(
+      new Error(
+        "OpenRouter 429 from https://openrouter.ai/api/v1 model google/gemma-4-31b-it:free key sk-or-secret",
+      ),
+      {
+        status: 429,
+      },
+    );
     const sanitized = sanitizeUpstreamError(error);
     expect(sanitized).toEqual({
       code: "rate_limited",

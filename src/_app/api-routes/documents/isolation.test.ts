@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { GET as getDocument } from "./get-document";
 import { GET as listDocuments } from "./list-documents";
 import { GET as listChats } from "../chats/list-chats";
@@ -35,7 +35,7 @@ describe("user isolation and auth routes", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
@@ -78,23 +78,36 @@ describe("user isolation and auth routes", () => {
       title: "Секретный чат",
     });
 
-    const own = await getDocument(new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: cookieA } }), {
-      params: Promise.resolve({ id: documentId }),
-    });
+    const own = await getDocument(
+      new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: cookieA } }),
+      {
+        params: Promise.resolve({ id: documentId }),
+      },
+    );
     expect(own.status).toBe(200);
 
-    const foreign = await getDocument(new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: cookieB } }), {
-      params: Promise.resolve({ id: documentId }),
-    });
+    const foreign = await getDocument(
+      new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: cookieB } }),
+      {
+        params: Promise.resolve({ id: documentId }),
+      },
+    );
     expect(foreign.status).toBe(404);
 
-    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: cookieB } }));
+    const listed = await listDocuments(
+      new Request("http://local/api/documents", { headers: { cookie: cookieB } }),
+    );
     const body = (await listed.json()) as { documents: Array<{ id: string; title: string }> };
-    expect(body.documents.some((row) => row.id === documentId || row.title === "alice-secret.md")).toBe(false);
+    expect(body.documents.some((row) => row.id === documentId || row.title === "alice-secret.md")).toBe(
+      false,
+    );
 
-    const foreignChat = await getChat(new Request("http://local/api/chats/alice-chat", { headers: { cookie: cookieB } }), {
-      params: Promise.resolve({ id: "alice-chat" }),
-    });
+    const foreignChat = await getChat(
+      new Request("http://local/api/chats/alice-chat", { headers: { cookie: cookieB } }),
+      {
+        params: Promise.resolve({ id: "alice-chat" }),
+      },
+    );
     expect(foreignChat.status).toBe(404);
 
     await db.delete(documents).where(eq(documents.id, documentId));

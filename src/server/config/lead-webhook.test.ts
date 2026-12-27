@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { getEnv, resetEnvCache } from "./env";
 
 describe("lead webhook", () => {
