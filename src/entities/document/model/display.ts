@@ -15,3 +15,15 @@ export function fileInfo(mime?: string, pages?: number | null) {
   if (mime === "text/markdown") return "Markdown";
   return mime ? "DOCX" : "";
 }
+
+const demoTitles = new Map([
+  ["Памятка пациента.pdf", "Памятка пациента"],
+  ["pamyatka-severnaya.docx", "Что взять на приём"],
+  ["podgotovka-k-issledovaniyam.md", "Подготовка к исследованиям"],
+  ["pravila-kliniki-severnaya.md", "Правила клиники"],
+  ["tarify-kliniki-severnaya.md", "Тарифы клиники"],
+  ["tarify-severnaya.pdf", "Прайс-лист клиники"],
+]);
+export function documentLabel(title: string, demo?: boolean) {
+  return demo ? (demoTitles.get(title) ?? title) : title;
+}

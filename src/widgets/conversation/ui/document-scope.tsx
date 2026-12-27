@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Folders, X } from "lucide-react";
-import { documentList, documentKeys } from "@/entities/document";
+import { documentLabel, documentList, documentKeys } from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
@@ -20,7 +20,9 @@ export function DocumentScope({ ids, change, busy }: Scope & { busy: boolean }) 
         onClick={() => setOpen(true)}
       >
         <Folders />
-        <span className="hidden min-[400px]:inline">{ids.length ? "Выбрано" : "Все документы"}</span>
+        <span className="hidden min-[380px]:inline max-sm:text-xs">
+          {ids.length ? "Выбрано" : "Все документы"}
+        </span>
         {!!ids.length && ids.length}
         <ChevronDown />
       </Button>
@@ -75,7 +77,7 @@ function ScopeDialog({ ids, change, close }: Scope & { close: () => void }) {
                 setDraft(event.target.checked ? [...draft, row.id] : draft.filter((id) => id !== row.id))
               }
             />
-            {row.title}
+            {documentLabel(row.title, row.demo)}
           </label>
         ))}
       </div>

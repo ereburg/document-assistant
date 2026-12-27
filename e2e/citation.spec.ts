@@ -9,7 +9,8 @@ test("search the library and verify the demo answer against its citation", async
   await page.goto("/chat");
   await page.getByRole("combobox", { name: "Провайдер" }).click();
   await page.getByRole("option", { name: "Демо" }).click();
-  await page.getByRole("button", { name: "До которого часа открыта запись?" }).click();
+  await page.getByRole("textbox").fill("До которого часа открыта запись?");
+  await page.getByRole("textbox").press("Enter");
   await page
     .getByRole("button", { name: /Источник/ })
     .first()
@@ -50,7 +51,7 @@ test("a failed save leaves the answer readable and offers recovery", async ({ pa
           .join("") + "data: [DONE]\n\n",
     }),
   );
-  await page.getByRole("button", { name: "До которого часа открыта запись?" }).click();
+  await page.getByRole("button", { name: "Где получить результаты анализов?" }).click();
   await expect(page.getByText("Ответ не сохранён", { exact: true })).toBeVisible();
   await expect(page.getByText("Сохраните этот ответ", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Восстановить сохранённый диалог" })).toBeVisible();

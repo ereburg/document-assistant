@@ -28,6 +28,7 @@ export async function loadChat(userId: string, externalId: string) {
           chunkId: chunks.id,
           documentId: documents.id,
           documentTitle: documents.title,
+          demo: documents.isDemoCorpus,
           heading: chunks.heading,
           page: chunks.page,
           content: chunks.content,

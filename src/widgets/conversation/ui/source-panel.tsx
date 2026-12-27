@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useResource } from "@/shared/lib/use-resource";
-import { documentDetail, sentenceRange, documentKeys } from "@/entities/document";
+import { documentLabel, documentDetail, sentenceRange, documentKeys } from "@/entities/document";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
 import { Button } from "@/shared/ui/context/button";
 import type { CitationSource } from "@/entities/chat-message";
@@ -147,7 +147,12 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
           Источник [{source.n}]
         </h2>
         <strong className="min-w-0 flex-1 truncate" title={source.documentTitle}>
-          {source.documentTitle}
+          {documentLabel(source.documentTitle, source.demo)}
+          {data?.ocrPages?.includes(position + 1) && (
+            <span className="block text-xs font-medium text-muted-foreground">
+              Скан PDF · Текст распознан
+            </span>
+          )}
         </strong>
         <Button
           size="icon"
@@ -270,7 +275,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
   return docked && !full ? (
     <aside
       aria-labelledby="source-title"
-      className="source-panel w-[min(35vw,40rem)] shrink-0 border-l border-border bg-muted"
+      className="source-panel w-[min(40vw,40rem)] shrink-0 border-l border-border bg-muted"
     >
       {content}
     </aside>
@@ -282,7 +287,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
       onClick={(event) => {
         if (event.target === event.currentTarget) close();
       }}
-      className={`source-panel fixed inset-0 mt-auto ml-auto w-full max-w-none rounded-t-2xl bg-muted text-foreground sm:h-dvh sm:max-h-dvh sm:rounded-none ${full ? "sm:w-[min(100vw,50rem)]" : "sm:w-[28rem]"} ${expanded ? "h-[94dvh]" : "h-[65dvh]"}`}
+      className={`source-panel fixed inset-0 mt-auto ml-auto w-full max-w-none rounded-t-2xl bg-muted text-foreground sm:h-dvh sm:max-h-dvh sm:rounded-none ${full ? "sm:w-[min(100vw,50rem)]" : "sm:w-[28rem]"} ${expanded ? "h-[94dvh]" : "h-[82dvh]"}`}
     >
       {content}
     </dialog>

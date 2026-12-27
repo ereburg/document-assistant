@@ -5,7 +5,14 @@ import { useRef, useState } from "react";
 import { Search, ListFilter, Files, Upload, ArrowDown, ArrowUp } from "lucide-react";
 import type { z } from "zod";
 import { useUploadDocument, UploadBusy } from "@/features/upload-document";
-import { documentList, fileInfo, formatSize, pending, documentKeys } from "@/entities/document";
+import {
+  documentLabel,
+  documentList,
+  fileInfo,
+  formatSize,
+  pending,
+  documentKeys,
+} from "@/entities/document";
 import { InputGroup, InputGroupInput, InputGroupAddon } from "@/shared/ui/context/input-group";
 import { Button } from "@/shared/ui/context/button";
 import { Skeleton } from "@/shared/ui/context/skeleton";
@@ -34,7 +41,9 @@ export function DocumentsBrowser() {
   const filtered = data?.documents
     .filter(
       (row) =>
-        row.title.toLowerCase().includes(query.trim().toLowerCase()) &&
+        [row.title, documentLabel(row.title, row.demo)].some((name) =>
+          name.toLowerCase().includes(query.trim().toLowerCase()),
+        ) &&
         (!format || fileInfo(row.mime) === format) &&
         (!status || (status === "pending" ? pending(row) : row.status === status)),
     )
@@ -206,9 +215,10 @@ export function DocumentsBrowser() {
                               title={row.title}
                               className="block truncate font-semibold hover:underline focus-visible:whitespace-normal focus-visible:wrap-anywhere"
                             >
-                              {row.title}
+                              {documentLabel(row.title, row.demo)}
                             </Link>
                             <p className="mt-1 text-xs text-muted-foreground">
+                              {row.demo && <span className="block truncate">{row.title}</span>}
                               {fileInfo(row.mime, row.pageCount)} · {formatSize(row.sizeBytes)}
                               {row.demo && " · Демо"}
                             </p>

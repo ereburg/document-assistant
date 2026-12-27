@@ -12,6 +12,8 @@ for (const width of [390, 1280]) {
     await page.locator("#register-password").fill("test-only-" + crypto.randomUUID());
     await page.getByRole("button", { name: "Зарегистрироваться" }).click();
     await page.waitForURL(/\/chat/);
+    await expect(page.getByRole("heading", { name: "Спросите по документам" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Демо · 24 ч/ })).toHaveCount(0);
     if (width < 1024) await page.getByRole("button", { name: "Открыть меню" }).click();
     await page.getByRole("link", { name: "Профиль" }).click();
     await expect(page.getByText(email)).toBeVisible();

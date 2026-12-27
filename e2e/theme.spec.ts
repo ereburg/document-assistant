@@ -30,7 +30,7 @@ test.describe("theme switch", () => {
             header: styleOf(document.querySelector("header")),
             chip: styleOf(
               [...document.querySelectorAll("button")].find((button) =>
-                button.textContent?.includes("До которого часа"),
+                button.textContent?.includes("Где получить"),
               ) ?? null,
             ),
           });
@@ -49,7 +49,7 @@ test.describe("theme switch", () => {
           const later = read();
           const themeButton = document.querySelector("button[aria-label$='тема']");
           const chip = [...document.querySelectorAll("button")].find((node) =>
-            node.textContent?.includes("До которого часа"),
+            node.textContent?.includes("Где получить"),
           );
           return {
             before,
@@ -89,7 +89,7 @@ test.describe("theme switch", () => {
     await page.getByRole("button", { name: "Тёмная тема" }).click();
     await expect(page.getByRole("button", { name: "Светлая тема" })).toBeVisible();
     const motion = await page
-      .getByRole("button", { name: "До которого часа открыта запись?" })
+      .getByRole("button", { name: "Где получить результаты анализов?" })
       .evaluate((element) => ({
         matches: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         duration: getComputedStyle(element).transitionDuration,

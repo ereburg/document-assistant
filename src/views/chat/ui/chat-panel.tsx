@@ -16,6 +16,8 @@ import {
   type SelectChat,
 } from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
+import { useDemo } from "@/entities/session";
+import { DemoInfo, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
 import { readProviderId } from "@/features/select-model";
 import { SourcePanel, type Selection } from "@/widgets/conversation/ui/source-panel";
@@ -48,6 +50,8 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       chat.messages.findLast((m) => m.role === "user")?.metadata?.documentIds ??
       (chat.initialFile ? [chat.initialFile] : []),
   );
+  const demo = useDemo();
+  const demoStart = demo && !ids.length;
   const [transport] = useState(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
@@ -97,16 +101,37 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   }
 
   return (
-    <Workspace renamed={setTitle} current={chat.id} busy={busy} select={select}>
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="chat-bar group-data-keyboard/shell:hidden">
+    <Workspace
+      reading={!!active && demo}
+      mobileTitle={
+        demo ? (
+          <>
+            <h1 className="min-w-0 flex-1 truncate px-1 text-[13px] font-bold">{title || "Новый диалог"}</h1>
+            <DemoInfo />
+          </>
+        ) : undefined
+      }
+      renamed={setTitle}
+      current={chat.id}
+      busy={busy}
+      select={select}
+    >
+      <section data-demo={demo} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header
+          className={
+            demo
+              ? "chat-bar max-lg:hidden! group-data-keyboard/shell:hidden"
+              : "chat-bar group-data-keyboard/shell:hidden"
+          }
+        >
           <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
             Диалоги <ChevronRight size={14} />
           </span>
           <h1 className="min-w-0 truncate text-sm font-semibold tracking-normal">
             {title || "Новый диалог"}
           </h1>
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex items-center shrink-0">
+            {demo && <DemoInfo />}
             {(active || previous) && (
               <button
                 className="p-2 text-muted-foreground"
@@ -122,13 +147,13 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           className={
             messages.length
               ? "flex min-h-0 flex-1 flex-col"
-              : "welcome flex min-h-0 flex-1 flex-col overflow-y-auto"
+              : demoStart
+                ? "welcome demo-start flex min-h-0 flex-1 flex-col overflow-y-auto"
+                : "welcome flex min-h-0 flex-1 flex-col overflow-y-auto"
           }
         >
           {!messages.length ? (
-            <div className="mt-auto pt-3 pb-4 sm:pb-7">
-              <Welcome />
-            </div>
+            <div className="mt-auto pt-3 pb-4 sm:pb-7">{demoStart ? <DemoIntro /> : <Welcome />}</div>
           ) : (
             <div className="min-h-0 flex-1">
               <MessageScrollerProvider>
@@ -139,6 +164,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
                         <MessageScrollerItem key={message.id} messageId={message.id}>
                           <ChatMessage
                             message={message}
+                            demo={demoStart}
                             active={active}
                             open={setActive}
                             approve={addToolApprovalResponse}
@@ -199,9 +225,28 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
             busy={busy}
             stop={stop}
           />
+          {demoStart && messages.length > 0 && !busy && (
+            <button
+              type="button"
+              className="mx-auto mb-2 px-4 py-2 text-xs text-muted-foreground hover:text-primary"
+              onClick={() => select(null)}
+            >
+              Другие примеры
+            </button>
+          )}
           {!messages.length && (
-            <div className="mb-auto pb-5 sm:pb-[10dvh]">
-              <Examples scoped={!!ids.length} ask={ask} />
+            <div
+              className={
+                demoStart
+                  ? "chat-width mx-auto w-full group-data-keyboard/shell:hidden"
+                  : "mb-auto pb-5 sm:pb-[10dvh]"
+              }
+            >
+              {demoStart ? (
+                <DemoExamples ask={ask} remaining={remaining} />
+              ) : (
+                <Examples scoped={!!ids.length} ask={ask} />
+              )}
             </div>
           )}
         </div>

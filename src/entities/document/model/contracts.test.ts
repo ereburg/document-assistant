@@ -27,3 +27,10 @@ it("keeps the original OCR coordinates and rejects incomplete boxes", () => {
   expect(ocrLayer.parse(layer)).toEqual(layer);
   expect(ocrLayer.safeParse({ ...layer, words: [["цитата", 1, 2]] }).success).toBe(false);
 });
+
+it("keeps a personal filename even if a clinic file has the same name", async () => {
+  const { documentLabel } = await import("./display");
+  const name = "tarify-kliniki-severnaya.md";
+  expect(documentLabel(name, true)).toBe("Тарифы клиники");
+  expect(documentLabel(name, false)).toBe(name);
+});
