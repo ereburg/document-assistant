@@ -33,6 +33,14 @@ cleanup() {
   compose source down -v || true
   docker image rm "$name:local" >/dev/null 2>&1 || true
   rm -f "$work"/{env,test.yaml,session,answer,sample.md,db.dump,files.tar}
+  if [ -d "$work/backups" ]; then
+    for d in "$work"/backups/context-*; do
+      test -d "$d" || continue
+      rm -f "$d"/{db.dump,files.tar,SHA256SUMS}
+      rmdir "$d"
+    done
+    rmdir "$work/backups"
+  fi
   rmdir "$work"
 }
 trap cleanup EXIT
@@ -59,17 +67,25 @@ for i in {1..30}; do
 done
 verify source
 echo "Clean start OK"
+backup(){
+  BACKUP_DIR="$work/backups" BACKUP_KEEP=1 bash scripts/backup.sh -p "$name-source" --env-file "$work/env" -f docker-compose.yml -f "$work/test.yaml"
+}
+first=$(backup)
+test -s "$first/SHA256SUMS"
+snapshot=$(backup)
+test ! -e "$first"
+(cd "$snapshot" && shasum -a 256 -c SHA256SUMS)
+compose source up --wait --no-build app
+verify source
 compose source stop app
-compose source exec -T db pg_dump -Fc -U assistant assistant > "$work/db.dump"
-compose source run --rm -T --no-deps app tar -C /app/data/uploads -cf - . > "$work/files.tar"
 compose recovery up --wait db
 # Require a writable SQL session on the final TCP listener before consuming the dump.
 compose recovery exec -T db sh -ec '
   export PGPASSWORD="$POSTGRES_PASSWORD"
   test "$(psql -XAt -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "show transaction_read_only")" = off
 '
-compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant < "$work/db.dump"
-compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$work/files.tar"
+compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant < "$snapshot/db.dump"
+compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$snapshot/files.tar"
 compose recovery up --wait --no-build app
 verify recovery
 echo "Restore OK"

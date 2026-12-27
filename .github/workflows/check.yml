@@ -16,6 +16,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      - run: bun audit --prod
+      - run: bun audit --audit-level=high
       - run: bun run format:check
       - run: bun run lint
       - run: bun run typecheck
@@ -49,6 +51,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan Git history with redaction
+        run: bash scripts/scan-history.sh
       - name: Verify production image, PostgreSQL and uploads after replacement
         run: |
           set -eu
@@ -75,3 +82,5 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/documents)" = 401
       - name: Rehearse restoration into fresh PostgreSQL and uploads volumes
         run: bash scripts/rehearse-restore.sh
+      - name: Verify isolated production HTTPS, forwarding and storage limits
+        run: bash scripts/check-production.sh
