@@ -36,14 +36,64 @@ function mergeHeaders(initHeaders: HeadersInit | undefined, extra: Record<string
   return headers;
 }
 
-async function readErrorStatus(response: Response) {
-  return response.status;
-}
-
 const CHAT_ATTEMPT_TIMEOUT_MS = 9_000;
 const CHAT_CHAIN_BUDGET_MS = 22_000;
 
-export async function openRouterChatFetch(models: string[], apiKey = platformKey()): Promise<typeof fetch> {
+// Headers do not guarantee that the model will keep sending data.
+// Never replay a body once it has been handed to the SDK.
+function watchBody(response: Response, signal: AbortSignal, idleMs: number) {
+  if (!response.body) return response;
+  const reader = response.body.getReader();
+  let stop: () => void;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      stop = () => {
+        signal.removeEventListener("abort", abort);
+      };
+      function abort() {
+        stop();
+        controller.error(signal.reason);
+        void reader.cancel(signal.reason).catch(() => undefined);
+      }
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    },
+    async pull(controller) {
+      const timer = setTimeout(() => {
+        stop();
+        const error = new Error("Model stream timeout");
+        controller.error(error);
+        void reader.cancel(error).catch(() => undefined);
+      }, idleMs);
+      try {
+        const result = await reader.read();
+        if (result.done) {
+          stop();
+          controller.close();
+        } else controller.enqueue(result.value);
+      } catch (error) {
+        stop();
+        controller.error(error);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    cancel(reason) {
+      stop();
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+export async function openRouterChatFetch(
+  models: string[],
+  apiKey = platformKey(),
+  idleMs = 30_000,
+): Promise<typeof fetch> {
   return (async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const originalBody = typeof init?.body === "string" ? init.body : undefined;
@@ -64,10 +114,9 @@ export async function openRouterChatFetch(models: string[], apiKey = platformKey
           headers: mergeHeaders(init?.headers, platformHeaders(apiKey)),
         });
         clearTimeout(timer);
-        if (response.ok) return response;
+        if (response.ok) return watchBody(response, signal, idleMs);
         await response.body?.cancel().catch(() => undefined);
-        const status = await readErrorStatus(response);
-        const error = new UpstreamHttpError(status);
+        const error = new UpstreamHttpError(response.status);
         if (!isRetryableUpstream(error) || model === models.at(-1)) {
           throw error;
         }
