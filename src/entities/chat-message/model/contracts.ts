@@ -66,6 +66,7 @@ const breakdown = z.array(z.object({ key: z.string(), costRub: z.number(), reque
 export const usageResponse = z.object({
   todayBreakdown: z.object({ byProvider: breakdown, byKind: breakdown }),
   today: z.number(),
+  platformToday: z.number().optional(),
   total: z.number(),
   limit: z.number(),
   byProvider: breakdown,

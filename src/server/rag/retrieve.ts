@@ -6,6 +6,7 @@ import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { chunks, documents } from "@/server/db/schema";
 import { getEnv } from "@/server/config/env";
+import { reserveEmbedding, settleEmbedding, DailyLimitError } from "@/server/llm/usage";
 import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { tokenize } from "@/server/llm/extractive";
 import { reciprocalRankFusion } from "./rrf";
@@ -22,6 +23,7 @@ export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview";
 
 export type RetrievalResult = {
   sources: CitationSource[];
+  accounted?: boolean;
   embeddingTokens: number;
   latencyMs: number;
   provider: string;
@@ -100,14 +102,26 @@ export async function retrieve(
   userId: string,
   mode: RetrieveMode = "hybrid",
   documentId?: string | string[] | null,
+  requestId?: string,
 ): Promise<RetrievalResult> {
   const env = getEnv();
   const embedder = getEmbeddingProvider();
   const started = Date.now();
+  let reservation: string | undefined;
+  if (requestId && mode !== "fts-fallback" && embedder.id === "openai-compatible") {
+    try {
+      reservation = await reserveEmbedding(userId, embedder.model, Buffer.byteLength(question), requestId);
+    } catch (error) {
+      if (!(error instanceof DailyLimitError)) throw error;
+      mode = "fts-fallback";
+    }
+  }
   const embedded =
     mode === "fts-fallback"
       ? { embedding: null, tokens: 0, degraded: true }
       : await embedder.embedQuery(question);
+  if (reservation && (embedded.degraded || embedded.tokens > 0))
+    await settleEmbedding(reservation, embedded.tokens, Date.now() - started);
   const db = getDb();
   let vectorHits: Hit[] = [];
   if (embedded.embedding) {
@@ -163,6 +177,7 @@ export async function retrieve(
 
   return {
     sources: hits.map(toSource),
+    accounted: !!reservation,
     embeddingTokens: embedded.tokens,
     latencyMs: Date.now() - started,
     provider: embedded.embedding ? embedder.id : "fts",
@@ -227,6 +242,7 @@ export async function retrieveForChat(
   messages: UIMessage[],
   userId: string,
   documentId?: string | string[] | null,
+  requestId?: string,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";
   if (isOverviewQuestion(latest)) {
@@ -243,7 +259,7 @@ export async function retrieveForChat(
   }
 
   const query = buildRetrievalQuery(messages);
-  const found = await retrieve(query || latest, userId, "hybrid", documentId);
+  const found = await retrieve(query || latest, userId, "hybrid", documentId, requestId);
   if (found.sources.length > 0 || !isFollowUpQuestion(latest)) return found;
   const prior = await chunksByIds(userId, previousCitationChunkIds(messages), documentId);
   if (prior.length === 0) return found;

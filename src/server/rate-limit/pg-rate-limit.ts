@@ -11,6 +11,7 @@ export type RateLimitBucket =
   | "auth_demo"
   | "auth_signup"
   | "chat"
+  | "chat_byok"
   | "upload"
   | "providers_test"
   | "document_retry"
@@ -80,7 +81,8 @@ async function increment(
 
 function limitsFor(bucket: RateLimitBucket) {
   const env = getEnv();
-  if (bucket === "chat") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
+  if (bucket === "chat" || bucket === "chat_byok")
+    return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   if (bucket === "upload") return { minute: env.FREE_RPM_LIMIT, day: env.UPLOAD_RPD_LIMIT };
   if (bucket === "providers_test") return { minute: env.FREE_RPM_LIMIT, day: env.PROBE_RPD_LIMIT };
   if (bucket === "document_retry" || bucket === "settings_write")
@@ -124,7 +126,13 @@ export async function takeRateLimit(
   const limits = limitsFor(bucket);
   const minuteStart = windowStart("minute", now);
   const dayStart = windowStart("day", now);
-  const minuteOk = await increment(subjectKey, bucket, "minute", minuteStart, limits.minute);
+  const minuteOk = await increment(
+    subjectKey,
+    bucket === "chat_byok" ? "chat" : bucket,
+    "minute",
+    minuteStart,
+    limits.minute,
+  );
   if (!minuteOk) {
     return {
       ok: false,
@@ -132,6 +140,7 @@ export async function takeRateLimit(
       message: messageFor(bucket),
     };
   }
+  if (bucket === "chat_byok") return { ok: true };
   const dayOk = await increment(subjectKey, bucket, "day", dayStart, limits.day);
   if (!dayOk) {
     return { ok: false, retryAfterSeconds: retryAfter("day", dayStart, now), message: messageFor(bucket) };

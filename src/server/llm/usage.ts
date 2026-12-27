@@ -1,10 +1,11 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { UsageBreakdown, UsageDay, UsageSummary } from "@/entities/usage/model/types";
 import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { usageLogs } from "@/server/db/schema";
+import { logger } from "@/server/observability/logger";
 import { getEnv } from "@/server/config/env";
 import { costRub, type UsageKind } from "./pricing";
 
@@ -16,7 +17,7 @@ export class DailyLimitError extends Error {
 
   constructor(spent: number, limit: number) {
     super(
-      `Дневной лимит расходов исчерпан: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`,
+      `Недостаточно дневного бюджета платформы: ${spent.toFixed(2)} ₽ из ${limit.toFixed(2)} ₽. Лимит считается по календарному дню Europe/Moscow.`,
     );
     this.spent = spent;
     this.limit = limit;
@@ -44,37 +45,97 @@ export function globalDailyLimitRub(sessionLimit: number) {
   return sessionLimit * 10;
 }
 
+// Only compatible embeddings currently have a metered platform tariff.
+// Personal keys, local models and simulated demo prices never draw on it.
+const billableToday = sql`provider='openai-compatible' and (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`;
 export async function spendToday() {
-  const result = await getDb().execute(
-    sql`select coalesce(sum(cost_rub), 0)::float8 as total from usage_logs where (created_at at time zone 'Europe/Moscow')::date = (now() at time zone 'Europe/Moscow')::date`,
+  return amountOf(
+    await getDb().execute(
+      sql`select coalesce(sum(cost_rub),0) as total from usage_logs where ${billableToday}`,
+    ),
   );
-  return amountOf(result);
+}
+
+async function platformToday(userId: string) {
+  return amountOf(
+    await getDb().execute(
+      sql`select coalesce(sum(cost_rub),0) as total from usage_logs where user_id=${userId} and ${billableToday}`,
+    ),
+  );
 }
 
 export async function assertWithinDailyLimit(userId: string) {
-  const env = getEnv();
-  const spent = await spendRub(userId, "today");
-  if (spent >= env.DAILY_LIMIT_RUB) throw new DailyLimitError(spent, env.DAILY_LIMIT_RUB);
-  const globalSpent = await spendToday();
-  const globalLimit = globalDailyLimitRub(env.DAILY_LIMIT_RUB);
-  if (globalSpent >= globalLimit) throw new DailyLimitError(globalSpent, globalLimit);
-  return spent;
+  const limit = getEnv().DAILY_LIMIT_RUB;
+  const spent = await platformToday(userId);
+  if (spent >= limit) throw new DailyLimitError(spent, limit);
+  const global = await spendToday();
+  if (global >= globalDailyLimitRub(limit)) throw new DailyLimitError(global, globalDailyLimitRub(limit));
 }
 
-export async function recordUsage(entry: {
-  userId: string;
-  kind: UsageKind;
-  provider: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  latencyMs: number;
-  requestId: string;
-}) {
+function embeddingPrice(inputTokens: number) {
+  return costRub({ kind: "embed", provider: "openai-compatible", inputTokens, outputTokens: 0 });
+}
+
+// Reserve an estimate before network I/O. Serialise only the short accounting
+// transaction. If a process stops mid-request the estimate counts until midnight.
+export async function reserveEmbedding(userId: string, model: string, bytes: number, requestId: string) {
+  const limit = getEnv().DAILY_LIMIT_RUB;
+  const price = embeddingPrice(bytes);
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(88223,1)`);
+    const [row] = rowsOf(
+      await tx.execute(
+        sql`select coalesce(sum(cost_rub),0) as total,coalesce(sum(cost_rub) filter(where user_id=${userId}),0) as personal from usage_logs where ${billableToday}`,
+      ),
+    );
+    const personal = Number(row.personal),
+      total = Number(row.total);
+    if (personal >= limit || personal + price > limit) throw new DailyLimitError(personal, limit);
+    if (total >= globalDailyLimitRub(limit) || total + price > globalDailyLimitRub(limit))
+      throw new DailyLimitError(total, globalDailyLimitRub(limit));
+    const id = crypto.randomUUID();
+    await tx.insert(usageLogs).values({
+      id,
+      userId,
+      provider: "openai-compatible",
+      model,
+      kind: "embed",
+      costRub: price,
+      inputTokens: 0,
+      outputTokens: 0,
+      latencyMs: 0,
+      requestId,
+    });
+    return id;
+  });
+}
+
+export async function settleEmbedding(id: string, inputTokens: number, latencyMs: number) {
+  await getDb()
+    .update(usageLogs)
+    .set({ inputTokens, costRub: embeddingPrice(inputTokens), latencyMs })
+    .where(eq(usageLogs.id, id))
+    .catch(() => logger.error({ usageId: id }, "embedding settlement failed, keeping reserved estimate"));
+}
+
+export async function recordUsage(
+  entry: {
+    userId: string;
+    kind: UsageKind;
+    provider: string;
+    model: string;
+    inputTokens: number;
+    outputTokens: number;
+    latencyMs: number;
+    requestId: string;
+  },
+  id: string = crypto.randomUUID(),
+) {
   const price = costRub(entry);
   await getDb()
     .insert(usageLogs)
-    .values({ ...entry, costRub: price });
+    .values({ id, ...entry, costRub: price })
+    .onConflictDoNothing({ target: usageLogs.id });
   return price;
 }
 
@@ -132,6 +193,7 @@ export async function usageSummary(
   const periodRequests = byDay.reduce((sum, day) => sum + day.requests, 0);
   return {
     today,
+    platformToday: await platformToday(userId),
     total,
     limit: env.DAILY_LIMIT_RUB,
     days,
