@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
 import { ChatMessage, messageText } from "@/widgets/conversation/ui/chat-message";
 import { makeTurn, remainingQuestionChars } from "@/entities/chat-message";
@@ -76,8 +76,12 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   const close = useCallback(() => {
     setPrevious(active);
     setActive(null);
-    active?.trigger.focus({ preventScroll: true });
   }, [active]);
+  // The citation remains inert until the modal unmounts. After a viewport
+  // change the browser may otherwise restore focus to a removed panel button.
+  useLayoutEffect(() => {
+    if (!active && previous?.trigger.isConnected) previous.trigger.focus({ preventScroll: true });
+  }, [active, previous]);
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
   const remaining = busy ? Infinity : remainingQuestionChars(messages);
