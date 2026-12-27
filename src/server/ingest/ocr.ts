@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { inspectPages, renderPageAsImage, type getDocumentProxy } from "unpdf";
 import type { Worker, Block } from "tesseract.js";
 import type { OcrLayer } from "@/entities/document/model/ocr";
+import { createOcrCache } from "./ocr-worker";
 import { cleanText } from "./clean";
 
 type Pdf = Awaited<ReturnType<typeof getDocumentProxy>>;
@@ -66,12 +67,16 @@ async function recognize(worker: Worker, png: Buffer) {
   }
 }
 
+const workers = createOcrCache(startWorker);
+
 export async function recognizeScans(
   pdf: Pdf,
   pages: { page: number; text: string }[],
   progress?: OcrProgress,
+  owner?: string,
 ) {
-  let worker: Worker | undefined;
+  let lease: Awaited<ReturnType<typeof workers.acquire>> | undefined;
+  let success = false;
   try {
     for (const item of pages) {
       const length = item.text.replace(/\s/g, "").length;
@@ -91,13 +96,14 @@ export async function recognizeScans(
         canvasImport: () => import("@napi-rs/canvas"),
       });
       page.cleanup();
-      worker ??= await startWorker();
-      const { layer, text } = await recognize(worker, Buffer.from(image));
+      lease ??= await workers.acquire(owner);
+      const { layer, text } = await recognize(lease.worker, Buffer.from(image));
       if (!/[\p{L}\p{N}]/u.test(text) || text.replace(/\s/g, "").length <= length) continue;
       item.text = text;
       await progress?.(item.page, pages.length, layer);
     }
+    success = true;
   } finally {
-    await worker?.terminate();
+    await lease?.release(success);
   }
 }

@@ -20,6 +20,7 @@ export async function parseDocument(
   bytes: Uint8Array,
   kind: DocumentKind,
   progress?: OcrProgress,
+  owner?: string,
 ): Promise<ChunkPage[]> {
   if (kind === "pdf") {
     const pdf = await getDocumentProxy(bytes);
@@ -29,7 +30,7 @@ export async function parseDocument(
       const extracted = await extractText(pdf, { mergePages: false, pages: pageNumbers });
       const pages = Array.isArray(extracted.text) ? extracted.text : [extracted.text];
       const cleaned = pages.map((text, index) => ({ page: index + 1, text: cleanText(text) }));
-      await recognizeScans(pdf, cleaned, progress);
+      await recognizeScans(pdf, cleaned, progress, owner);
       assertExtractedSize(
         pdf.numPages,
         cleaned.reduce((sum, page) => sum + page.text.length, 0),
