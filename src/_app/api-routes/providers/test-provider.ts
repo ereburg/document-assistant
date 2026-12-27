@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import { z } from "zod";
 import { byokProviderIds, DemoReadonlyError, readByokSecret } from "@/server/byok/store";
 import { BodyTooLargeError, readBodyLimited } from "@/server/http/read-body";
@@ -25,6 +26,8 @@ export const POST = withApiUser(async (request, user) => {
   }
   const parsed = bodySchema.safeParse(payload);
   if (!parsed.success) return jsonError(400, "bad_request", "Проверьте поля подключения");
+  if (parsed.data.provider !== "demo" && !demoPolicy().personalKeys)
+    return jsonError(403, "keys_disabled", "Личные ключи отключены.");
   if (user.isDemo && parsed.data.provider !== "demo" && parsed.data.provider !== "ollama") {
     return jsonError(403, "demo_readonly", "Демо-аккаунт не может проверять свои ключи.");
   }

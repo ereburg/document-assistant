@@ -4,6 +4,7 @@ import { tryIndex } from "@/server/ingest/worker";
 import { MAX_SESSION_DOCUMENTS } from "@/server/documents/limits";
 import {
   DocumentLimitError,
+  StorageLimitError,
   enqueueDocument,
   claimDocument,
   deleteDocument as removeQueued,
@@ -60,6 +61,36 @@ describe("temporary demo accounts", () => {
 
   afterAll(() => {
     resetEnvCache();
+  });
+
+  it("reserves bytes across owners and releases them only after deleting the original", async () => {
+    const accounts = await Promise.all([loginDemo("203.0.113.71"), loginDemo("203.0.113.72")]);
+    const old = process.env.STORAGE_BUDGET_BYTES;
+    const rows = accounts.map(({ userId }) => ({
+      userId,
+      id: crypto.randomUUID(),
+      title: "test.md",
+      mime: "text/markdown",
+    }));
+    process.env.STORAGE_BUDGET_BYTES = "8";
+    resetEnvCache();
+    try {
+      const results = await Promise.allSettled(rows.map((row) => enqueueDocument(row, new Uint8Array(8))));
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.findIndex((r) => r.status === "rejected");
+      expect(results[rejected]).toMatchObject({ reason: expect.any(StorageLimitError) });
+      const loser = rows[rejected],
+        winner = rows[1 - rejected];
+      await expect(readUpload(loser.id)).rejects.toThrow();
+      await removeQueued(winner.id, winner.userId);
+      await enqueueDocument(loser, new Uint8Array(8));
+      expect((await readUpload(loser.id)).length).toBe(8);
+    } finally {
+      if (old === undefined) delete process.env.STORAGE_BUDGET_BYTES;
+      else process.env.STORAGE_BUDGET_BYTES = old;
+      resetEnvCache();
+      for (const row of rows) await removeQueued(row.id, row.userId);
+    }
   });
 
   it("isolates PDF and OCR by owner, recovers expired work and invalidates claims on deletion", async () => {

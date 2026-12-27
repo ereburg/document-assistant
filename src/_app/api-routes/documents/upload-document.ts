@@ -6,7 +6,7 @@ import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
 import { tryIndex } from "@/server/ingest/worker";
 import { BodyTooLargeError, InvalidUploadFormError, readUploadForm } from "@/server/ingest/read-upload-form";
-import { DocumentLimitError, enqueueDocument } from "@/server/ingest/queue";
+import { DocumentLimitError, StorageLimitError, enqueueDocument } from "@/server/ingest/queue";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
@@ -65,6 +65,7 @@ export const POST = withApiUser(async (request, user) => {
     logger.info({ documentId: id, mime: detected.mime, bytes: bytes.byteLength }, "document queued");
     return Response.json({ id, status: "queued" }, { status: 201 });
   } catch (error) {
+    if (error instanceof StorageLimitError) return jsonError(507, "storage_limit", error.message);
     if (error instanceof DocumentLimitError) return jsonError(429, "session_document_limit", error.message);
     logger.error(safeErrorFields(error), "document upload failed");
     if (error instanceof BodyTooLargeError || isPayloadTooLarge(error)) {

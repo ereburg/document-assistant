@@ -17,6 +17,9 @@ test("record a document question and check its source", async ({ browser, baseUR
   });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  await page.route("**/api/chat", (route) =>
+    route.request().postDataJSON().provider === "demo" ? route.continue() : route.abort(),
+  );
   const video = page.video()!;
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
@@ -34,15 +37,31 @@ test("record a document question and check its source", async ({ browser, baseUR
   const title = "Выдача анализов.pdf";
   try {
     await page.goto("/login");
-    await button("Войти в демо").waitFor();
+    await button("Попробовать демо").waitFor();
+    await wait(1100);
     await shot("login");
     await wait(1200);
-    await click(button("Войти в демо"));
-    await page.getByRole("button", { name: "Без тура" }).click();
+    await click(button("Попробовать демо"));
+    await expect(page.getByText("5 вопросов к ИИ в день", { exact: true })).toBeVisible();
+    await shot("intro-light");
+    await wait(1350);
+    await click(button("Показать за 3 шага"));
+    for (let i = 1; i <= 3; i++) {
+      await expect(page.locator(".tour-panel")).toContainText(i + " ИЗ 3");
+      await page.mouse.move(8, 8);
+      if (i === 2) await shot("tour-light");
+      await wait(1700);
+      if (i < 3) await click(button(/Далее/));
+    }
+    await page.keyboard.press("Escape");
     const input = page.getByRole("textbox", { name: "Вопрос по документам" });
     await input.waitFor();
     await shot("chat-empty-light");
-    await wait(1200);
+    await click(button(/Вопросы к ИИ/));
+    await expect(page.getByText("Осталось 5 из 5")).toBeVisible();
+    await shot("quota-light");
+    await wait(2200);
+    await page.keyboard.press("Escape");
     await click(page.getByRole("link", { name: "Документы", exact: true }));
     const upload = button("Загрузить файл");
     await upload.waitFor();
@@ -61,6 +80,9 @@ test("record a document question and check its source", async ({ browser, baseUR
     await click(page.getByRole("menuitem", { name: "Спросить по файлу" }));
     await expect(button("Выбрать документы")).toContainText(/Выбрано *1/);
     await click(page.getByRole("combobox", { name: "Провайдер" }));
+    await expect(page.getByRole("option", { name: "Умный" })).toBeVisible();
+    await shot("modes-light");
+    await wait(2200);
     await click(page.getByRole("option", { name: "Демо" }));
     await click(input);
     await input.pressSequentially("Где получить результаты анализов?", { delay: 85 });
@@ -69,12 +91,14 @@ test("record a document question and check its source", async ({ browser, baseUR
     await click(button("Спросить"));
     const answer = await response;
     expect(answer.ok()).toBe(true);
+    expect(answer.request().postDataJSON().provider).toBe("demo");
     const id = answer.request().postDataJSON().id;
     const citation = button(/Источник \[1\]/).first();
     await expect(citation).toBeVisible();
     await button("Спросить").waitFor();
     await page.mouse.move(8, 8);
     await expect(page.locator(".quote-card").first()).toContainText("214");
+    await expect(page.locator(".quote-card").first()).toContainText(title);
     await shot("chat-answer-light");
     await wait(2500);
     await click(citation);
@@ -136,6 +160,11 @@ test("record a document question and check its source", async ({ browser, baseUR
       await tab.goto("/chat");
       await tab.getByRole("heading", { name: "Спросите по документам" }).waitFor();
       await capture("chat-empty-mobile");
+      await tab.getByRole("combobox", { name: "Провайдер" }).click();
+      await tab.getByRole("option", { name: "Авто", exact: true }).click();
+      await tab.getByRole("button", { name: /Вопросы к ИИ/ }).click();
+      await expect(tab.getByText("Осталось 5 из 5")).toBeVisible();
+      await capture("quota-mobile");
     } finally {
       await extra.close();
     }

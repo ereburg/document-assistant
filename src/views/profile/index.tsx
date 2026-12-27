@@ -1,4 +1,5 @@
 "use client";
+import { usePersonalKeys } from "@/entities/session";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,15 +10,17 @@ import { LlmSettingsButton } from "@/features/llm-settings";
 import { fetchByokSettings } from "@/features/llm-settings/api/test-provider";
 import { Compass, UserRound, KeyRound, LogOut, ChevronRight, ShieldCheck, Monitor } from "lucide-react";
 export function Profile() {
-  const [keys, select] = useState(
+  const personalKeys = usePersonalKeys();
+  const [selected, select] = useState(
     () => typeof window !== "undefined" && new URLSearchParams(location.search).has("keys"),
   );
+  const keys = personalKeys && selected;
   const { data } = authClient.useSession();
   const user = data?.user;
   const demo = sessionIsDemo(user);
   const query = useQuery({
     queryKey: ["keys", user?.id],
-    enabled: !!user && !demo,
+    enabled: personalKeys && !!user && !demo,
     queryFn: fetchByokSettings,
     staleTime: 0,
   });
@@ -35,16 +38,18 @@ export function Profile() {
           className={!keys ? "chosen" : ""}
           onClick={() => {
             select(false);
-            if (!demo) void query.refetch();
+            if (personalKeys && !demo) void query.refetch();
           }}
         >
           <UserRound />
           Профиль
         </button>
-        <button className={keys ? "chosen" : ""} onClick={() => select(true)}>
-          <KeyRound />
-          Ключи API
-        </button>
+        {personalKeys && (
+          <button className={keys ? "chosen" : ""} onClick={() => select(true)}>
+            <KeyRound />
+            Ключи API
+          </button>
+        )}
         <button className="out" onClick={logout}>
           <LogOut />
           Выйти
@@ -88,16 +93,18 @@ export function Profile() {
               <span>Оформление</span>
               <ThemeToggle label />
             </div>
-            <button className="row" onClick={() => select(true)}>
-              <KeyRound />
-              <span>Ключи API</span>
-              <small>
-                {demo
-                  ? "Только в аккаунте"
-                  : (query.data?.providers.filter((x) => x.isConfigured).length ?? 0) + " из 4"}
-              </small>
-              <ChevronRight />
-            </button>
+            {personalKeys && (
+              <button className="row" onClick={() => select(true)}>
+                <KeyRound />
+                <span>Ключи API</span>
+                <small>
+                  {demo
+                    ? "Только в аккаунте"
+                    : (query.data?.providers.filter((x) => x.isConfigured).length ?? 0) + " из 4"}
+                </small>
+                <ChevronRight />
+              </button>
+            )}
             <Link href="/chat?tour=1" className="row">
               <Compass />
               <span>Знакомство с Контекстом</span>

@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+import { enabledAuthProviders } from "@/server/auth/providers";
+import { demoPolicy } from "@/server/config/demo-mode";
 import { DemoProvider } from "@/entities/session";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -12,5 +15,14 @@ export async function RedirectIfAuthenticated({ children }: { children: ReactNod
 export async function RequireAuthenticated({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  return <DemoProvider demo={user.isDemo}>{children}</DemoProvider>;
+  return (
+    <DemoProvider demo={user.isDemo} personalKeys={demoPolicy().personalKeys}>
+      {children}
+    </DemoProvider>
+  );
+}
+
+export async function authPageAccess() {
+  await connection();
+  return enabledAuthProviders();
 }

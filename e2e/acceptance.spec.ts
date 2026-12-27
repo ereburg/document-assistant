@@ -105,6 +105,7 @@ test("a cancelled OAuth login returns to a usable login form", async ({ page }) 
   await page.route("**/api/auth/sign-in/social", (r) => r.fulfill({ json: { redirect: false } }));
   for (const name of ["GitHub", "Google"]) {
     await page.goto("/login");
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
     const started = page.waitForRequest("**/api/auth/sign-in/social");
     await page.getByRole("button", { name: "Войти через " + name }).click();
     const payload = (await started).postDataJSON();

@@ -10,7 +10,7 @@ export const sessionKeys = {
 export async function fetchAuthProviders(): Promise<AuthProvidersDto> {
   const response = await fetch("/api/auth/providers");
   if (!response.ok) {
-    return { emailPassword: true, github: false, google: false, demo: true };
+    return { emailPassword: false, registration: false, github: false, google: false, demo: true };
   }
   return (await response.json()) as AuthProvidersDto;
 }

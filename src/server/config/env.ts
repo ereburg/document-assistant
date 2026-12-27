@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import { MAX_USER_DOCUMENTS } from "../documents/limits";
 import "server-only";
 
@@ -45,6 +46,10 @@ const envSchema = z.object({
   ),
   LEAD_WEBHOOK_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   DAILY_LIMIT_RUB: numberFromEnv(50),
+  STORAGE_BUDGET_BYTES: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(1073741824),
+  ),
   MAX_UPLOAD_BYTES: numberFromEnv(10 * 1024 * 1024),
   RETRIEVAL_TOP_K: numberFromEnv(6),
   RETRIEVAL_MIN_SIMILARITY: numberFromEnv(0.25),
@@ -97,6 +102,13 @@ export function getEnv(): Env {
   if (parsed.data.CHUNK_OVERLAP >= parsed.data.CHUNK_SIZE) {
     throw new Error("CHUNK_OVERLAP must be smaller than CHUNK_SIZE");
   }
+  const policy = demoPolicy();
+  if (policy.active) {
+    parsed.data.EMBEDDING_PROVIDER = "local";
+    parsed.data.OPENAI_COMPATIBLE_BASE_URL = undefined;
+    parsed.data.LEAD_WEBHOOK_URL = undefined;
+  }
+  if (!policy.sharedOpenRouter) parsed.data.OPENROUTER_API_KEY = undefined;
   cached = parsed.data;
   return cached;
 }

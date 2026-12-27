@@ -3,19 +3,28 @@ import type { StorybookConfig } from "@storybook/nextjs-vite";
 import { axeLimit, chunkLimit } from "./budget.mjs";
 
 const config: StorybookConfig = {
-  framework: "@storybook/nextjs-vite",
+  framework: {
+    name: "@storybook/nextjs-vite",
+    options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
+  },
   stories: ["./stories/**/*.stories.tsx"],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   features: { sidebarOnboardingChecklist: false, menuOnboardingChecklist: false },
-  core: { disableTelemetry: true, disableWhatsNewNotifications: true },
+  core: { disableProjectJson: true, disableTelemetry: true, disableWhatsNewNotifications: true },
   viteFinal(config, { configType }) {
     if (configType !== "PRODUCTION") return config;
     const build = (config.build ??= {});
     const options = (build.rolldownOptions ??= {});
-    // The preview is client-only. Keep all other directives and diagnostics visible.
+    // The preview runs in the browser with Vite. Ignore only Next-specific build hints.
     const previous = options.onLog;
     options.onLog = function (level, log, handler) {
-      if (log.code === "MODULE_LEVEL_DIRECTIVE" && log.message.includes('"use client"')) return;
+      if (
+        log.code === "MODULE_LEVEL_DIRECTIVE" &&
+        (log.message.includes('"use client"') ||
+          (log.message.includes('"use turbopack: no side effects"') &&
+            log.id?.endsWith("/next/dist/shared/lib/image-external.js")))
+      )
+        return;
       if (previous) return previous.call(this, level, log, handler);
       handler(level, log);
     };

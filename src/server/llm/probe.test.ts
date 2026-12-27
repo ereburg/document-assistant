@@ -1,14 +1,21 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import * as transport from "./safe-url";
 import { probeProvider } from "./probe";
 
 describe("probeProvider", () => {
   it("does not echo the key", async () => {
-    const result = await probeProvider("openai", {
-      apiKey: "super-secret-key",
-      defaultModel: "gpt-4o-mini",
-    });
-    expect(result.message).not.toContain("super-secret-key");
-    expect(JSON.stringify(result)).not.toContain("super-secret-key");
+    const key = "super-secret-key";
+    const request = spyOn(transport, "guardedFetch").mockReturnValue(
+      (async () => new Response("Invalid token: " + key, { status: 401 })) as typeof fetch,
+    );
+    try {
+      const result = await probeProvider("openai", { apiKey: key, defaultModel: "gpt-4o-mini" });
+      expect(request).toHaveBeenCalledWith(false);
+      expect(result).toMatchObject({ ok: false, message: "Ключ не принят" });
+      expect(JSON.stringify(result)).not.toContain(key);
+    } finally {
+      request.mockRestore();
+    }
   });
 
   it("does not probe Ollama from a visitor-supplied address", async () => {

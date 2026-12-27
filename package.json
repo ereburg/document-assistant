@@ -28,6 +28,9 @@
     "predev": "node scripts/pdf-assets.mjs",
     "storybook": "storybook dev -h 127.0.0.1 -p 6006 --no-open --disable-telemetry",
     "build:storybook": "storybook build -o .cache/storybook --disable-telemetry",
+    "audit:storybook": "node scripts/audit-storybook.mjs",
+    "check:storybook": "bun run build:storybook && bun run audit:storybook && bun run test:storybook",
+    "preview:storybook": "vite preview --base /catalog/ --outDir .cache/storybook --host 127.0.0.1 --port 6106 --strictPort",
     "test:storybook": "node node_modules/@playwright/test/cli.js test -c playwright.storybook.config.ts"
   },
   "dependencies": {

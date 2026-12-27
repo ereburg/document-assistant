@@ -1,0 +1,5 @@
+# Example for /etc/cron.d/context on a Linux host. Both env files are private shell assignments.
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+15 3 * * * root cd /opt/context && set -a && . /etc/context/backup.env && bash scripts/backup.sh
+*/5 * * * * root cd /opt/context && set -a && . /etc/context/monitor.env && node --experimental-strip-types scripts/monitor.ts

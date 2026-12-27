@@ -1,6 +1,6 @@
 # Context · document chat with citations on scanned pages
 
-[Русский](README.md) · [36-second video](docs/context.mp4) · [Sample PDF](eval/demo/results.pdf) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
+[Русский](README.md) · [51-second video](docs/context.mp4) · [Gallery](docs/gallery.md) · [Technical case study](docs/portfolio.md) · [Storybook](#verify) · [Sample PDF](eval/demo/results.pdf) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
 
 **Where do I collect my lab results?** The only mention of room 214 is on the scanned second page of a fictional clinic handout. Click the citation in chat to see the sentence highlighted on the original page. On mobile, the source opens in a bottom sheet.
 
@@ -9,6 +9,8 @@
 ![The chat answer and its source on page two of the scanned PDF](docs/screenshots/chat-source-light.png)
 
 [Mobile](docs/screenshots/chat-source-mobile.png) · [Dark mode](docs/screenshots/chat-source-dark.png) · [Document library](docs/screenshots/documents-light.png) · [Usage](docs/screenshots/expenses-light.png)
+
+The video uses a placeholder key to display cloud profiles and the daily quota. The PDF upload, OCR, local search and citation run in **Демо** mode without an external model.
 
 **Evidence.** In a local evaluation, hybrid retrieval placed the expected passage in the top three for 90 of 94 answerable questions. It also returned candidates for 11 of 15 questions with no supporting fact. This is why the suite tests retrieval, answer support and abstention separately. [Evaluation data and methodology](eval/results.md)
 
@@ -23,13 +25,19 @@ bun run dev
 
 The interface and example corpus are in Russian.
 
-1. Open [localhost:3000](http://localhost:3000), click **Войти в демо** (enter demo) and choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
+1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) then take the tour or select **Без тура** (skip). Choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
 2. Select **Где получить результаты анализов?** and click the citation. Verify **214** on page 2. Try the phone number question in a new chat. The documents contain no reception phone number.
 3. To reproduce the video, download the [handout](eval/demo/results.pdf) as `Выдача анализов.pdf`. Upload it under **Документы**. Once marked **Готов**, use **Спросить по файлу** in its menu. Ask the same question and check the file name on the citation. The bundled copy has a verified OCR cache. A new upload runs Tesseract again.
 
 Demo accounts expire after 24 hours. Use a regular account for work you want to keep. The default development database is PGlite in `.pglite`.
 
-### Features available on a demo server without external keys
+### Public demo mode
+
+The default is a full installation. Set `DEMO_MODE=true` in `.env.local` or the Compose `.env` and restart the app for guest-only access. Visitors have 24 hours to try uploads, OCR, local search, history and citations. Use sample documents. Existing provider credentials do not enable external services by themselves.
+
+Set individual switches to `true` to allow email login (`DEMO_ALLOW_EMAIL_LOGIN`), email registration including login (`DEMO_ALLOW_REGISTRATION`), configured social providers (`DEMO_ALLOW_OAUTH`), personal keys for regular accounts (`DEMO_ALLOW_PERSONAL_KEYS`) or the shared server key (`DEMO_ALLOW_OPENROUTER`). OAuth can create an account on first login. Public mode always uses local embeddings. Test with `TEST_PUBLIC_DEMO=1 bun run test:e2e --workers=1`.
+
+### Full installation without external keys
 
 Demo access, email registration, uploads, OCR, local search and citations work without external keys. Auto uses local search. Replay the tour from the demo badge or Profile.
 
@@ -79,12 +87,13 @@ bun run test
 bun run build
 bun run audit:bundle
 node node_modules/@playwright/test/cli.js install chromium firefox webkit
-bun run build:storybook
-bun run test:storybook
+bun run check:storybook
 bun run eval --check --scan
 bun run test:smoke
 bun run perf:ui --reporter=list --repeat-each=5
 bun run test:e2e --workers=1
 ```
 
-Bun runs unit and integration tests. Node.js runs the production build and Playwright. The smoke suite tests the standalone build in Chromium, Firefox and WebKit with disposable data. Run the smoke and performance suites sequentially because they share port 3187. Open the interactive catalog with `bun run storybook` at [127.0.0.1:6006](http://127.0.0.1:6006).
+Bun runs unit and integration tests. Node.js runs the production build and Playwright. The smoke suite tests the standalone build in Chromium, Firefox and WebKit with disposable data. Run the smoke and performance suites sequentially because they share port 3187. The same `bun run check:storybook` command runs on branches and on pushes to `main` without deployment. It builds the static site in `.cache/storybook/`, checks for private files and credential patterns, and tests both themes under a subpath with API and external requests blocked. Use a clean checkout of the verified main commit without local credentials for release preparation. Run `bun run preview:storybook` to inspect the result at [the local static preview](http://127.0.0.1:6106/catalog/).
+
+Open the interactive catalog with `bun run storybook` at [127.0.0.1:6006](http://127.0.0.1:6006).

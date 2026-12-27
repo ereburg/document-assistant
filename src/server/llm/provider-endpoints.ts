@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import "server-only";
 
 export const YANDEX_BASE_URL = "https://llm.api.cloud.yandex.net/v1";
@@ -35,6 +36,7 @@ export function hostedPublicMode() {
 }
 
 export function configuredOllamaBaseUrl() {
+  if (demoPolicy().active) return null;
   if (hostedPublicMode() && process.env.ALLOW_HOSTED_OLLAMA !== "true") return null;
   const value = process.env.OLLAMA_BASE_URL?.trim();
   return value || null;

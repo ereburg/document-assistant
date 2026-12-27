@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import "server-only";
 
 import { headers } from "next/headers";
@@ -33,6 +34,8 @@ export async function getSessionUser(source?: Headers | Request): Promise<Sessio
   const requestHeaders = source instanceof Request ? source.headers : (source ?? (await headers()));
   const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
   if (!session?.user) return null;
+  const policy = demoPolicy();
+  if (!session.user.isDemo && !policy.email && !policy.oauth) return null;
   if (await temporaryDemoExpired(session.user.id)) return null;
   return asSessionUser(session.user);
 }

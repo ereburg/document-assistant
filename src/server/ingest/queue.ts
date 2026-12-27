@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { getEnv } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { sessionDocumentRoom } from "@/server/documents/limits";
 import { storedDocumentCount } from "@/server/documents/stored-count";
@@ -16,6 +17,7 @@ export const lease = sql`now() + interval '3 minutes'`;
 
 type Upload = Pick<typeof documents.$inferInsert, "title" | "mime" | "userId"> & { id: string };
 
+export class StorageLimitError extends Error {}
 export class DocumentLimitError extends Error {}
 
 export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
@@ -26,6 +28,15 @@ export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
     await tx.select({ id: user.id }).from(user).where(eq(user.id, row.userId)).for("update");
     const room = sessionDocumentRoom(await storedDocumentCount(row.userId, tx));
     if (!room.ok) throw new DocumentLimitError(room.message);
+    // All owners reserve from one budget. Separate statements ensure the sum
+    // sees the previous writer's commit under PostgreSQL READ COMMITTED.
+    await tx.execute(sql`select pg_advisory_xact_lock(781624103)`);
+    const [usage] = await tx
+      .select({ bytes: sql<string>`coalesce(sum(${documents.sizeBytes}),0)` })
+      .from(documents)
+      .where(eq(documents.isDemoCorpus, false));
+    if (Number(usage.bytes) > getEnv().STORAGE_BUDGET_BYTES - bytes.byteLength)
+      throw new StorageLimitError("Хранилище заполнено. Удалите ненужные документы или попробуйте позже.");
     await tx.insert(documents).values({
       ...row,
       sizeBytes: bytes.length,

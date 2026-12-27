@@ -18,7 +18,11 @@ export function RegisterPage() {
         <div className="or">или</div>
         <DemoLoginButton />
         <div className="mt-5 text-center text-sm text-primary">
-          <Link href={authPath("/login", params.get("next"))}>Уже есть аккаунт? Войти</Link>
+          <Link
+            href={authPath("/login", params.get("next")) + (params.get("next") ? "&" : "?") + "account=1"}
+          >
+            Уже есть аккаунт? Войти
+          </Link>
         </div>
       </section>
     </AccountFrame>

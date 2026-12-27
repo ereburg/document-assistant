@@ -7,7 +7,7 @@ import { resetEnvCache } from "@/server/config/env";
 import { getDb } from "@/server/db/client";
 import { userProviderSettings } from "@/server/db/schema";
 import { generateText } from "ai";
-import { resolveChatModel } from "@/server/llm/providers";
+import { listChatProfiles, resolveChatModel } from "@/server/llm/providers";
 import { saveByokSettings } from "@/server/byok/store";
 import { getAuth } from "@/server/auth/auth";
 
@@ -156,5 +156,53 @@ describe("encrypted BYOK settings", () => {
       }),
     );
     expect(removed.status).toBe(403);
+  });
+
+  it("keeps a previously saved key inaccessible until the operator allows it again", async () => {
+    const email = "restricted-" + crypto.randomUUID() + "@example.com";
+    const cookie = await signUp(email);
+    const auth = await getAuth();
+    const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+    const userId = session!.user.id;
+    const url = "http://local/api/settings/providers";
+    const data = { providerId: "openrouter", apiKey: "fixture-only" };
+    const req = (method: string) =>
+      new Request(url, {
+        method,
+        headers: { cookie, "content-type": "application/json" },
+        body: method === "PUT" ? JSON.stringify(data) : undefined,
+      });
+    expect((await PUT(req("PUT"))).status).toBe(200);
+    const previous = { ...process.env };
+    try {
+      Object.assign(process.env, {
+        DEMO_MODE: "true",
+        DEMO_ALLOW_EMAIL_LOGIN: "true",
+        DEMO_ALLOW_REGISTRATION: "false",
+        DEMO_ALLOW_PERSONAL_KEYS: "false",
+        DEMO_ALLOW_OAUTH: "false",
+      });
+      expect((await GET(req("GET"))).status).toBe(403);
+      expect((await PUT(req("PUT"))).status).toBe(403);
+      expect((await DELETE(req("DELETE"))).status).toBe(403);
+      expect((await listChatProfiles(userId)).some((p) => p.id.startsWith("byok:"))).toBe(false);
+      await expect(resolveChatModel("byok:openrouter", userId, false)).rejects.toThrow("demo_readonly");
+      process.env.DEMO_ALLOW_EMAIL_LOGIN = "false";
+      expect((await GET(req("GET"))).status).toBe(401);
+      process.env.DEMO_ALLOW_EMAIL_LOGIN = "true";
+      process.env.DEMO_ALLOW_PERSONAL_KEYS = "true";
+      expect((await listChatProfiles(userId)).some((p) => p.id === "byok:openrouter")).toBe(true);
+    } finally {
+      for (const name of [
+        "DEMO_MODE",
+        "DEMO_ALLOW_EMAIL_LOGIN",
+        "DEMO_ALLOW_REGISTRATION",
+        "DEMO_ALLOW_PERSONAL_KEYS",
+        "DEMO_ALLOW_OAUTH",
+      ]) {
+        if (previous[name] === undefined) delete process.env[name];
+        else process.env[name] = previous[name];
+      }
+    }
   });
 });
