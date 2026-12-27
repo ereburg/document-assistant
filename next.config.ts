@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "pino",
     "pg",
-    "mammoth",
     "unpdf",
     "@napi-rs/canvas",
     "tesseract.js",
