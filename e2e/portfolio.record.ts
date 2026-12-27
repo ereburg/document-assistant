@@ -1,12 +1,12 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { makeScan } from "./scan";
-import { mkdir, writeFile } from "node:fs/promises";
 
-test("record a document question and check its source", async ({ browser, page: generator, baseURL }) => {
+import { mkdir, readFile } from "node:fs/promises";
+
+test("record a document question and check its source", async ({ browser, baseURL }) => {
   const output = ".cache/portfolio";
   await mkdir(output, { recursive: true });
-  const scan = await makeScan(generator);
-  await writeFile(output + "/sample.pdf", scan);
+  const scan = await readFile("eval/demo/results.pdf");
+
   const viewport = { width: 1440, height: 900 };
   const context = await browser.newContext({
     baseURL,
@@ -31,7 +31,7 @@ test("record a document question and check its source", async ({ browser, page: 
     await wait(480);
     await el.click();
   };
-  const title = "Памятка пациента.pdf";
+  const title = "Выдача анализов.pdf";
   try {
     await page.goto("/login");
     await button("Войти в демо").waitFor();
@@ -55,14 +55,14 @@ test("record a document question and check its source", async ({ browser, page: 
     await expect(page.getByRole("dialog", { name: "Файл загружен" })).toBeHidden();
     await shot("documents-light");
     await wait(1700);
-    await click(button(/Действия с файлом «Памятка/));
+    await click(button(/Действия с файлом «Выдача анализов/));
     await wait(640);
     await click(page.getByRole("menuitem", { name: "Спросить по файлу" }));
     await expect(button("Выбрать документы")).toContainText(/Выбрано *1/);
     await click(page.getByRole("combobox", { name: "Провайдер" }));
     await click(page.getByRole("option", { name: "Демо" }));
     await click(input);
-    await input.pressSequentially("Сколько длится первичный приём?", { delay: 85 });
+    await input.pressSequentially("Где получить результаты анализов?", { delay: 85 });
     await wait(1200);
     const response = page.waitForResponse("**/api/chat");
     await click(button("Спросить"));
@@ -73,12 +73,13 @@ test("record a document question and check its source", async ({ browser, page: 
     await expect(citation).toBeVisible();
     await button("Спросить").waitFor();
     await page.mouse.move(8, 8);
+    await expect(page.locator(".quote-card").first()).toContainText("214");
     await shot("chat-answer-light");
     await wait(2500);
     await click(citation);
     const mark = page.locator(".ocr-layer mark").first();
     await expect(mark).toBeInViewport();
-    await expect(page.locator(".ocr-layer mark").filter({ hasText: "30" }).first()).toBeVisible();
+    await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeVisible();
     await page.mouse.move(8, 8);
     await shot("chat-source-light");
     await wait(4000);
@@ -109,6 +110,10 @@ test("record a document question and check its source", async ({ browser, page: 
       await tab.getByRole("button", { name: "Тёмная тема" }).click();
       await tab.mouse.move(0, 0);
       await capture("chat-answer-dark");
+      await cite.click();
+      await expect(tab.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeInViewport();
+      await capture("chat-source-dark");
+      await tab.keyboard.press("Escape");
       await tab.getByRole("button", { name: "Светлая тема" }).click();
       await tab.goto("/expenses");
       await tab
