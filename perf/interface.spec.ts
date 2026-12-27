@@ -90,7 +90,7 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   );
   await page.evaluate(() => sessionStorage.setItem("da-active-conversation", "bench"));
   await page.goto("/chat");
-  await page.getByText("Памятка", { exact: true }).first().waitFor();
+  await page.getByRole("heading", { name: "Памятка", exact: true }).waitFor();
   await page.evaluate((source) => {
     const original = window.fetch;
     window.fetch = async (input, init) => {

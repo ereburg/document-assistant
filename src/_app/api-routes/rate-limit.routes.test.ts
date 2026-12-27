@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { setSystemTime, beforeEach, afterEach, afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { POST as authPost } from "./auth/catch-all";
 import { POST as demoLogin } from "./auth/demo-login";
 import { POST as postChat } from "./chat/post-chat";
-import { ensureDatabase } from "@/server/db/bootstrap";
+import { ensureDatabase, resetDatabaseBootstrapForTests } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { getAuth } from "@/server/auth/auth";
 import { resetRateLimits } from "@/server/rate-limit/pg-rate-limit";
@@ -16,6 +16,9 @@ function cookieHeader(responseHeaders: Headers) {
 }
 
 describe("route rate limits", () => {
+  // All requests in a scenario must land in the same fixed minute window.
+  beforeEach(() => setSystemTime(new Date()));
+  afterEach(() => setSystemTime());
   beforeAll(async () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
@@ -29,6 +32,7 @@ describe("route rate limits", () => {
   }, 60_000);
 
   afterAll(() => {
+    resetDatabaseBootstrapForTests();
     delete process.env.DEMO_RPM_LIMIT;
     delete process.env.FREE_RPM_LIMIT;
     delete process.env.FREE_RPD_LIMIT;
