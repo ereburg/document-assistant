@@ -1,15 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/context/button";
 
-export function DeleteDocument({
-  row,
-  cancel,
-  removed,
-}: {
+type Props = {
   row: { id: string; title: string };
   cancel: () => void;
   removed: () => void;
-}) {
+};
+
+async function removeDocument(id: string) {
+  const result = await fetch("/api/documents/" + id, {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  return result.ok || result.status === 404;
+}
+
+export function DeleteDocument(props: Props) {
+  return <DeleteConfirmation {...props} remove={removeDocument} />;
+}
+
+export function DeleteConfirmation({
+  row,
+  cancel,
+  removed,
+  remove,
+}: Props & { remove: (id: string) => Promise<boolean> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -30,12 +46,7 @@ export function DeleteDocument({
     setBusy(true);
     setFailed(false);
     try {
-      const result = await fetch("/api/documents/" + row.id, {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: row.id }),
-      });
-      if (!result.ok && result.status !== 404) throw new Error();
+      if (!(await remove(row.id))) throw new Error();
       dialog.current?.close();
       removed();
     } catch {
