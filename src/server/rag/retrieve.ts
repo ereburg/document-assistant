@@ -92,7 +92,7 @@ async function textSearch(
     .from(chunks)
     .innerJoin(documents, eq(chunks.documentId, documents.id))
     .where(and(readyFilter(userId, documentId), sql`${chunks.tsv} @@ (${tsQuery})`))
-    .orderBy(desc(sql`ts_rank_cd(${chunks.tsv}, (${tsQuery}))`))
+    .orderBy(desc(sql`ts_rank_cd(${chunks.tsv}, (${tsQuery}))`), documents.title, chunks.idx, chunks.id)
     .limit(limit);
   return textRows.map((row) => ({ ...row, score: Number(row.score) }));
 }
@@ -152,7 +152,7 @@ export async function retrieve(
           gt(similarity, env.RETRIEVAL_MIN_SIMILARITY),
         ),
       )
-      .orderBy(desc(similarity))
+      .orderBy(desc(similarity), documents.title, chunks.idx, chunks.id)
       .limit(env.RETRIEVAL_TOP_K);
     vectorHits = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
   }
@@ -170,7 +170,9 @@ export async function retrieve(
   if ((useHybrid || !embedded.embedding) && (vectorHits.length > 0 || textHits.length > 0)) {
     if (vectorHits.length > 0 && textHits.length > 0) {
       const fused = reciprocalRankFusion(
-        [vectorHits, textHits].map((leg) => leg.map((row) => ({ id: row.chunkId, item: row }))),
+        (embedder.id === "local" ? [textHits, vectorHits] : [vectorHits, textHits]).map((leg) =>
+          leg.map((row) => ({ id: row.chunkId, item: row })),
+        ),
       );
       hits = fused.slice(0, env.RETRIEVAL_TOP_K).map((entry) => ({ ...entry.item, score: entry.score }));
       resolvedMode = "hybrid";

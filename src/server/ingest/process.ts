@@ -10,7 +10,8 @@ import { chunks, documents, ocrPages } from "@/server/db/schema";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/config/env";
 import { logger } from "@/server/observability/logger";
-import { reserveEmbedding, settleEmbedding, DailyLimitError, recordUsage } from "@/server/llm/usage";
+import { embedBatch } from "./embed-batch";
+import { DailyLimitError } from "@/server/llm/usage";
 import { isSuspicious } from "@/server/rag/guard";
 
 class InvalidDocument extends Error {}
@@ -26,7 +27,6 @@ export async function processDocument(id?: string, requestId?: string) {
   }
   // Old workers must never overwrite a replacement claim or a pending deletion.
   const owner = and(eq(documents.id, documentId), eq(documents.claimId, job.claimId));
-  const started = Date.now();
   let pageCount: number | null = null;
   try {
     const bytes = new Uint8Array(await readUpload(documentId));
@@ -68,30 +68,7 @@ export async function processDocument(id?: string, requestId?: string) {
     for (let offset = 0; offset < drafts.length; offset += env.EMBED_BATCH_SIZE) {
       const batch = drafts.slice(offset, offset + env.EMBED_BATCH_SIZE);
       const texts = batch.map((draft) => draft.content);
-      const reservation =
-        embedder.id === "openai-compatible"
-          ? await reserveEmbedding(
-              job.userId,
-              embedder.model,
-              texts.reduce((n, t) => n + Buffer.byteLength(t), 0),
-              requestId ?? job.claimId,
-            )
-          : null;
-      const embedded = await embedder.embedDocuments(texts);
-      if (reservation) {
-        if (embedded.degraded || embedded.tokens > 0)
-          await settleEmbedding(reservation, embedded.tokens, Date.now() - started);
-      } else
-        await recordUsage({
-          userId: job.userId,
-          kind: "embed",
-          provider: embedder.id,
-          model: embedder.model,
-          inputTokens: embedded.tokens,
-          outputTokens: 0,
-          latencyMs: Date.now() - started,
-          requestId: requestId ?? job.claimId,
-        }).catch(() => logger.error({ documentId }, "embedding usage not recorded"));
+      const embedded = await embedBatch(embedder, texts, job.userId, requestId ?? job.claimId);
       const saved = await db.transaction(async (tx) => {
         const updated = await tx
           .update(documents)

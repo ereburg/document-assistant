@@ -17,3 +17,14 @@ describe("reciprocalRankFusion", () => {
     expect(fused[0]?.score).toBeCloseTo(1 / 61 + 1 / 61);
   });
 });
+
+it("breaks score ties in primary rank order even after reindexing", () => {
+  const a = { id: "z", item: "primary" },
+    b = { id: "a", item: "secondary" };
+  expect(
+    reciprocalRankFusion([
+      [a, b],
+      [b, a],
+    ]).map((hit) => hit.item),
+  ).toEqual(["primary", "secondary"]);
+});
