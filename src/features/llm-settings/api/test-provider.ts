@@ -3,14 +3,11 @@ import { readApiError } from "@/shared/api/errors";
 
 export type ProbeResponse = { ok: boolean; message: string };
 
-export async function testProvider(
-  provider: ByokProviderId | "demo" | "ollama",
-  payload: { apiKey?: string; defaultModel?: string; extraConfig?: Record<string, string> } = {},
-): Promise<ProbeResponse> {
+export async function testProvider(provider: ByokProviderId | "demo" | "ollama"): Promise<ProbeResponse> {
   const response = await fetch("/api/providers/test", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ provider, ...payload }),
+    body: JSON.stringify({ provider }),
   });
   if (!response.ok) throw new Error(await readApiError(response, "Не удалось проверить подключение"));
   return (await response.json()) as ProbeResponse;

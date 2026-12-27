@@ -2,7 +2,13 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-const forbidden = [/openrouter\.ai/i, /OPENROUTER_/, /sk-or-/, /HTTP-Referer/i];
+const forbidden = [
+  /context-build-only-secret-marker/,
+  /openrouter\.ai/i,
+  /OPENROUTER_/,
+  /sk-or-/,
+  /HTTP-Referer/i,
+];
 const internalEndpoint =
   /https?:\/\/(?:api\.openai\.com|llm\.api\.cloud\.yandex\.net|api\.giga\.chat|ngw\.devices\.sberbank\.ru|(?:127\.0\.0\.1|localhost):(?:39117|8000|11434))\b/i;
 const roots = ["src/features", "src/widgets", "src/entities", "src/views", "src/shared", ".next/static"];
@@ -29,7 +35,7 @@ const leaks = [];
 for (const root of roots) {
   const files = await walk(root);
   for (const file of files) {
-    if (!/\.(ts|tsx|js|mjs|css|html|json)$/.test(file)) continue;
+    if (!/\.(ts|tsx|js|mjs|css|html|json|map)$/.test(file)) continue;
     if (root === ".next/static" && /\.(js|mjs|css)$/.test(file)) {
       const contents = await readFile(file);
       if (internalEndpoint.test(contents.toString())) leaks.push(file + " contains a provider endpoint");
@@ -38,11 +44,20 @@ for (const root of roots) {
       largest = Math.max(largest, size);
     }
     const info = await stat(file);
-    if (!info.isFile() || info.size > 5_000_000) continue;
+    if (!info.isFile() || (root !== ".next/static" && info.size > 5_000_000)) continue;
     const text = await readFile(file, "utf8");
     for (const pattern of forbidden) {
       if (pattern.test(text)) leaks.push(`${file} matches ${pattern}`);
     }
+  }
+}
+
+// Rendered HTML and React Server Component payloads are also browser-visible.
+for (const file of await walk(".next/server/app")) {
+  if (!/\.(html|rsc|body)$/.test(file)) continue;
+  const text = await readFile(file, "utf8");
+  if (text.includes("context-build-only-secret-marker") || text.includes("sk-or-")) {
+    leaks.push(file + " contains a server credential marker");
   }
 }
 

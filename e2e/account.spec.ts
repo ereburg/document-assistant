@@ -9,7 +9,8 @@ for (const width of [390, 1280]) {
     await page.locator("#register-name").fill("Анна Лесина");
     const email = crypto.randomUUID() + "@example.org";
     await page.locator("#register-email").fill(email);
-    await page.locator("#register-password").fill("test-only-" + crypto.randomUUID());
+    const password = "test-only-" + crypto.randomUUID();
+    await page.locator("#register-password").fill(password);
     await page.getByRole("button", { name: "Зарегистрироваться" }).click();
     await page.waitForURL(/\/chat/);
     await expect(page.getByRole("heading", { name: "Спросите по документам" })).toBeVisible();
@@ -28,17 +29,49 @@ for (const width of [390, 1280]) {
     await expect(page.getByLabel("Каталог")).toBeEditable();
     await page.getByRole("button", { name: /OpenRouter/ }).click();
     const key = "test-only-" + crypto.randomUUID();
+    const transmitted: string[] = [];
+    page.on("request", (request) => {
+      if (
+        [request.url(), request.postData(), JSON.stringify(request.headers())].some((item) =>
+          item?.includes(key),
+        )
+      ) {
+        transmitted.push(request.method() + " " + new URL(request.url()).pathname);
+      }
+    });
     await page.getByLabel("Новый ключ").fill(key);
+    await page.getByRole("button", { name: "Проверить", exact: true }).click();
+    await expect(page.getByText(/Сначала сохраните/)).toBeVisible();
+    expect(transmitted).toEqual([]);
     await page.getByRole("button", { name: "Сохранить" }).click();
     await expect(page.getByText("Подключён")).toBeVisible();
     expect(await (await page.request.get("/api/settings/providers")).text()).not.toContain(key);
     await expect(page.getByLabel("Новый ключ")).toHaveValue("");
     await page.screenshot({ caret: "initial", path: info.outputPath("keys.png") });
     expect(await page.locator(".account-root").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    // Never submit fixture credentials to an external provider.
+    await page.route("**/api/providers/test", (route) =>
+      route.fulfill({ json: { ok: true, message: "Проверено" } }),
+    );
+    const probe = page.waitForRequest("**/api/providers/test");
+    await page.getByRole("button", { name: "Проверить", exact: true }).click();
+    expect((await probe).postDataJSON()).toEqual({ provider: "openrouter" });
+    await expect(page.getByText("Проверено", { exact: true })).toBeVisible();
+    expect(transmitted).toEqual(["PUT /api/settings/providers"]);
+    expect(await page.content()).not.toContain(key);
+    expect(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie])),
+    ).not.toContain(key);
     await page.getByRole("button", { name: "Удалить" }).click();
     await expect(page.getByText("Ключ удалён")).toBeVisible();
     await page.getByRole("button", { name: "Выйти", exact: true }).click();
     await page.waitForURL(/\/login/);
     expect((await page.request.get("/api/documents")).status()).toBe(401);
+    await page.locator("#login-email").fill(email);
+    await page.locator("#login-password").fill(password);
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
+    await page.waitForURL(/\/chat/);
+    const session = await page.request.get("/api/auth/get-session");
+    expect((await session.json()).user.email).toBe(email);
   });
 }

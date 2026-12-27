@@ -35,6 +35,8 @@ For `bun run dev`, set `OPENROUTER_API_KEY` and `EMBEDDING_PROVIDER=local` in th
 
 Each key shares a database quota across users, retries and remote embeddings. Defaults are `OPENROUTER_RPM_LIMIT=10` per minute and `OPENROUTER_RPD_LIMIT=50` per UTC day. Set either to zero to block inference. These limits apply inside this app only.
 
+Each account gets five answers per UTC day across server-backed profiles. Failed or cancelled requests, missing sources, local demo and personal keys do not use this allowance. Retries count toward key limits. A new temporary account gets its own allowance. Address-based and shared key limits still apply. The authenticated `GET /api/providers` response includes quota status. Provider checks reuse a saved credential server-side.
+
 ## How the evidence reaches the viewer
 
 - **Ingestion.** PDF, DOCX and Markdown uploads enter a [PostgreSQL queue](src/server/ingest/queue.ts). A worker claims a job with a renewable lease. Parsing and OCR happen outside the claim transaction. Each Node.js process handles one uploaded document at a time.

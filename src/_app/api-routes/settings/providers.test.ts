@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
+import { POST as probe } from "../providers/test-provider";
 import { DELETE, GET, PUT } from "./providers";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
@@ -76,6 +77,15 @@ describe("encrypted BYOK settings", () => {
           body: JSON.stringify({ providerId: "openrouter", apiKey: "personal-fixture", defaultModel }),
         }),
       );
+    const unsafeProbe = await probe(
+      new Request("http://local/api/providers/test", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ provider: "openrouter", apiKey: "do-not-forward" }),
+      }),
+    );
+    expect(unsafeProbe.status).toBe(400);
+    expect(await unsafeProbe.text()).not.toContain("do-not-forward");
     expect((await save("openai/gpt-4o-mini")).status).toBe(400);
     expect((await save()).status).toBe(200);
     const auth = await getAuth();
