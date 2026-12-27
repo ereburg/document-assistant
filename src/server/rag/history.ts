@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { ChatSummaryDto } from "@/entities/chat/model/types";
+import type { ChatSummaryDto } from "@/entities/chat";
 import { z } from "zod";
 import { loadChat } from "./persist";
 import { getDb } from "@/server/db/client";

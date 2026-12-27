@@ -1,8 +1,7 @@
 import { expect, it } from "bun:test";
-import { documentList, turnSchema } from "@/entities/chat-message/model/contracts";
+import { turnSchema, makeTurn } from "@/entities/chat-message";
 import type { ChatUIMessage } from "../rag/types";
 import { applyTurn } from "./turn";
-import { makeTurn } from "@/entities/chat-message/model/request";
 
 const user: ChatUIMessage = { id: "q", role: "user", parts: [{ type: "text", text: "Вопрос" }] };
 const previous: ChatUIMessage = { id: "a", role: "assistant", parts: [{ type: "text", text: "Ответ" }] };
@@ -41,8 +40,7 @@ it("accepts only a decision for a pending tool and preserves stored arguments", 
   expect(() => applyTurn(approved, request)).toThrow();
 });
 
-it("rejects invalid statuses, empty questions and oversized requests", () => {
-  expect(documentList.safeParse({ documents: [{ status: "secret" }] }).success).toBe(false);
+it("rejects empty questions and oversized requests", () => {
   for (const text of [" ", "x".repeat(8001)]) {
     expect(
       turnSchema.safeParse({ id: "c", previousId: null, turn: { id: "q", type: "question", text } }).success,

@@ -60,6 +60,8 @@ it("checks relative, dynamic and aliased FSD imports with real Oxlint", () => {
         'export const leak = import("@/server/db");',
         'export { user } from "@/entities/user";',
         'export { helper } from "./model";',
+        'export { hidden } from "@/entities/document/model/contracts";',
+        'export type { Wrong } from "../../entities/source/@x/chat-message";',
         "export { bad };",
       ].join("\n"),
     );
@@ -77,7 +79,7 @@ it("checks relative, dynamic and aliased FSD imports with real Oxlint", () => {
         .filter((r) => r.code === "fsd(dependencies)")
         .map((r) => r.labels[0].span.line)
         .sort(),
-    ).toEqual([1, 2, 3]);
+    ).toEqual([1, 2, 3, 6, 7]);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

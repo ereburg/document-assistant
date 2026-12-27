@@ -6,8 +6,8 @@ import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
 import { ChatMessage, messageText } from "@/widgets/conversation/ui/chat-message";
-import { makeTurn } from "@/entities/chat-message/model/request";
-import type { Conversation } from "@/entities/chat-message/model/contracts";
+import { makeTurn } from "@/entities/chat-message";
+import type { Conversation } from "@/entities/chat";
 import { Workspace } from "@/widgets/workspace/ui/workspace";
 import { Mark } from "@/shared/ui/context/brand";
 import { ConversationLoader, rememberConversation } from "@/widgets/workspace/ui/conversation";
@@ -24,7 +24,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/shared/ui/context/message-scroller";
-import type { ChatUIMessage } from "@/entities/chat-message/model/types";
+import type { ChatUIMessage } from "@/entities/chat-message";
 
 export function ChatPanel() {
   return (

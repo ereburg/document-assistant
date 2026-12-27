@@ -1,4 +1,4 @@
-import type { OcrLayer } from "@/entities/chat-message/model/contracts";
+import type { OcrLayer } from "@/entities/document";
 
 // OCR sees the page with its PDF rotation already applied. Only rotate the
 // overlay by the extra turn chosen by the reader, around the same origin.

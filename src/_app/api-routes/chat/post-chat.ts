@@ -24,7 +24,7 @@ import { recordUsage } from "@/server/llm/usage";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isSuspicious } from "@/server/rag/guard";
-import { turnSchema } from "@/entities/chat-message/model/contracts";
+import { turnSchema } from "@/entities/chat-message";
 import { applyTurn } from "@/server/rag/turn";
 import { ChatConflict, loadChat, persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";

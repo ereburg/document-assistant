@@ -1,8 +1,8 @@
 import "server-only";
 
-import { NO_ANSWER } from "@/entities/chat-message/model/no-answer";
-import type { LeadInput } from "@/entities/lead/model/types";
-import type { CitationSource } from "@/entities/source/model/types";
+import { NO_ANSWER } from "@/entities/chat-message";
+import type { LeadInput } from "@/entities/lead";
+import type { CitationSource } from "@/entities/source";
 
 const STOP = new Set([
   "и",

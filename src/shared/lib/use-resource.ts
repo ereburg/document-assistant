@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import type { resourceKey } from "./resource-key";
 export function useResource<T>(
-  url: string,
+  queryKey: ReturnType<typeof resourceKey>,
   schema: { parse: (input: unknown) => T },
   failure: string,
   pending?: (data: T) => boolean,
 ) {
+  const [, url] = queryKey;
   const result = useQuery<T>({
-    queryKey: ["context", url],
+    queryKey,
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: true,

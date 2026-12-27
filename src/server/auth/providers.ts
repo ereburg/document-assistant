@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AuthProvidersDto } from "@/entities/session/model/types";
+import type { AuthProvidersDto } from "@/entities/session";
 
 function pairConfigured(id: string | undefined, secret: string | undefined) {
   return Boolean(id?.trim() && secret?.trim());

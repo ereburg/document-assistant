@@ -13,12 +13,11 @@ import {
   X,
 } from "lucide-react";
 import { useResource } from "@/shared/lib/use-resource";
-import { documentDetail } from "@/entities/chat-message/model/contracts";
+import { documentDetail, sentenceRange, documentKeys } from "@/entities/document";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
 import { Button } from "@/shared/ui/context/button";
-import type { CitationSource } from "@/entities/chat-message/model/types";
-import { sentenceRange } from "@/entities/chat-message/model/reader";
-import { matchingPassage } from "@/entities/chat-message/model/citations";
+import type { CitationSource } from "@/entities/chat-message";
+import { matchingPassage } from "@/entities/chat-message";
 
 export type Selection = {
   source: CitationSource;
@@ -47,7 +46,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
   const [zoom, setZoom] = useState(100);
   const [cursor, setCursor] = useState<number>();
   const { data, error, refresh } = useResource(
-    "/api/documents/" + encodeURIComponent(source.documentId),
+    documentKeys.detail(source.documentId),
     documentDetail,
     "Не удалось получить весь документ",
   );

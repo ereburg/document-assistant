@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RotateCw, TriangleAlert } from "lucide-react";
-import { documentLabels, type DocumentState } from "@/entities/chat-message/model/contracts";
-import { percent } from "@/entities/chat-message/model/display";
+import { documentLabels, type DocumentState } from "@/entities/document";
+import { percent } from "@/shared/lib/percent";
 import { Button } from "@/shared/ui/context/button";
 import { Spinner } from "@/shared/ui/context/spinner";
 import { Progress } from "@/shared/ui/progress";

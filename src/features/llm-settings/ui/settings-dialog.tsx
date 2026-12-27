@@ -2,7 +2,7 @@
 
 import { Check, ChevronRight, LockKeyhole } from "lucide-react";
 import { useState } from "react";
-import type { ByokProviderId, ByokPublicSettings } from "@/entities/llm-provider/model/types";
+import type { ByokProviderId, ByokPublicSettings } from "@/entities/llm-provider";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { deleteByokSettings, fetchByokSettings, saveByokSettings, testProvider } from "../api/test-provider";
