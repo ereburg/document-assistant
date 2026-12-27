@@ -22,10 +22,11 @@ jobs:
       - run: bun run test
       - run: bun run build
       - run: bun run audit:bundle
-      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium firefox webkit
       - run: bun run build:storybook
       - run: bun run test:storybook
       - run: bun run eval --check --scan
+      - run: bun run test:smoke
       - run: bun run perf:ui --repeat-each=1
       - run: bun run test:e2e --workers=1
 

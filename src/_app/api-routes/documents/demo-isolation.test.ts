@@ -263,16 +263,14 @@ describe("temporary demo accounts", () => {
     const { userId } = await loginDemo("192.0.2.87");
     const db = getDb();
     const row = { userId, title: "load.md", mime: "text/markdown" };
-    await db
-      .insert(documents)
-      .values(
-        Array.from({ length: MAX_SESSION_DOCUMENTS - 1 }, () => ({
-          ...row,
-          id: crypto.randomUUID(),
-          sizeBytes: 12,
-          status: "ready" as const,
-        })),
-      );
+    await db.insert(documents).values(
+      Array.from({ length: MAX_SESSION_DOCUMENTS - 1 }, () => ({
+        ...row,
+        id: crypto.randomUUID(),
+        sizeBytes: 12,
+        status: "ready" as const,
+      })),
+    );
     const attempts = await Promise.allSettled(
       Array.from({ length: 8 }, async () => {
         const id = crypto.randomUUID();

@@ -1,4 +1,4 @@
 [test]
-# Playwright owns e2e, catalog-tests and perf and runs in Node.js.
-pathIgnorePatterns = ["catalog-tests/**", "e2e/**", "perf/**", ".next/**", ".cache/**", "data/**", "test-results/**", "playwright-report/**"]
+# Playwright owns e2e, catalog-tests, perf and smoke. It runs in Node.js.
+pathIgnorePatterns = ["catalog-tests/**", "e2e/**", "perf/**", "smoke/**", ".next/**", ".cache/**", "data/**", "test-results/**", "playwright-report/**"]
 preload = ["./src/server/test-server-only.ts"]

@@ -115,17 +115,15 @@ describe("ensureDemoUser", () => {
     const now = new Date("2026-03-01T10:00:00Z");
     const cutoff = now.getTime() - DEMO_ACCOUNT_TTL_MS;
     const ids = ["expired", "active", "personal"];
-    await db
-      .insert(user)
-      .values(
-        ids.map((id, i) => ({
-          id,
-          name: id,
-          email: id + "@example.org",
-          createdAt: new Date(cutoff + (i === 1 ? 1 : 0)),
-          isDemo: i !== 2,
-        })),
-      );
+    await db.insert(user).values(
+      ids.map((id, i) => ({
+        id,
+        name: id,
+        email: id + "@example.org",
+        createdAt: new Date(cutoff + (i === 1 ? 1 : 0)),
+        isDemo: i !== 2,
+      })),
+    );
     let attempts = 0;
     const result = Promise.withResolvers<number>();
     const stop = startDemoCleanup(async () => {
