@@ -161,9 +161,17 @@ async function main() {
     else if (!dbRunning) docker("start", dbName);
     await waitFor("PostgreSQL", async () => {
       try {
-        return docker("exec", dbName, "pg_isready", "-U", "postgres", "-d", "context").includes(
-          "accepting connections",
-        );
+        return docker(
+          "exec",
+          dbName,
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "postgres",
+          "-d",
+          "context",
+        ).includes("accepting connections");
       } catch {
         return false;
       }
