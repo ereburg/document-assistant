@@ -13,6 +13,7 @@
     "test": "bun test --parallel=2",
     "audit:bundle": "node scripts/audit-bundle.mjs",
     "test:e2e": "node --conditions=react-server node_modules/@playwright/test/cli.js test",
+    "db:repair-index": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/repair-index.ts",
     "db:reindex-local": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/reindex-local.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/migrate.ts",
