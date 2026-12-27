@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { maxQuestionChars } from "@/entities/chat-message";
 import { useRouter } from "next/navigation";
 import { useUploadDocument, UploadBusy } from "@/features/upload-document";
 import { ProviderPicker } from "@/widgets/conversation/ui/provider-picker";
@@ -12,28 +13,69 @@ import {
 
 import { DocumentScope, type Scope } from "@/widgets/conversation/ui/document-scope";
 
-type Props = Scope & { ask: (text: string) => void; busy: boolean; stop: () => void };
+type Props = Scope & {
+  initialText?: string;
+  remaining: number;
+  continueChat: (text: string) => void;
+  ask: (text: string) => void;
+  busy: boolean;
+  stop: () => void;
+};
 
-export function Composer({ ask, busy, stop, ids, change }: Props) {
+export function Composer({ initialText, remaining, continueChat, ask, busy, stop, ids, change }: Props) {
   const router = useRouter();
   const uploader = useUploadDocument();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialText ?? "");
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (initialText) field.current?.focus();
+  }, [initialText]);
+  const length = input.trim().length;
+  const tooLong = length > maxQuestionChars;
+  const full = remaining === 0 || length > remaining;
+  const blocked = tooLong || full;
   return (
     <form
       className="chat-width mx-auto w-full shrink-0 pt-2 sm:mb-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy || !input.trim()) return;
+        if (busy || blocked || !input.trim()) return;
         ask(input.trim());
         setInput("");
       }}
     >
       <UploadBusy />
+      {blocked && (
+        <div
+          id="question-limit"
+          role="status"
+          className="mb-2 flex flex-wrap items-center justify-between gap-1 px-2 text-sm text-muted-foreground"
+        >
+          {tooLong ? (
+            <span>
+              Сократите вопрос на {length - maxQuestionChars} симв. Лимит — {maxQuestionChars}.
+            </span>
+          ) : (
+            <>
+              <span>{remaining ? "Вопрос не помещается в историю." : "Достигнут лимит диалога."}</span>
+              <button
+                type="button"
+                className="font-medium text-foreground underline underline-offset-4"
+                onClick={() => continueChat(input)}
+              >
+                {length ? "Перенести в новый чат" : "Начать новый чат"}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <InputGroup className="ask-box gap-1 p-2 sm:p-3">
         <InputGroupTextarea
+          ref={field}
+          aria-describedby={blocked ? "question-limit" : undefined}
+          aria-invalid={tooLong || undefined}
           value={input}
           rows={1}
-          maxLength={8000}
           className="max-h-[min(25dvh,10rem)] min-h-12 px-2 py-2 text-base"
           aria-label="Вопрос по документам"
           placeholder="Спросите по документам…"
@@ -90,7 +132,7 @@ export function Composer({ ask, busy, stop, ids, change }: Props) {
                 variant="default"
                 className="size-10 rounded-full"
                 aria-label="Спросить"
-                disabled={!input.trim()}
+                disabled={blocked || !input.trim()}
               >
                 <ArrowUp />
               </InputGroupButton>

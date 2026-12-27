@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 
 const forbidden = [/openrouter\.ai/i, /OPENROUTER_/, /sk-or-/, /HTTP-Referer/i];
 const roots = ["src/features", "src/widgets", "src/entities", "src/views", "src/shared", ".next/static"];
@@ -19,11 +20,19 @@ async function walk(dir, files = []) {
   return files;
 }
 
+// Include lazy chunks. This is the build footprint, not initial network traffic.
+let total = 0;
+let largest = 0;
 const leaks = [];
 for (const root of roots) {
   const files = await walk(root);
   for (const file of files) {
     if (!/\.(ts|tsx|js|mjs|css|html|json)$/.test(file)) continue;
+    if (root === ".next/static" && /\.(js|mjs|css)$/.test(file)) {
+      const size = gzipSync(await readFile(file)).length;
+      total += size;
+      largest = Math.max(largest, size);
+    }
     const info = await stat(file);
     if (!info.isFile() || info.size > 5_000_000) continue;
     const text = await readFile(file, "utf8");
@@ -35,6 +44,11 @@ for (const root of roots) {
 
 if (leaks.length > 0) {
   console.error(leaks.join("\n"));
+  process.exit(1);
+}
+console.log("Static JS and CSS in gzip bytes", { total, largest });
+if (!total || total > 660000 || largest > 160000) {
+  console.error("Expected a production build within 660000 gzip bytes total and 160000 per file");
   process.exit(1);
 }
 console.log("bundle audit passed");
