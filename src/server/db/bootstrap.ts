@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -135,16 +136,20 @@ export async function ensureDatabase() {
 }
 
 async function migrationFiles() {
-  try {
-    const folder = path.join(process.cwd(), "drizzle");
-    const names = (await readdir(folder)).filter((name) => name.endsWith(".sql")).sort();
-    if (names.length > 0) {
-      return await Promise.all(
-        names.map(async (name) => ({ name, sql: await readFile(path.join(folder, name), "utf8") })),
-      );
-    }
-  } catch {
-    // Hosted runtime may not include the drizzle directory.
+  const folder = path.join(process.cwd(), "drizzle");
+  const names = await readdir(folder).catch((e) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
+  if (names) {
+    const files = await Promise.all(
+      names
+        .filter((n) => n.endsWith(".sql"))
+        .sort()
+        .map(async (name) => ({ name, sql: await readFile(path.join(folder, name), "utf8") })),
+    );
+    if (JSON.stringify(files) !== JSON.stringify(embeddedMigrations))
+      throw new Error("Migration files differ from embedded SQL");
   }
   return embeddedMigrations;
 }
@@ -158,18 +163,32 @@ async function drizzleJournalPresent() {
   }
 }
 
-async function drizzleMigrationCount(pool: pg.Pool) {
-  const tables = await pool.query<{ drizzle: string | null; pub: string | null }>(
-    "select to_regclass('drizzle.__drizzle_migrations') as drizzle, to_regclass('public.__drizzle_migrations') as pub",
-  );
-  const table = tables.rows[0]?.drizzle
-    ? "drizzle.__drizzle_migrations"
-    : tables.rows[0]?.pub
-      ? "public.__drizzle_migrations"
-      : null;
-  if (!table) return 0;
-  const count = await pool.query<{ count: string }>(`select count(*)::text as count from ${table}`);
-  return Number(count.rows[0]?.count ?? 0);
+export async function inspectHistory(pool: pg.Pool) {
+  const [state] = (
+    await pool.query(`select to_regclass('drizzle.__drizzle_migrations') as journal,
+ to_regclass('public.schema_migrations') as names, to_regclass('public.documents') as docs,
+ to_regclass('public.__drizzle_migrations') as legacy,
+ exists(select from information_schema.columns where table_schema='public' and table_name='documents' and column_name='session_id') as anonymous`)
+  ).rows;
+  const hashes = state.journal
+    ? (await pool.query("select hash from drizzle.__drizzle_migrations order by created_at")).rows
+    : [];
+  const names = state.names
+    ? (await pool.query("select name from schema_migrations order by name")).rows
+    : [];
+  if (
+    state.legacy ||
+    state.anonymous ||
+    (state.docs && Math.max(names.length, hashes.length) < 4) ||
+    hashes.some(
+      ({ hash }, i) =>
+        !embeddedMigrations[i] ||
+        hash !== createHash("sha256").update(embeddedMigrations[i].sql).digest("hex"),
+    ) ||
+    names.some(({ name }, i) => name !== embeddedMigrations[i]?.name)
+  )
+    throw new Error("Incompatible database history. Import into a new database.");
+  return { count: hashes.length, names: names.length };
 }
 
 async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
@@ -198,13 +217,14 @@ async function withMigrationLock(pool: pg.Pool, work: () => Promise<void>) {
 }
 
 async function applySqlFiles(pool: pg.Pool) {
+  const { count } = await inspectHistory(pool);
   await pool.query("create table if not exists schema_migrations (name text primary key)");
   const files = await migrationFiles();
   const done = new Set(
     (await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name),
   );
-  if (done.size === 0 && (await drizzleMigrationCount(pool)) >= files.length) {
-    for (const file of files) {
+  if (count) {
+    for (const file of files.slice(0, count)) {
       await pool.query("insert into schema_migrations (name) values ($1) on conflict do nothing", [
         file.name,
       ]);
@@ -235,7 +255,8 @@ async function migratePostgres(pool: pg.Pool) {
   await withMigrationLock(pool, async () => {
     const files = await migrationFiles();
     const journal = await drizzleJournalPresent();
-    const applied = (await drizzleMigrationCount(pool)) >= files.length;
+    const { count, names } = await inspectHistory(pool);
+    const applied = count >= files.length || names > count;
     if (!journal || applied) {
       await applySqlFiles(pool);
       return;
@@ -258,16 +279,13 @@ async function startEmbeddedDatabase() {
   await cleanupExpiredDemoUsersIfDue();
 }
 
-function productionPostgresRequired(configured: string) {
-  return process.env.NODE_ENV === "production" && configured.length > 0;
-}
-
 async function prepare() {
   const configured = process.env.DATABASE_URL?.trim() ?? "";
   if (configured) {
     const pool = new pg.Pool(postgresPoolConfig(configured));
     try {
       setPool(pool);
+      await inspectHistory(pool);
       if (!(await postgresHasVector())) throw new Error("postgres vector extension is unavailable");
       await migratePostgres(pool);
       globalState.documentAssistantEngine = "postgres";
@@ -284,8 +302,7 @@ async function prepare() {
     } catch (error) {
       clearPool();
       globalState.documentAssistantEngine = undefined;
-      if (productionPostgresRequired(configured)) throw error;
-      logger.error("postgres setup failed, switching to embedded database");
+      throw error;
     }
   }
   await startEmbeddedDatabase();
