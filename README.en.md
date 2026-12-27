@@ -1,6 +1,6 @@
 # Context · document chat with citations on scanned pages
 
-[Русский](README.md) · [36-second video](docs/context.mp4) · [Sample PDF](eval/demo/results.pdf) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
+[Русский](README.md) · [51-second video](docs/context.mp4) · [Gallery](docs/gallery.md) · [Technical case study](docs/portfolio.md) · [Storybook](#verify) · [Sample PDF](eval/demo/results.pdf) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
 
 **Where do I collect my lab results?** The only mention of room 214 is on the scanned second page of a fictional clinic handout. Click the citation in chat to see the sentence highlighted on the original page. On mobile, the source opens in a bottom sheet.
 
@@ -9,6 +9,8 @@
 ![The chat answer and its source on page two of the scanned PDF](docs/screenshots/chat-source-light.png)
 
 [Mobile](docs/screenshots/chat-source-mobile.png) · [Dark mode](docs/screenshots/chat-source-dark.png) · [Document library](docs/screenshots/documents-light.png) · [Usage](docs/screenshots/expenses-light.png)
+
+The video uses a placeholder key to display cloud profiles and the daily quota. The PDF upload, OCR, local search and citation run in **Демо** mode without an external model.
 
 **Evidence.** In a local evaluation, hybrid retrieval placed the expected passage in the top three for 90 of 94 answerable questions. It also returned candidates for 11 of 15 questions with no supporting fact. This is why the suite tests retrieval, answer support and abstention separately. [Evaluation data and methodology](eval/results.md)
 
@@ -23,7 +25,7 @@ bun run dev
 
 The interface and example corpus are in Russian.
 
-1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) and choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
+1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) then take the tour or select **Без тура** (skip). Choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
 2. Select **Где получить результаты анализов?** and click the citation. Verify **214** on page 2. Try the phone number question in a new chat. The documents contain no reception phone number.
 3. To reproduce the video, download the [handout](eval/demo/results.pdf) as `Выдача анализов.pdf`. Upload it under **Документы**. Once marked **Готов**, use **Спросить по файлу** in its menu. Ask the same question and check the file name on the citation. The bundled copy has a verified OCR cache. A new upload runs Tesseract again.
 
