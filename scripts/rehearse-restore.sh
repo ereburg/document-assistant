@@ -56,6 +56,10 @@ grep -q '20:00' "$work/answer"
 printf '# Test\nDocument persistence after backup and recovery.\n' > "$work/sample.md"
 id=$(curl -fsS -b "$work/session" -F "file=@$work/sample.md;type=text/markdown" "$origin/api/documents" | jq -er .id)
 verify() {
+  local applied
+  applied=$(compose "$1" exec -T db psql -XAt -U assistant -d assistant -c 'select name from schema_migrations order by name')
+  diff -u <(for file in drizzle/*.sql; do basename "$file"; done | LC_ALL=C sort) <(printf '%s\n' "$applied")
+  echo "Migration history OK ($1)"
   curl -fsS -b "$work/session" "$origin/api/documents" | jq -e --arg id "$id" 'any(.documents[]; .id == $id and .status == "ready")'
   compose "$1" exec -T app cat "/app/data/uploads/$id" | cmp - "$work/sample.md"
   curl -fsS -b "$work/session" "$origin/api/chats/rehearsal" | jq -e 'any(.messages[]; .role == "assistant")'
@@ -65,8 +69,21 @@ for i in {1..30}; do
   if curl -fsS -b "$work/session" "$origin/api/documents/$id" | jq -e '.document.status == "ready"' >/dev/null; then break; fi
   sleep 1
 done
+verify_scans() {
+  local scans scan
+  scans=$(compose "$1" exec -T db psql -XAt -U assistant -d assistant -c "
+    select d.id from documents d join ocr_pages o on o.document_id=d.id
+    where not d.is_demo_corpus and d.status='ready' and o.page=2 and o.layer::text like '%214%'
+    order by d.id")
+  test "$(printf '%s\n' "$scans" | wc -l)" -eq 2
+  while read -r scan; do
+    compose "$1" exec -T app cat "/app/data/uploads/$scan" | cmp - eval/demo/results.pdf
+  done <<< "$scans"
+  echo "Scans and OCR OK ($1)"
+}
 verify source
 echo "Clean start OK"
+compose source exec -T app node --input-type=module < scripts/acceptance-load.mjs
 backup(){
   BACKUP_DIR="$work/backups" BACKUP_KEEP=1 bash scripts/backup.sh -p "$name-source" --env-file "$work/env" -f docker-compose.yml -f "$work/test.yaml"
 }
@@ -77,6 +94,7 @@ test ! -e "$first"
 (cd "$snapshot" && shasum -a 256 -c SHA256SUMS)
 compose source up --wait --no-build app
 verify source
+verify_scans source
 compose source stop app
 compose recovery up --wait db
 # Require a writable SQL session on the final TCP listener before consuming the dump.
@@ -88,4 +106,5 @@ compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant
 compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$snapshot/files.tar"
 compose recovery up --wait --no-build app
 verify recovery
+verify_scans recovery
 echo "Restore OK"

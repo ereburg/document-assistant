@@ -56,33 +56,36 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("guest upload runs OCR and opens the citation in the uploaded scan", async ({ page }) => {
-  const buffer = await makeScan(page);
-  const api = page.request;
-  expect((await api.post("/api/auth/demo")).ok()).toBe(true);
-  const upload = await api.post("/api/documents", {
-    multipart: { file: { name: "guest.pdf", mimeType: "application/pdf", buffer } },
+for (const width of [390, 1280]) {
+  test("guest upload runs OCR and opens the citation in the uploaded scan " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const buffer = await makeScan(page);
+    const api = page.request;
+    expect((await api.post("/api/auth/demo")).ok()).toBe(true);
+    const upload = await api.post("/api/documents", {
+      multipart: { file: { name: "guest.pdf", mimeType: "application/pdf", buffer } },
+    });
+    expect(upload.ok()).toBe(true);
+    const { id } = await upload.json();
+    await expect
+      .poll(async () => (await (await api.get("/api/documents/" + id)).json()).document.status, {
+        timeout: 30000,
+      })
+      .toBe("ready");
+    await page.goto("/chat?document=" + id);
+    const input = page.getByRole("textbox", { name: "Вопрос по документам" });
+    await input.fill("До которого часа открыта запись?");
+    const answer = page.waitForResponse("**/api/chat");
+    await input.press("Enter");
+    expect(await (await answer).text()).toContain(id);
+    await page
+      .getByRole("button", { name: /Источник \[1\]/ })
+      .first()
+      .click();
+    await expect(page.locator(".ocr-layer mark").filter({ hasText: "20:00" }).first()).toBeInViewport();
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await expect(page).toHaveURL(/\/login/);
+    expect((await api.get("/api/documents/" + id)).status()).toBe(401);
   });
-  expect(upload.ok()).toBe(true);
-  const { id } = await upload.json();
-  await expect
-    .poll(async () => (await (await api.get("/api/documents/" + id)).json()).document.status, {
-      timeout: 30000,
-    })
-    .toBe("ready");
-  await page.goto("/chat?document=" + id);
-  const input = page.getByRole("textbox", { name: "Вопрос по документам" });
-  await input.fill("До которого часа открыта запись?");
-  const answer = page.waitForResponse("**/api/chat");
-  await input.press("Enter");
-  expect(await (await answer).text()).toContain(id);
-  await page
-    .getByRole("button", { name: /Источник \[1\]/ })
-    .first()
-    .click();
-  await expect(page.locator(".ocr-layer mark").filter({ hasText: "20:00" }).first()).toBeInViewport();
-  await page.goto("/profile");
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect((await api.get("/api/documents/" + id)).status()).toBe(401);
-});
+}
