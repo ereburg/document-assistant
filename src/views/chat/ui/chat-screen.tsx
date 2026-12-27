@@ -1,5 +1,6 @@
 "use client";
 
+import { makeTurn } from "@/entities/chat-message/model/request";
 import { useChat } from "@ai-sdk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
@@ -124,12 +125,11 @@ function ChatSession({
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
-        body: () => {
-          const profileId = readProviderId();
-          return {
-            profileId,
-            documentId: readDocumentScope() === "all" ? null : readDocumentScope(),
-          };
+        prepareSendMessagesRequest: ({ id, messages }) => {
+          const turn = makeTurn(id, messages, readProviderId());
+          const scope = readDocumentScope();
+          if (turn.turn.type === "question" && scope !== "all") turn.turn.documentIds = [scope];
+          return { body: turn };
         },
       }),
     [],

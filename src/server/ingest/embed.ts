@@ -115,20 +115,20 @@ function platformProvider(): EmbeddingProvider {
   const modelId = embeddingModelId();
   return {
     id: "platform-embed",
-    model: "platform-embed",
+    model: modelId,
     async embedDocuments(texts) {
-      if (texts.length === 0) return { embeddings: [], tokens: 0, model: "platform-embed", degraded: false };
+      if (texts.length === 0) return { embeddings: [], tokens: 0, model: modelId, degraded: false };
       try {
         const result = await openRouterEmbeddings(texts, modelId);
         assertDimensions(result.embeddings);
         return {
           embeddings: result.embeddings,
           tokens: result.tokens,
-          model: "platform-embed",
+          model: modelId,
           degraded: false,
         };
       } catch {
-        return { embeddings: texts.map(() => null), tokens: 0, model: "platform-embed", degraded: true };
+        return { embeddings: texts.map(() => null), tokens: 0, model: modelId, degraded: true };
       }
     },
     async embedQuery(text) {

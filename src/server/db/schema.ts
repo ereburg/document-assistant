@@ -15,6 +15,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import type { ChatUIMessage } from "@/entities/chat-message/model/types";
 import { user } from "./auth-schema";
 import { EMBEDDING_DIMENSIONS } from "./constants";
 
@@ -122,11 +123,11 @@ export const messages = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
-    parts: jsonb("parts").notNull(),
+    parts: jsonb("parts").$type<ChatUIMessage["parts"]>().notNull(),
     position: integer("position"),
     clientId: text("client_id"),
-    metadata: jsonb("metadata"),
-    citedRanks: jsonb("cited_ranks").notNull().default([]),
+    metadata: jsonb("metadata").$type<NonNullable<ChatUIMessage["metadata"]>>(),
+    citedRanks: jsonb("cited_ranks").$type<number[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

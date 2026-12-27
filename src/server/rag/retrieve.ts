@@ -40,9 +40,11 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(userId: string, documentId?: string | null) {
+function readyFilter(userId: string, documentId?: string | string[] | null) {
   const owner = and(visibleDocumentsFilter(userId), eq(documents.status, "ready"));
-  return documentId ? and(owner, eq(documents.id, documentId)) : owner;
+  return documentId
+    ? and(owner, inArray(documents.id, Array.isArray(documentId) ? documentId : [documentId]))
+    : owner;
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -62,7 +64,7 @@ function toSource(hit: Hit, index: number): CitationSource {
 async function textSearch(
   userId: string,
   question: string,
-  documentId: string | null | undefined,
+  documentId: string | string[] | null | undefined,
   limit: number,
 ) {
   const tokens = tokenize(question).slice(0, 12);
@@ -97,7 +99,7 @@ export async function retrieve(
   question: string,
   userId: string,
   mode: RetrieveMode = "hybrid",
-  documentId?: string | null,
+  documentId?: string | string[] | null,
 ): Promise<RetrievalResult> {
   const env = getEnv();
   const embedder = getEmbeddingProvider();
@@ -127,6 +129,7 @@ export async function retrieve(
         and(
           readyFilter(userId, documentId),
           isNotNull(chunks.embedding),
+          eq(chunks.embeddingModel, embedder.model),
           gt(similarity, env.RETRIEVAL_MIN_SIMILARITY),
         ),
       )
@@ -166,7 +169,7 @@ export async function retrieve(
   };
 }
 
-async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | null) {
+async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | string[] | null) {
   if (chunkIds.length === 0) return [] as CitationSource[];
   const db = getDb();
   const rows = await db
@@ -190,7 +193,7 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
   });
 }
 
-async function overviewSources(userId: string, documentId?: string | null) {
+async function overviewSources(userId: string, documentId?: string | string[] | null) {
   const db = getDb();
   const rows = await db
     .select({
@@ -221,7 +224,7 @@ async function overviewSources(userId: string, documentId?: string | null) {
 export async function retrieveForChat(
   messages: UIMessage[],
   userId: string,
-  documentId?: string | null,
+  documentId?: string | string[] | null,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";
   if (isOverviewQuestion(latest)) {

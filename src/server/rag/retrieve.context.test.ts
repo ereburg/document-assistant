@@ -171,3 +171,30 @@ describe("contextual and overview retrieval", () => {
     );
   });
 });
+
+it("restricts multi-document queries and restores citations after competing turns", async () => {
+  const rows = await getDb().select().from(documents).where(eq(documents.isDemoCorpus, true));
+  const ids = rows.slice(0, 2).map((d) => d.id);
+  const hits = await retrieveForChat([userMessage("m", "А что там есть?")], "demo", ids);
+  expect(hits.sources.length).toBe(2);
+  expect(hits.sources.every((s) => ids.includes(s.documentId))).toBe(true);
+  const { loadChat, persistChat } = await import("./persist");
+  const externalId = crypto.randomUUID();
+  const input = {
+    externalId,
+    userId: "demo",
+    title: "Test",
+    previousId: null,
+    history: [
+      { role: "user" as const, id: "q", parts: [{ type: "text" as const, text: "Что?" }] },
+      { role: "assistant" as const, id: "a", parts: [{ type: "text" as const, text: "Ответ [1]" }] },
+    ],
+    sources: hits.sources,
+  };
+  await persistChat(input);
+  await expect(persistChat(input)).rejects.toThrow();
+  expect(await loadChat("other", externalId)).toBeNull();
+  const stored = await loadChat("demo", externalId);
+  expect(stored?.messages.map((m) => m.id)).toEqual(["q", "a"]);
+  expect(stored?.messages[1].parts.at(-1)).toMatchObject({ type: "data-citations", data: [hits.sources[0]] });
+});

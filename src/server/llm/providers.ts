@@ -52,6 +52,24 @@ function demoModel(): ChatModel {
   };
 }
 
+function localQwen() {
+  const env = getEnv();
+  if (
+    process.env.CONTEXT_LOCAL_QWEN !== "1" ||
+    process.env.CURSOR_APP_ID ||
+    process.env.VERCEL ||
+    env.OPENAI_COMPATIBLE_BASE_URL !== "http://127.0.0.1:8000/v1"
+  )
+    return null;
+  return {
+    id: "local-qwen",
+    label: "Qwen · локально",
+    configured: true,
+    isFree: true,
+    supportsTools: false,
+    supportsUsage: true,
+  };
+}
 export async function listChatProfiles(userId: string, isDemo = false): Promise<ProfileInfo[]> {
   const profiles = listPlatformProfiles();
   const { listByokSettings } = await import("@/server/byok/store");
@@ -66,6 +84,8 @@ export async function listChatProfiles(userId: string, isDemo = false): Promise<
       supportsTools: true,
       supportsUsage: true,
     }));
+  const qwen = localQwen();
+  if (qwen) extras.push(qwen);
   const ollama = Boolean(configuredOllamaBaseUrl());
   return [
     ...profiles,
@@ -232,6 +252,29 @@ export async function resolveChatModel(
   }
   const byok = parseByokProfile(ask);
   if (byok) return byokModel(userId, byok as ByokProviderId, isDemo);
+  if (ask === "local-qwen" && localQwen()) {
+    const provider = createOpenAICompatible({
+      name: "local-qwen",
+      baseURL: "http://127.0.0.1:8000/v1",
+      apiKey: "local",
+      fetch: (url, init) =>
+        fetch(url, {
+          ...init,
+          redirect: "error",
+          signal: AbortSignal.any([AbortSignal.timeout(90000), ...(init?.signal ? [init.signal] : [])]),
+        }),
+    });
+    return {
+      profileId: ask,
+      profileLabel: "Qwen · локально",
+      providerId: ask,
+      modelId: env.OPENAI_COMPATIBLE_MODEL,
+      isFree: true,
+      model: provider.languageModel(env.OPENAI_COMPATIBLE_MODEL),
+      supportsTools: false,
+      supportsUsage: true,
+    };
+  }
   if (ask === "ollama") return ollamaModel(env);
   throw new Error("unknown_profile");
 }

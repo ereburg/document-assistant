@@ -23,7 +23,9 @@ import { assertWithinDailyLimit, DailyLimitError, recordUsage } from "@/server/l
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isSuspicious } from "@/server/rag/guard";
-import { persistChat } from "@/server/rag/persist";
+import { turnSchema } from "@/entities/chat-message/model/contracts";
+import { applyTurn } from "@/server/rag/turn";
+import { ChatConflict, loadChat, persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
 import { chatTooLarge, questionTooLong } from "@/server/rag/limits";
 import { latestUserText } from "@/server/rag/question";
@@ -48,6 +50,8 @@ export const POST = withApiUser(async (request, user) => {
 
   let payload: {
     id?: unknown;
+    turn?: unknown;
+    previousId?: unknown;
     messages?: UIMessage[];
     profileId?: unknown;
     provider?: unknown;
@@ -63,23 +67,49 @@ export const POST = withApiUser(async (request, user) => {
     return jsonError(400, "bad_request", "Некорректный запрос");
   }
   if (
+    !payload ||
     typeof payload.id !== "string" ||
-    payload.id.length === 0 ||
+    !payload.id ||
     payload.id.length > 200 ||
-    !Array.isArray(payload.messages)
-  ) {
+    payload.credentials !== undefined
+  )
     return jsonError(400, "bad_request", "Некорректный запрос");
-  }
-  if (payload.credentials !== undefined) {
-    return jsonError(400, "bad_request", "Ключи передаются только через настройки аккаунта.");
+  const externalId = payload.id;
+  // Earlier clients can start a chat with one plain question only.
+  const initial = payload.messages?.length === 1 ? payload.messages[0] : null;
+  const parsed = turnSchema.safeParse(
+    payload.turn
+      ? payload
+      : initial?.role === "user" && initial.parts?.length === 1 && initial.parts[0]?.type === "text"
+        ? {
+            id: externalId,
+            previousId: null,
+            turn: {
+              type: "question",
+              id: initial.id ?? crypto.randomUUID(),
+              text: initial.parts[0].text,
+              documentIds: payload.documentId ? [payload.documentId] : undefined,
+            },
+          }
+        : null,
+  );
+  if (!parsed.success) return jsonError(400, "bad_request", "Некорректный запрос");
+  const { previousId, turn } = parsed.data;
+  const stored = await loadChat(user.id, externalId);
+  if (previousId && !stored) return jsonError(409, "conflict", "Обновите диалог");
+  try {
+    payload.messages = applyTurn(stored?.messages ?? [], parsed.data);
+  } catch (error) {
+    if (error instanceof ChatConflict)
+      return jsonError(409, "conflict", "Диалог изменился. Обновите страницу.");
+    throw error;
   }
   const history = chatTooLarge(payload.messages);
   if (history) return jsonError(400, "bad_request", history);
   const documentId =
-    typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success
-      ? payload.documentId
-      : null;
-
+    turn.type === "question"
+      ? turn.documentIds
+      : stored?.messages.findLast((m) => m.role === "user")?.metadata?.documentIds;
   const question = latestUserText(payload.messages);
   if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
   const longQuestion = questionTooLong(question);
@@ -198,9 +228,10 @@ export const POST = withApiUser(async (request, user) => {
                 contact: z.string().min(3).describe("Телефон или почта"),
                 summary: z.string().min(1).describe("Суть запроса"),
               }),
-              execute: async (input) =>
+              execute: async (input, { toolCallId }) =>
                 deliverLead({
                   ...input,
+                  operationKey: JSON.stringify([userId, externalId, toolCallId]),
                   userId,
                   externalChatId: payload.id as string,
                   requestId,
@@ -257,6 +288,7 @@ export const POST = withApiUser(async (request, user) => {
       const wasAborted = Boolean(isAborted) || aborted || request.signal.aborted;
       try {
         const assistant = [...finalMessages].reverse().find((message) => message.role === "assistant");
+        if (wasAborted && assistant) assistant.metadata = { ...assistant.metadata, aborted: true };
         const inputTokens = assistant?.metadata?.inputTokens ?? 0;
         const outputTokens = assistant?.metadata?.outputTokens ?? 0;
         if (modelForLog && (inputTokens > 0 || outputTokens > 0 || wasAborted)) {
@@ -275,6 +307,7 @@ export const POST = withApiUser(async (request, user) => {
           externalId: payload.id as string,
           userId,
           title: question,
+          previousId,
           history: finalMessages,
           sources,
         });

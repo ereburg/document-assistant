@@ -11,6 +11,7 @@ import { signLeadBody } from "./lead-signature";
 
 export async function deliverLead(input: {
   userId: string;
+  operationKey: string;
   externalChatId: string;
   requestId: string;
   name: string;
@@ -24,6 +25,20 @@ export async function deliverLead(input: {
     .from(chats)
     .where(and(eq(chats.userId, input.userId), eq(chats.externalId, input.externalChatId)));
 
+  const [receipt] = await db
+    .insert(leads)
+    .values({
+      userId: input.userId,
+      chatId: chat?.id,
+      name: input.name,
+      contact: input.contact,
+      summary: input.summary,
+      webhookStatus: "pending",
+      operationKey: input.operationKey,
+    })
+    .onConflictDoNothing()
+    .returning({ id: leads.id });
+  if (!receipt) return { webhookStatus: "duplicate" };
   let webhookStatus = "stored";
   const webhookUrl = env.LEAD_WEBHOOK_URL;
   if (webhookUrl) {
@@ -36,6 +51,7 @@ export async function deliverLead(input: {
       });
       const response = await fetch(webhookUrl, {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         headers: { "content-type": "application/json", "x-lead-signature": signLeadBody(body) },
         body,
       });
@@ -46,14 +62,7 @@ export async function deliverLead(input: {
     }
   }
 
-  await db.insert(leads).values({
-    userId: input.userId,
-    chatId: chat?.id,
-    name: input.name,
-    contact: input.contact,
-    summary: input.summary,
-    webhookStatus,
-  });
+  await db.update(leads).set({ webhookStatus }).where(eq(leads.id, receipt.id));
   await recordUsage({
     userId: input.userId,
     kind: "tool",
