@@ -38,6 +38,11 @@ export function resetDatabaseBootstrapForTests() {
 // Not a credential. PGlite does not authenticate, and this URL is never dialed.
 const PLACEHOLDER_URL = "postgres://embedded@127.0.0.1:1/assistant";
 
+export function hasExternalDatabase() {
+  const url = process.env.DATABASE_URL?.trim();
+  return Boolean(url && url !== PLACEHOLDER_URL);
+}
+
 function withTimeout<T>(work: Promise<T>, ms: number) {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout")), ms);
@@ -281,7 +286,7 @@ async function startEmbeddedDatabase() {
 
 async function prepare() {
   const configured = process.env.DATABASE_URL?.trim() ?? "";
-  if (configured) {
+  if (hasExternalDatabase()) {
     const pool = new pg.Pool(postgresPoolConfig(configured));
     try {
       setPool(pool);

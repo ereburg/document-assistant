@@ -49,6 +49,7 @@ jobs:
           } > .env
           docker compose up --wait --build db app
           curl -fsS http://localhost:3000/api/health | jq -e '.ok and .vector and .engine == "postgres"'
+          curl -fsS --retry 5 --retry-delay 2 http://localhost:3000/api/ready | jq -e '.ok and .demo == "ready"'
           curl -fsS http://localhost:3000/pdfjs/pdf.worker.min.mjs -o /dev/null
           curl -fsS -X POST -H 'Origin: http://localhost:3000' -c "$RUNNER_TEMP/session" http://localhost:3000/api/auth/demo -o /dev/null
           printf '# Test\nDocument persistence after container replacement.\n' > "$RUNNER_TEMP/sample.md"
