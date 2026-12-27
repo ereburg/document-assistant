@@ -141,112 +141,87 @@ export async function recordUsage(
 
 export type { UsageBreakdown };
 
-function periodWhere(userId: string, days: number) {
-  const offset = days - 1;
-  return sql`user_id = ${userId} and (created_at at time zone 'Europe/Moscow')::date >= ((now() at time zone 'Europe/Moscow')::date - ${offset}::int)`;
+type Report = UsageSummary & { todayBreakdown: Pick<UsageSummary, "byKind" | "byProvider"> };
+
+function add(target: Map<string, UsageBreakdown>, key: string, values: Omit<UsageBreakdown, "key">) {
+  const row = target.get(key) ?? { key, costRub: 0, requests: 0, tokens: 0 };
+  row.costRub += values.costRub;
+  row.requests += values.requests;
+  row.tokens += values.tokens;
+  target.set(key, row);
+}
+function sorted(map: Map<string, UsageBreakdown>) {
+  return [...map.values()].sort((a, b) => b.costRub - a.costRub || a.key.localeCompare(b.key));
 }
 
-export async function usageSummary(
-  userId: string,
-  days: 1 | 7 | 30 = 7,
-  allTime = false,
-): Promise<UsageSummary> {
-  const env = getEnv();
-  const db = getDb();
-  const today = await spendRub(userId, "today");
-  const total = await spendRub(userId, "all");
-  const period = allTime ? sql`user_id = ${userId}` : periodWhere(userId, days);
-  const byProvider = rowsOf(
-    await db.execute(sql`
-      select provider as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests,
-             coalesce(sum(input_tokens + output_tokens), 0)::int as tokens
+export async function usageSummary(userId: string, days: 1 | 7 | 30 = 7, allTime = false): Promise<Report> {
+  // Retain day granularity only within the chart window. Earlier rows still
+  // contribute to lifetime totals, without transferring every historical day.
+  const todayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const byDay: UsageDay[] = Array.from({ length: days }, (_, index) => {
+    const date = new Date(todayKey + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + index - days + 1);
+    return { day: date.toISOString().slice(0, 10), costRub: 0, requests: 0, tokens: 0 };
+  });
+  const first = byDay[0].day + "T00:00:00+03:00";
+  const rows = rowsOf(
+    await getDb().execute(sql`
+      select provider, kind,
+             case when created_at >= ${first}::timestamptz
+               then to_char(created_at at time zone 'Europe/Moscow', 'YYYY-MM-DD')
+             end as day,
+             sum(cost_rub) as cost, count(*) as requests, sum(input_tokens + output_tokens) as tokens
       from usage_logs
-      where ${period}
-      group by provider
-      order by cost desc
-    `),
+      where user_id = ${userId}
+      group by 1, 2, 3`),
   );
-  const byKind = rowsOf(
-    await db.execute(sql`
-      select kind as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests,
-             coalesce(sum(input_tokens + output_tokens), 0)::int as tokens
-      from usage_logs
-      where ${period}
-      group by kind
-      order by cost desc
-    `),
-  );
-  const byDayRows = rowsOf(
-    await db.execute(sql`
-      select to_char((created_at at time zone 'Europe/Moscow')::date, 'YYYY-MM-DD') as day,
-             coalesce(sum(cost_rub), 0)::float8 as cost,
-             count(*)::int as requests,
-             coalesce(sum(input_tokens + output_tokens), 0)::int as tokens
-      from usage_logs
-      where ${period}
-      group by 1
-      order by 1
-    `),
-  );
-  const byDay = fillDays(days, byDayRows.map(mapDay));
-  const periodCost = byDay.reduce((sum, day) => sum + day.costRub, 0);
-  const periodRequests = byDay.reduce((sum, day) => sum + day.requests, 0);
+  const providers = new Map<string, UsageBreakdown>(),
+    kinds = new Map<string, UsageBreakdown>();
+  const todayProviders = new Map<string, UsageBreakdown>(),
+    todayKinds = new Map<string, UsageBreakdown>();
+  const chart = new Map(byDay.map((day) => [day.day, day]));
+  let total = 0,
+    platformToday = 0;
+  for (const row of rows) {
+    const values = { costRub: Number(row.cost), requests: Number(row.requests), tokens: Number(row.tokens) };
+    total += values.costRub;
+    const day = chart.get(String(row.day));
+    if (!allTime && !day) continue;
+    const provider = publicUsageKey(String(row.provider));
+    const kind = String(row.kind);
+    add(providers, provider, values);
+    add(kinds, kind, values);
+    if (!day) continue;
+    day.costRub += values.costRub;
+    day.requests += values.requests;
+    day.tokens += values.tokens;
+    if (day.day === todayKey) {
+      if (row.provider === "openai-compatible") platformToday += values.costRub;
+      add(todayProviders, provider, values);
+      add(todayKinds, kind, values);
+    }
+  }
   return {
-    today,
-    platformToday: await platformToday(userId),
+    today: byDay[days - 1].costRub,
     total,
-    limit: env.DAILY_LIMIT_RUB,
+    platformToday,
     days,
-    periodCost,
-    periodRequests,
-    byProvider: byProvider.map(mapBreakdown).map((row) => ({ ...row, key: publicUsageKey(row.key) })),
-    byKind: byKind.map(mapBreakdown),
+    limit: getEnv().DAILY_LIMIT_RUB,
+    periodCost: byDay.reduce((sum, d) => sum + d.costRub, 0),
+    periodRequests: byDay.reduce((sum, d) => sum + d.requests, 0),
     byDay,
+    byProvider: sorted(providers),
+    byKind: sorted(kinds),
+    todayBreakdown: { byProvider: sorted(todayProviders), byKind: sorted(todayKinds) },
   };
 }
 
 function publicUsageKey(key: string) {
   if (/openrouter|nvidia|google\/|z-ai\/|gemma-|nemotron|glm-|https?:\/\//i.test(key)) return "platform";
   return key;
-}
-
-function mapBreakdown(row: Record<string, unknown>): UsageBreakdown {
-  return {
-    key: String(row.key),
-    costRub: Number(row.cost ?? 0),
-    requests: Number(row.requests ?? 0),
-    tokens: Number(row.tokens ?? 0),
-  };
-}
-
-function mapDay(row: Record<string, unknown>): UsageDay {
-  return {
-    day: String(row.day),
-    costRub: Number(row.cost ?? 0),
-    requests: Number(row.requests ?? 0),
-    tokens: Number(row.tokens ?? 0),
-  };
-}
-
-function fillDays(days: number, rows: UsageDay[]) {
-  const byDay = new Map(rows.map((row) => [row.day, row]));
-  const filled: UsageDay[] = [];
-  const today = moscowToday();
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const date = new Date(today);
-    date.setUTCDate(date.getUTCDate() - offset);
-    const key = date.toISOString().slice(0, 10);
-    filled.push(byDay.get(key) ?? { day: key, costRub: 0, requests: 0, tokens: 0 });
-  }
-  return filled;
-}
-
-function moscowToday() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Moscow",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  return new Date(`${parts}T00:00:00.000Z`);
 }
