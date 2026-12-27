@@ -27,8 +27,8 @@ import {
   fileInfo,
   formatSize,
 } from "@/entities/document";
-import { Button } from "@/shared/ui/context/button";
-import { Input } from "@/shared/ui/context/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
 import { DocumentProgress, DocumentStatus } from "@/features/document-controls/ui/document-status";
 

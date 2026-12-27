@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { Ellipsis, FileText, MessageSquare, Trash2 } from "lucide-react";
 import type { DocumentState } from "@/entities/document";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 export function DocumentActions({
   row,

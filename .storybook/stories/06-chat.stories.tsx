@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { ChatMessage } from "@/widgets/conversation/ui/chat-message";
 import { Examples, Welcome } from "@/widgets/conversation/ui/welcome";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import type { Selection } from "@/widgets/conversation/ui/source-panel";
 import { NO_ANSWER, type ChatUIMessage, type CitationSource } from "@/entities/chat-message";
 

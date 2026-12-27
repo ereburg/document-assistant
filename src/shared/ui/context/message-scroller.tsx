@@ -7,10 +7,10 @@ import {
   useMessageScrollerScrollable,
   useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller";
-import { cn } from "@/shared/lib/context-utils";
+import { cn } from "@/shared/lib/cn";
 import { ArrowDownIcon } from "lucide-react";
 
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 function MessageScrollerProvider(props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>) {
   return <MessageScrollerPrimitive.Provider {...props} />;

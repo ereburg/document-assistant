@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
-import { Button } from "@/shared/ui/context/button";
-import { Input } from "@/shared/ui/context/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Mark } from "@/shared/ui/context/brand";
 export default { title: "Доступность/Проверки" } satisfies Meta;

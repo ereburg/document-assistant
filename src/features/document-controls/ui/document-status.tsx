@@ -2,8 +2,8 @@ import { useState } from "react";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { documentLabels, type DocumentState } from "@/entities/document";
 import { percent } from "@/shared/lib/percent";
-import { Button } from "@/shared/ui/context/button";
-import { Spinner } from "@/shared/ui/context/spinner";
+import { Button } from "@/shared/ui/button";
+import { Spinner } from "@/shared/ui/spinner";
 import { Progress } from "@/shared/ui/progress";
 
 export function DocumentStatus({

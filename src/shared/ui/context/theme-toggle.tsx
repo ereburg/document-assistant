@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 const themeEvent = "da-theme";
 

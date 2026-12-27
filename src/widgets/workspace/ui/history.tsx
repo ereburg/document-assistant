@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, MessageSquare, Pencil, Search, Trash2, X } from "lucide-react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import Link from "next/link";
 import { useResource } from "@/shared/lib/use-resource";
 import { useHistory } from "../model/use-history";

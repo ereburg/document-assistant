@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Folders, X } from "lucide-react";
 import { documentLabel, documentList, documentKeys } from "@/entities/document";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 

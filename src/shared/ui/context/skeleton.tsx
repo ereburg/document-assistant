@@ -1,4 +1,4 @@
-import { cn } from "@/shared/lib/context-utils";
+import { cn } from "@/shared/lib/cn";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (

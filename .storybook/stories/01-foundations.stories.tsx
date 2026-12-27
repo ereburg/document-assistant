@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Mark } from "@/shared/ui/context/brand";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 export default { title: "Основы/Контекст" } satisfies Meta;
 type Story = StoryObj;

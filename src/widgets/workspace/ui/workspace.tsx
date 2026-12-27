@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import type { ChatSummary } from "@/entities/chat";
 import { Mark } from "@/shared/ui/context/brand";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { ThemeToggle } from "@/shared/ui/context/theme-toggle";
 import { rememberConversation } from "@/widgets/workspace/ui/conversation";
 import { HistoryDialog } from "@/widgets/workspace/ui/history";

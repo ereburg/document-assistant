@@ -15,7 +15,7 @@ import {
 import { useResource } from "@/shared/lib/use-resource";
 import { documentLabel, documentDetail, sentenceRange, documentKeys } from "@/entities/document";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import type { CitationSource } from "@/entities/chat-message";
 import { matchingPassage } from "@/entities/chat-message";
 

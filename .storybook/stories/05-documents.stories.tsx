@@ -8,7 +8,7 @@ import {
   finishUpload,
   setUploadProgress,
 } from "@/features/upload-document/model/upload-session";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import type { DocumentState } from "@/entities/document";
 
 const file: DocumentState = {

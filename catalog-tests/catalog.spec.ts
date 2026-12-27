@@ -142,3 +142,23 @@ test("overview opens first and links to all sections", async ({ page }) => {
   expect(links).toHaveLength(4);
   for (const id of links) expect(entries[id!]?.type).toBe("story");
 });
+
+test("shared controls retain focus and loading cues without motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    await open(page, find("Busy"), theme);
+    await expect(page.getByRole("button")).toBeDisabled();
+    const spinner = page.getByRole("status", { name: "Загрузка" });
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveCSS("animation-name", "none");
+    await open(page, find("Keyboard"), theme);
+    const input = page.getByRole("textbox");
+    await input.focus();
+    await expect(input).toHaveCSS("outline-style", "solid");
+    await input.fill("Тест");
+    const ring = await input.evaluate((el) => getComputedStyle(el).outlineColor);
+    await input.press("Tab");
+    await expect(page.getByRole("button")).toHaveCSS("outline-style", "solid");
+    await expect(page.getByRole("button")).toHaveCSS("outline-color", ring);
+  }
+});

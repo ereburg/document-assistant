@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { Files } from "lucide-react";
-import { Empty, EmptyHeader, EmptyTitle, EmptyMedia, EmptyDescription } from "@/shared/ui/context/empty";
+import { Empty, EmptyHeader, EmptyTitle, EmptyMedia, EmptyDescription } from "@/shared/ui/empty";
 import { Skeleton } from "@/shared/ui/context/skeleton";
-import { Spinner } from "@/shared/ui/context/spinner";
+import { Spinner } from "@/shared/ui/spinner";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { DocumentStatus } from "@/features/document-controls/ui/document-status";
 export default { title: "Состояния/Библиотека" } satisfies Meta;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/shared/ui/context/alert";
 import { Toaster, createToastManager } from "@/shared/ui/toast";
 import { CircleAlert, Info } from "lucide-react";

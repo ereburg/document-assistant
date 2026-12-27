@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { Button } from "@/shared/ui/context/button";
-import { Spinner } from "@/shared/ui/context/spinner";
+import { Button } from "@/shared/ui/button";
+import { Spinner } from "@/shared/ui/spinner";
 import { Upload } from "lucide-react";
 
 const meta = {
