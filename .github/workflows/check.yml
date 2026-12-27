@@ -41,6 +41,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check public demo with external credentials disabled
+        run: TEST_PUBLIC_DEMO=1 bun run test:e2e --workers=1
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15

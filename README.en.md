@@ -29,7 +29,13 @@ The interface and example corpus are in Russian.
 
 Demo accounts expire after 24 hours. Use a regular account for work you want to keep. The default development database is PGlite in `.pglite`.
 
-### Features available on a demo server without external keys
+### Public demo mode
+
+The default is a full installation. Set `DEMO_MODE=true` in `.env.local` or the Compose `.env` and restart the app for guest-only access. Visitors have 24 hours to try uploads, OCR, local search, history and citations. Use sample documents. Existing provider credentials do not enable external services by themselves.
+
+Set individual switches to `true` to allow email login (`DEMO_ALLOW_EMAIL_LOGIN`), email registration including login (`DEMO_ALLOW_REGISTRATION`), configured social providers (`DEMO_ALLOW_OAUTH`), personal keys for regular accounts (`DEMO_ALLOW_PERSONAL_KEYS`) or the shared server key (`DEMO_ALLOW_OPENROUTER`). OAuth can create an account on first login. Public mode always uses local embeddings. Test with `TEST_PUBLIC_DEMO=1 bun run test:e2e --workers=1`.
+
+### Full installation without external keys
 
 Demo access, email registration, uploads, OCR, local search and citations work without external keys. Auto uses local search. Replay the tour from the demo badge or Profile.
 
