@@ -5,7 +5,7 @@ import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
 import { readUpload } from "@/server/ingest/storage";
-export const GET = withApiUser(async (request, user, context: { params: Promise<{ id: string }> }) => {
+export const GET = withApiUser(async (_request, user, context: { params: Promise<{ id: string }> }) => {
   const id = z
     .string()
     .uuid()
