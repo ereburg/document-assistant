@@ -1,6 +1,6 @@
 # Деплой
 
-Локально приложение стартует без ключей и без отдельного Postgres: `npm install && npm run dev`. Ниже варианты, если нужна своя машина или облако.
+Локально приложение стартует без ключей и без отдельного Postgres: `bun install --frozen-lockfile && bun run dev`. Ниже варианты, если нужна своя машина или облако.
 
 ## Docker Compose
 
@@ -26,7 +26,7 @@ docker compose --profile ollama up --build
 Повторная индексация демо-корпуса, если файлы уже «готовы», ничего не переписывает:
 
 ```bash
-docker compose exec app npm run seed
+docker compose exec app bun run seed
 ```
 
 ## Свой Postgres и Vercel + Neon
@@ -40,7 +40,7 @@ create extension if not exists vector;
 Бесплатный тариф Neon это умеет. Дальше:
 
 1. Создайте проект Neon, скопируйте строку подключения.
-2. Импортируйте репозиторий в Vercel. Framework: Next.js. Команда сборки: `npm run build`.
+2. Импортируйте репозиторий в Vercel. Framework: Next.js. Команда сборки: `bun run build`.
 3. Переменные окружения: `DATABASE_URL` (строка Neon), `EMBEDDING_PROVIDER=local`, при желании ключи LLM из `.env.example`. В production задайте `BETTER_AUTH_SECRET`. `EMBEDDING_DIMENSIONS` оставьте 256.
 4. Задеплойте. При первом запуске сервер применит миграции и проиндексирует `eval/docs`.
 5. Откройте выданный URL. В шапке чата должно быть «Демо», в документах пять файлов клиники «Северная».

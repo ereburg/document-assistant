@@ -58,7 +58,9 @@ test("accepts a 5 MB PDF and rejects oversized or unsupported uploads over HTTP"
     },
   });
   expect(tooBig.status()).toBe(413);
-  expect(await tooBig.json()).toMatchObject({ error: { message: "Файл больше 10 МБ. Выберите документ до 10 МБ." } });
+  expect(await tooBig.json()).toMatchObject({
+    error: { message: "Файл больше 10 МБ. Выберите документ до 10 МБ." },
+  });
 
   const unsupported = await request.post("/api/documents", {
     multipart: {
@@ -70,7 +72,9 @@ test("accepts a 5 MB PDF and rejects oversized or unsupported uploads over HTTP"
     },
   });
   expect(unsupported.status()).toBe(415);
-  expect(await unsupported.json()).toMatchObject({ error: { message: "Нужен PDF, DOCX или Markdown до 10 МБ" } });
+  expect(await unsupported.json()).toMatchObject({
+    error: { message: "Нужен PDF, DOCX или Markdown до 10 МБ" },
+  });
 });
 
 async function holdDocumentUpload(page: import("@playwright/test").Page) {
@@ -162,7 +166,9 @@ test("shows chat attach loading and clears it after an upload error", async ({ p
 
   await loginAsDemo(page);
   await page.goto("/chat");
-  await page.locator("[aria-label='Прикрепить файл'] input[type='file']").setInputFiles(path.join(fixtures, "small.pdf"));
+  await page
+    .locator("[aria-label='Прикрепить файл'] input[type='file']")
+    .setInputFiles(path.join(fixtures, "small.pdf"));
 
   const status = page.getByRole("status", { name: "Загрузка файла" }).first();
   await expect(status).toBeVisible();

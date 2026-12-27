@@ -38,26 +38,25 @@ test.describe("interactive cursors", () => {
     expect(["w-resize", "e-resize"]).toContain(railCursor);
 
     await page.getByRole("button", { name: "Модель" }).click();
-    await expectPointer(page.getByRole("menuitemradio", { name: /Авто/ }));
     await expectPointer(page.getByRole("menuitemradio", { name: /Демо/ }));
-    await expectCursor(page.getByRole("menuitemradio", { name: /YandexGPT/ }), "not-allowed");
+    await expectCursor(page.getByRole("menuitemradio", { name: /Умный/ }), "not-allowed");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
 
     await page.getByRole("button", { name: "Настройки моделей" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await expectPointer(page.getByRole("tab", { name: "Демо" }));
-    await expectPointer(page.getByRole("tab", { name: "OpenAI-compatible" }));
-    await expectPointer(page.getByRole("button", { name: "Закрыть" }));
-    await expectPointer(page.getByRole("button", { name: "Сохранить" }));
-    await expectPointer(page.getByRole("button", { name: "Проверить подключение" }));
-
-    await page.getByRole("tab", { name: "OpenAI-compatible" }).click();
-    await expectCursor(page.getByLabel("Ключ"), "text");
-    await expectPointer(page.getByRole("combobox", { name: "Официальный адрес" }));
-    await page.getByRole("combobox", { name: "Официальный адрес" }).click();
-    await expectPointer(page.getByRole("option", { name: "OpenRouter" }));
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    for (const name of ["OpenRouter", "OpenAI", "YandexGPT", "GigaChat"]) {
+      await expectPointer(dialog.getByRole("tab", { name }));
+    }
+    await expectPointer(dialog.getByRole("button", { name: "Сохранить" }));
+    await expectPointer(dialog.getByRole("button", { name: "Проверить" }));
+    await expectCursor(dialog.getByRole("button", { name: "Удалить" }), "not-allowed");
+    await dialog.getByRole("tab", { name: "YandexGPT" }).click();
+    await expectCursor(dialog.getByLabel("Новый ключ"), "text");
+    await expectCursor(dialog.getByLabel("Каталог"), "text");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
   });
 
   test("documents and expenses controls use pointer and text cursors", async ({ page }) => {
