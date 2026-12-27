@@ -1,1 +1,1 @@
-export { ChatScreen as ChatPage } from "./ui/chat-screen";
+export { ChatPanel as ChatPage } from "./ui/chat-panel";

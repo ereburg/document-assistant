@@ -85,12 +85,16 @@ function periodWhere(userId: string, days: number) {
   return sql`user_id = ${userId} and (created_at at time zone 'Europe/Moscow')::date >= ((now() at time zone 'Europe/Moscow')::date - ${offset}::int)`;
 }
 
-export async function usageSummary(userId: string, days: 1 | 7 | 30 = 7): Promise<UsageSummary> {
+export async function usageSummary(
+  userId: string,
+  days: 1 | 7 | 30 = 7,
+  allTime = false,
+): Promise<UsageSummary> {
   const env = getEnv();
   const db = getDb();
   const today = await spendRub(userId, "today");
   const total = await spendRub(userId, "all");
-  const period = periodWhere(userId, days);
+  const period = allTime ? sql`user_id = ${userId}` : periodWhere(userId, days);
   const byProvider = rowsOf(
     await db.execute(sql`
       select provider as key, coalesce(sum(cost_rub), 0)::float8 as cost, count(*)::int as requests,

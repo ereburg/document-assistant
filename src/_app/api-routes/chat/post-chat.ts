@@ -148,6 +148,7 @@ export const POST = withApiUser(async (request, user) => {
   const started = Date.now();
   const messages = payload.messages as ChatUIMessage[];
 
+  let firstTokenMs: number | undefined;
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
     onError: (error) => {
@@ -262,6 +263,7 @@ export const POST = withApiUser(async (request, user) => {
             return sanitized.message;
           },
           messageMetadata: ({ part }) => {
+            if (part.type === "text-delta") firstTokenMs ??= Date.now() - started;
             if (part.type !== "finish") return undefined;
             const inputTokens = part.totalUsage.inputTokens ?? 0;
             const outputTokens = part.totalUsage.outputTokens ?? 0;
@@ -277,7 +279,8 @@ export const POST = withApiUser(async (request, user) => {
               latencyMs: Date.now() - started,
               retrievalMs,
               aborted: aborted || request.signal.aborted,
-              usageMissing: !activeModel.supportsUsage && inputTokens === 0 && outputTokens === 0,
+              firstTokenMs,
+              usageMissing: inputTokens === 0 && outputTokens === 0,
               toolsUnavailable: !activeModel.supportsTools,
             } satisfies ChatMetadata;
           },

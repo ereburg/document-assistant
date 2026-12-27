@@ -1,1 +1,1 @@
-export { ExpensesPage } from "./ui/expenses-page";
+export { ExpensesBoard as ExpensesPage } from "./ui/expenses-board";

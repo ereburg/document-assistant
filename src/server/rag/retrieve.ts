@@ -143,6 +143,8 @@ export async function retrieve(
     useHybrid || !embedded.embedding
       ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K)
       : [];
+  // Local hash vectors are lexical. Do not ground an answer in a random hash collision.
+  if (useHybrid && embedder.id === "local" && !textHits.length) vectorHits = [];
   let hits = vectorHits;
   let resolvedMode: RetrieveMode = embedded.embedding ? mode : "fts-fallback";
 

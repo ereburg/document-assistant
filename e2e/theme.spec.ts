@@ -13,7 +13,7 @@ test.describe("theme switch", () => {
       await page.addInitScript(() => localStorage.setItem("theme", "light"));
       await loginAsDemo(page);
       await page.goto("/chat");
-      if (viewport.width < 768) await page.getByRole("button", { name: "Открыть меню" }).click();
+
       await expect(page.getByRole("button", { name: "Тёмная тема" })).toBeVisible();
 
       for (const target of ["dark", "light"] as const) {
@@ -36,7 +36,9 @@ test.describe("theme switch", () => {
           });
           const before = read();
           const label = next === "dark" ? "Тёмная тема" : "Светлая тема";
-          const button = document.querySelector(`button[aria-label="${label}"]`);
+          const button = Array.from(document.querySelectorAll(`button[aria-label="${label}"]`)).find(
+            (b) => b.getClientRects().length,
+          );
           if (!(button instanceof HTMLButtonElement)) throw new Error(`missing theme button ${label}`);
           button.click();
           const sync = read();
@@ -56,8 +58,8 @@ test.describe("theme switch", () => {
             later,
             themeTransition: themeButton ? getComputedStyle(themeButton).transitionProperty : "",
             chipTransition: chip ? getComputedStyle(chip).transitionProperty : "",
-            blocker: [...document.querySelectorAll("style")].some((node) =>
-              node.textContent?.includes("transition:none"),
+            blocker: [...document.querySelectorAll("style")].some(
+              (node) => node.textContent === "*,*::before,*::after{transition:none!important}",
             ),
           };
         }, target);

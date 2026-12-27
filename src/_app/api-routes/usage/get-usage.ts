@@ -9,7 +9,7 @@ export const GET = withApiUser(async (request, user) => {
   const raw = Number(url.searchParams.get("days") ?? "7");
   const days = raw === 1 || raw === 30 ? raw : 7;
   try {
-    const summary = await usageSummary(user.id, days);
+    const summary = await usageSummary(user.id, days, !url.searchParams.has("days"));
     const today = days === 1 ? summary : await usageSummary(user.id, 1);
     return Response.json({
       ...summary,

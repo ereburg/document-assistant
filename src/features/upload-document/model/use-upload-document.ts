@@ -21,6 +21,7 @@ export function useUploadDocument() {
       uploadDocument(file, onProgress),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+      await queryClient.invalidateQueries({ queryKey: ["context", "/api/documents"] });
     },
   });
 

@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
@@ -13,6 +14,7 @@ import { toast } from "@/shared/ui/toast";
 import { registerSchema, type RegisterValues } from "../model/schemas";
 
 export function RegisterForm() {
+  const [visible, reveal] = useState(false);
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const form = useForm<RegisterValues>({
@@ -53,6 +55,7 @@ export function RegisterForm() {
         <Label htmlFor="register-email">Email</Label>
         <Input
           id="register-email"
+          placeholder="name@example.com"
           type="email"
           autoComplete="email"
           disabled={pending}
@@ -66,11 +69,20 @@ export function RegisterForm() {
         <Label htmlFor="register-password">Пароль</Label>
         <Input
           id="register-password"
-          type="password"
+          placeholder="Не менее 8 символов"
+          type={visible ? "text" : "password"}
           autoComplete="new-password"
           disabled={pending}
           {...form.register("password")}
         />
+        <button
+          type="button"
+          className="reveal"
+          aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+          onClick={() => reveal(!visible)}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
         {form.formState.errors.password ? (
           <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
         ) : null}

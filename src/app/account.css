@@ -1,0 +1,407 @@
+.account-root {
+  --bg: #f2f4f1;
+  --panel: white;
+  --fg: #1b201d;
+  --sub: #626b65;
+  --line: #e4e7e2;
+  --green: #367443;
+  --soft: #e2efd9;
+  --btn: white;
+  background: var(--bg);
+  color: var(--fg);
+  min-height: 100dvh;
+  padding: 0 4vw 82px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.dark .account-root {
+  --bg: #171918;
+  --panel: #202321;
+  --fg: #eef2ed;
+  --sub: #a7afa8;
+  --line: #363b37;
+  --green: #a4d49b;
+  --soft: #2c4231;
+  --btn: #132919;
+}
+.account-root {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  height: 100dvh;
+  overflow: auto;
+  header,
+  button,
+  strong,
+  .row,
+  .identity,
+  .editor,
+  .info,
+  em,
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header {
+    justify-content: space-between;
+    height: 82px;
+  }
+  strong {
+    font-size: 21px;
+    letter-spacing: -0.05em;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .brand-mark {
+    width: 31px;
+    height: 31px;
+    color: var(--green);
+  }
+  button,
+  input {
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    border: 0;
+    border-radius: 11px;
+    min-height: 44px;
+    padding: 0 13px;
+  }
+  button {
+    cursor: pointer;
+    justify-content: center;
+    transition: background 0.16s;
+  }
+  button:hover,
+  .chosen {
+    background: var(--soft);
+    color: var(--green);
+  }
+  button:disabled {
+    opacity: 0.5;
+  }
+  main {
+    align-self: center;
+    justify-self: center;
+    display: flex;
+    width: min(820px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 12px 35px #0f271007;
+    overflow: hidden;
+  }
+  .login {
+    width: min(434px, 100%);
+  }
+  section {
+    padding: 42px;
+    width: 100%;
+    animation: account-enter 0.2s ease-out;
+  }
+  aside {
+    width: 225px;
+    flex: none;
+    border-right: 1px solid var(--line);
+    padding: 30px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  aside button {
+    justify-content: start;
+  }
+  h3 {
+    margin: 13px 13px 23px;
+  }
+  h1 {
+    font-size: 28px;
+    letter-spacing: -0.045em;
+    margin: 0 0 12px;
+  }
+  h2 {
+    font-size: 19px;
+    margin: 0 0 4px;
+  }
+  p,
+  small,
+  .info,
+  .or,
+  h4 {
+    color: var(--sub);
+    line-height: 1.55;
+  }
+  p {
+    margin: 0 0 26px;
+  }
+  small,
+  .info,
+  h4 {
+    font-size: 14px;
+  }
+  label {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 17px;
+    font-weight: 500;
+  }
+  input,
+  .outline {
+    border: 1px solid var(--line);
+    width: 100%;
+    margin-top: 8px;
+  }
+  input:focus {
+    outline: 2px solid var(--green);
+  }
+  .input {
+    position: relative;
+  }
+  .input button {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+  }
+  .primary {
+    background: var(--green);
+    color: var(--btn);
+    width: 100%;
+    font-weight: 600;
+    margin-top: 22px;
+  }
+  .primary:hover {
+    color: var(--btn);
+    background: var(--green);
+    filter: brightness(0.93);
+  }
+  .or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 15px 0 6px;
+    font-size: 13px;
+  }
+  .or:before,
+  .or:after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: var(--line);
+  }
+  center {
+    margin: 13px 0 -15px;
+    color: var(--green);
+    font-size: 14px;
+  }
+  .out {
+    margin-top: auto;
+  }
+  footer {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    gap: 2px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .identity {
+    margin: 28px 0 40px;
+    gap: 16px;
+  }
+  b {
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    color: var(--green);
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 20px;
+  }
+  .row {
+    width: 100%;
+    min-height: 58px;
+    padding: 0 5px;
+    text-align: left;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .row span {
+    flex: 1;
+  }
+  h4 {
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+  .info {
+    margin-top: 26px;
+    align-items: start;
+    gap: 12px;
+  }
+  .info svg {
+    margin-top: 2px;
+    color: var(--green);
+  }
+  em {
+    color: var(--green);
+    font:
+      500 13px -apple-system,
+      Arial;
+    gap: 4px;
+  }
+  .down {
+    transform: rotate(90deg);
+  }
+  .editor {
+    justify-content: space-between;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 6px 12px;
+    margin: 0 0 14px;
+    font-size: 14px;
+  }
+  .editor button {
+    color: var(--green);
+  }
+  .editor input {
+    min-width: 0;
+    margin: 0;
+  }
+  @media (max-width: 700px) {
+    & {
+      padding: 0 19px 84px;
+      background: var(--panel);
+    }
+    header {
+      height: 68px;
+    }
+    main {
+      align-self: start;
+      flex-direction: column;
+      border: none;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .login {
+      margin-top: 5vh;
+    }
+    section {
+      padding: 23px 2px;
+    }
+    aside {
+      flex-direction: row;
+      width: 100%;
+      border: 0;
+      padding: 10px 0;
+      font-size: 14px;
+    }
+    aside h3,
+    aside .out {
+      display: none;
+    }
+    .identity {
+      margin: 22px 0 32px;
+    }
+    .info {
+      font-size: 13px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none;
+      transition: none;
+    }
+  }
+  .account-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 650;
+  }
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  form button[type="submit"] {
+    background: var(--green);
+    color: var(--btn);
+    width: 100%;
+    font-weight: 600;
+  }
+  form input {
+    margin-top: 0;
+  }
+  form label {
+    margin: 0;
+  }
+  form > div {
+    position: relative;
+  }
+  form .reveal {
+    position: absolute;
+    right: 0;
+    top: 22px;
+  }
+  .editor {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 10px;
+  }
+  .editor label {
+    flex: 1;
+    min-width: 120px;
+    margin-bottom: 0;
+  }
+  .editor input {
+    background: var(--panel);
+  }
+  .editor button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .editor button[type="submit"] {
+    width: auto;
+  }
+  .editor small {
+    width: 100%;
+  }
+  input {
+    border: 1px solid var(--line);
+  }
+  .provider .row:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--green);
+  }
+  .mobile-out {
+    display: none;
+  }
+  @media (max-width: 700px) {
+    .mobile-out {
+      display: flex;
+      margin-top: 18px;
+    }
+    aside button {
+      padding: 0 10px;
+    }
+    .back {
+      font-size: 13px;
+    }
+  }
+}
+@keyframes account-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

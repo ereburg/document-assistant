@@ -1,1 +1,1 @@
-export { DocumentDetailPage } from "./ui/document-detail-page";
+export { DocumentDetail as DocumentDetailPage } from "./ui/document-detail";

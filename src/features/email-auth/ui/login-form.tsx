@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
@@ -18,6 +19,7 @@ function nextPath(raw: string | null) {
 }
 
 export function LoginForm() {
+  const [visible, reveal] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
@@ -47,6 +49,7 @@ export function LoginForm() {
         <Label htmlFor="login-email">Email</Label>
         <Input
           id="login-email"
+          placeholder="name@example.com"
           type="email"
           autoComplete="email"
           disabled={pending}
@@ -60,11 +63,20 @@ export function LoginForm() {
         <Label htmlFor="login-password">Пароль</Label>
         <Input
           id="login-password"
-          type="password"
+          placeholder="Не менее 8 символов"
+          type={visible ? "text" : "password"}
           autoComplete="current-password"
           disabled={pending}
           {...form.register("password")}
         />
+        <button
+          type="button"
+          className="reveal"
+          aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+          onClick={() => reveal(!visible)}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
         {form.formState.errors.password ? (
           <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
         ) : null}

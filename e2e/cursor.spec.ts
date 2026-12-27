@@ -14,80 +14,33 @@ async function expectPointer(locator: Locator) {
   await expectCursor(locator, "pointer");
 }
 
-test.describe("interactive cursors", () => {
-  test("chat controls use pointer, text, and not-allowed cursors", async ({ page }) => {
-    await loginAsDemo(page);
-    await page.goto("/chat");
-    await expect(page.getByRole("heading", { name: "Спросите по вашим документам" })).toBeVisible();
-
-    await expectPointer(page.getByRole("link", { name: "Ассистент по документам" }));
-    await expectPointer(page.getByRole("button", { name: "Новый чат" }).first());
-    await expectPointer(page.getByRole("button", { name: "Тёмная тема" }));
-    await expectPointer(page.getByRole("button", { name: "Модель" }));
-    await expectPointer(page.getByRole("button", { name: "Настройки моделей" }));
-    await expectPointer(page.getByRole("button", { name: "До которого часа открыта запись?" }));
-    await expectPointer(page.locator("[aria-label='Прикрепить файл']"));
-    await expectPointer(page.getByRole("button", { name: "Все документы" }));
-    await expectPointer(page.locator("[data-sidebar='menu-button']").filter({ hasText: "Загрузить файл" }));
-
-    await expectCursor(page.getByRole("textbox", { name: "Вопрос" }), "text");
-    await expectCursor(page.getByRole("button", { name: "Отправить" }), "not-allowed");
-    await expect(page.getByRole("button", { name: "Отправить" })).toBeDisabled();
-
-    const railCursor = await cursorOf(page.locator("[data-slot='sidebar-rail']"));
-    expect(["w-resize", "e-resize"]).toContain(railCursor);
-
-    await page.getByRole("button", { name: "Модель" }).click();
-    await expectPointer(page.getByRole("menuitemradio", { name: /Демо/ }));
-    await expectCursor(page.getByRole("menuitemradio", { name: /Умный/ }), "not-allowed");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toBeHidden();
-
-    await page.getByRole("button", { name: "Настройки моделей" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    for (const name of ["OpenRouter", "OpenAI", "YandexGPT", "GigaChat"]) {
-      await expectPointer(dialog.getByRole("tab", { name }));
-    }
-    await expectPointer(dialog.getByRole("button", { name: "Сохранить" }));
-    await expectPointer(dialog.getByRole("button", { name: "Проверить" }));
-    await expectCursor(dialog.getByRole("button", { name: "Удалить" }), "not-allowed");
-    await dialog.getByRole("tab", { name: "YandexGPT" }).click();
-    await expectCursor(dialog.getByLabel("Новый ключ"), "text");
-    await expectCursor(dialog.getByLabel("Каталог"), "text");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-  });
-
-  test("documents and expenses controls use pointer and text cursors", async ({ page }) => {
-    await loginAsDemo(page);
-    await page.goto("/documents");
-    await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible();
-
-    await expectPointer(page.locator("label").filter({ hasText: "Загрузить файл" }).first());
-    await expectPointer(page.getByRole("button", { name: /Все/ }));
-    await expectPointer(page.getByRole("button", { name: /Готовы/ }));
-    await expectCursor(page.getByRole("textbox", { name: "Поиск по названию" }), "text");
-    await expectPointer(page.getByRole("link", { name: "tarify-severnaya.pdf" }).first());
-
-    await page.getByRole("button", { name: "Действия с tarify-severnaya.pdf" }).click();
-    await expectPointer(page.getByRole("menuitem", { name: "Спросить по документу" }));
-    await page.keyboard.press("Escape");
-
-    await page.goto("/expenses");
-    await expect(page.getByRole("heading", { name: "Расходы" })).toBeVisible();
-    await expectPointer(page.getByRole("tab", { name: "Сегодня" }));
-    await expectPointer(page.getByRole("tab", { name: "7 дней" }));
-    await expectPointer(page.getByRole("link", { name: "Расходы" }));
-  });
-
-  test("enabled send button uses pointer after typing", async ({ page }) => {
-    await loginAsDemo(page);
-    await page.goto("/chat");
-    const input = page.getByRole("textbox", { name: "Вопрос" });
-    await input.fill("тест");
-    await expect(page.getByRole("button", { name: "Отправить" })).toBeEnabled();
-    await expectPointer(page.getByRole("button", { name: "Отправить" }));
-    await expectCursor(input, "text");
-  });
+test("chat controls distinguish available, editable and disabled actions", async ({ page }) => {
+  await loginAsDemo(page);
+  await expectPointer(page.getByRole("link", { name: "Чат", exact: true }));
+  for (const name of [
+    "Новый чат",
+    "Тёмная тема",
+    "Выбрать документы",
+    "До которого часа открыта запись?",
+    "История диалогов",
+  ])
+    await expectPointer(page.getByRole("button", { name }));
+  await expectCursor(page.getByRole("textbox", { name: "Вопрос" }), "text");
+  await expectCursor(page.getByRole("button", { name: "Спросить" }), "not-allowed");
+  await page.getByRole("combobox", { name: "Провайдер" }).click();
+  await expect(page.getByRole("option", { name: /Умный/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Демо" })).toBeEnabled();
+});
+test("library and expenses controls are interactive", async ({ page }) => {
+  await loginAsDemo(page);
+  await page.goto("/documents");
+  await expectPointer(page.getByRole("button", { name: "Загрузить файл" }));
+  await expectCursor(page.getByRole("searchbox").first(), "text");
+  await page.getByRole("link", { name: "Расходы" }).click();
+  for (const name of ["Сегодня", "За всё время"]) await expectPointer(page.getByRole("button", { name }));
+});
+test("enabled send button uses pointer after typing", async ({ page }) => {
+  await loginAsDemo(page);
+  await page.getByRole("textbox", { name: "Вопрос" }).fill("тест");
+  await expectPointer(page.getByRole("button", { name: "Спросить" }));
 });

@@ -27,7 +27,13 @@ export function DemoLoginButton() {
   }
 
   return (
-    <Button type="button" variant="secondary" disabled={pending} onClick={() => void login()}>
+    <Button
+      type="button"
+      className="outline w-full"
+      variant="outline"
+      disabled={pending}
+      onClick={() => void login()}
+    >
       {pending ? "Открываем демо…" : "Войти в демо"}
     </Button>
   );

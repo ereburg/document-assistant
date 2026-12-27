@@ -58,7 +58,7 @@ function localQwen() {
     process.env.CONTEXT_LOCAL_QWEN !== "1" ||
     process.env.CURSOR_APP_ID ||
     process.env.VERCEL ||
-    env.OPENAI_COMPATIBLE_BASE_URL !== "http://127.0.0.1:8000/v1"
+    !["http://127.0.0.1:8000/v1", "http://127.0.0.1:39117/v1"].includes(env.OPENAI_COMPATIBLE_BASE_URL ?? "")
   )
     return null;
   return {
@@ -255,7 +255,7 @@ export async function resolveChatModel(
   if (ask === "local-qwen" && localQwen()) {
     const provider = createOpenAICompatible({
       name: "local-qwen",
-      baseURL: "http://127.0.0.1:8000/v1",
+      baseURL: env.OPENAI_COMPATIBLE_BASE_URL!,
       apiKey: "local",
       fetch: (url, init) =>
         fetch(url, {
@@ -271,7 +271,7 @@ export async function resolveChatModel(
       modelId: env.OPENAI_COMPATIBLE_MODEL,
       isFree: true,
       model: provider.languageModel(env.OPENAI_COMPATIBLE_MODEL),
-      supportsTools: false,
+      supportsTools: true,
       supportsUsage: true,
     };
   }
