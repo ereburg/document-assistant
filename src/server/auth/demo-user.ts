@@ -140,7 +140,7 @@ export async function createTemporaryDemoUser() {
   return { id, email, password };
 }
 
-export async function cleanupExpiredDemoUsers(now = new Date()) {
+export async function cleanupExpiredDemoUsers(now = new Date(), removeFile = deleteUpload) {
   const cutoff = new Date(now.getTime() - DEMO_ACCOUNT_TTL_MS);
   const db = getDb();
   const expired = await db
@@ -155,18 +155,24 @@ export async function cleanupExpiredDemoUsers(now = new Date()) {
         .select({ id: documents.id })
         .from(documents)
         .where(and(eq(documents.userId, row.id), eq(documents.isDemoCorpus, false)));
+      let failed = false;
       for (const upload of uploads) {
         try {
-          await deleteUpload(upload.id);
+          await removeFile(upload.id);
         } catch (error) {
+          failed = true;
           logger.warn(
             { ...safeErrorFields(error), documentId: upload.id },
             "expired demo upload cleanup failed",
           );
         }
       }
-      await db.delete(user).where(eq(user.id, row.id));
-      removed += 1;
+      // Keep the owner and file references until every idempotent unlink succeeds.
+      if (failed) continue;
+      const result = await db
+        .delete(user)
+        .where(and(eq(user.id, row.id), eq(user.isDemo, true), lt(user.createdAt, cutoff)));
+      removed += result.rowCount ?? 0;
     } catch (error) {
       logger.warn({ ...safeErrorFields(error), userId: row.id }, "expired demo account cleanup failed");
     }
