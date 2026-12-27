@@ -1,3 +1,4 @@
+import { MAX_USER_DOCUMENTS } from "../documents/limits";
 import "server-only";
 
 import { z } from "zod";
@@ -68,7 +69,7 @@ const envSchema = z.object({
   OPENROUTER_EMBEDDING_MODEL: optionalText,
   FREE_RPM_LIMIT: numberFromEnv(10),
   FREE_RPD_LIMIT: numberFromEnv(50),
-  UPLOAD_RPD_LIMIT: numberFromEnv(8),
+  UPLOAD_RPD_LIMIT: numberFromEnv(MAX_USER_DOCUMENTS),
   PROBE_RPD_LIMIT: numberFromEnv(8),
   DEMO_RPM_LIMIT: numberFromEnv(10),
 });

@@ -1,3 +1,4 @@
+import { startDemoCleanup } from "./demo-cleanup";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
@@ -6,6 +7,7 @@ import { DEMO_USER_ID } from "@/server/db/constants";
 import { account, user, documents } from "@/server/db/schema";
 import { resetEnvCache } from "@/server/config/env";
 import {
+  DEMO_ACCOUNT_TTL_MS,
   cleanupExpiredDemoUsers,
   createTemporaryDemoUser,
   ensureDemoUser,
@@ -106,5 +108,39 @@ describe("ensureDemoUser", () => {
     expect(counts[0] + counts[1]).toBe(1);
     expect(await db.select().from(documents).where(eq(documents.id, file))).toHaveLength(0);
     expect(await db.select().from(user).where(eq(user.id, DEMO_USER_ID))).toHaveLength(1);
+  });
+
+  it("cleans up at the TTL without traffic, retries failures and preserves other owners", async () => {
+    const db = getDb();
+    const now = new Date("2026-03-01T10:00:00Z");
+    const cutoff = now.getTime() - DEMO_ACCOUNT_TTL_MS;
+    const ids = ["expired", "active", "personal"];
+    await db.insert(user).values(
+      ids.map((id, i) => ({
+        id,
+        name: id,
+        email: id + "@example.org",
+        createdAt: new Date(cutoff + (i === 1 ? 1 : 0)),
+        isDemo: i !== 2,
+      })),
+    );
+    let attempts = 0;
+    const result = Promise.withResolvers<number>();
+    const stop = startDemoCleanup(async () => {
+      if (++attempts === 1) throw Error("temporary");
+      const removed = await cleanupExpiredDemoUsers(now);
+      result.resolve(removed);
+      return removed;
+    }, 10);
+    try {
+      expect(startDemoCleanup()).toBe(stop);
+      expect(await result.promise).toBe(1);
+      expect(await cleanupExpiredDemoUsers(now)).toBe(0);
+      for (const id of [...ids, DEMO_USER_ID]) {
+        expect(await db.select().from(user).where(eq(user.id, id))).toHaveLength(id === "expired" ? 0 : 1);
+      }
+    } finally {
+      stop();
+    }
   });
 });

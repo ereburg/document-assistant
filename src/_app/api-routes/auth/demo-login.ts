@@ -1,7 +1,7 @@
 import { demoReadiness } from "@/server/ingest/demo-readiness";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getAuth } from "@/server/auth/auth";
-import { cleanupExpiredDemoUsersIfDue, createTemporaryDemoUser } from "@/server/auth/demo-user";
+import { createTemporaryDemoUser } from "@/server/auth/demo-user";
 import { runDemoCredentialSignIn } from "@/server/auth/demo-sign-in-gate";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
@@ -23,7 +23,6 @@ export async function POST(request: Request) {
       if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
       if ((await demoReadiness()).status === "incomplete")
         return jsonError(503, "demo_unavailable", "Демонстрационные документы пока недоступны.");
-      await cleanupExpiredDemoUsersIfDue();
       const demo = await createTemporaryDemoUser();
       const signedIn = await runDemoCredentialSignIn(async () =>
         (await getAuth()).api.signInEmail({

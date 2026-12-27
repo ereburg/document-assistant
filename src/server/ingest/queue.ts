@@ -1,7 +1,9 @@
 import "server-only";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { chunks, documents, ocrPages } from "@/server/db/schema";
+import { sessionDocumentRoom } from "@/server/documents/limits";
+import { storedDocumentCount } from "@/server/documents/stored-count";
+import { user, chunks, documents, ocrPages } from "@/server/db/schema";
 import { DEMO_USER_ID } from "@/server/db/constants";
 import { deleteUpload, saveUpload } from "./storage";
 
@@ -14,14 +16,22 @@ export const lease = sql`now() + interval '3 minutes'`;
 
 type Upload = Pick<typeof documents.$inferInsert, "title" | "mime" | "userId"> & { id: string };
 
+export class DocumentLimitError extends Error {}
+
 export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
   // Reserve the ID before writing. A crash leaves a recoverable cleanup job.
   const db = getDb();
-  await db.insert(documents).values({
-    ...row,
-    sizeBytes: bytes.length,
-    status: "uploading",
-    availableAt: lease,
+  await db.transaction(async (tx) => {
+    // Serialize the last free slot per owner. File I/O stays outside the lock.
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, row.userId)).for("update");
+    const room = sessionDocumentRoom(await storedDocumentCount(row.userId, tx));
+    if (!room.ok) throw new DocumentLimitError(room.message);
+    await tx.insert(documents).values({
+      ...row,
+      sizeBytes: bytes.length,
+      status: "uploading",
+      availableAt: lease,
+    });
   });
   const pending = and(eq(documents.id, row.id), eq(documents.status, "uploading"));
   try {

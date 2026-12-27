@@ -11,7 +11,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { embeddedMigrations } from "./embedded-migrations";
-import { cleanupExpiredDemoUsersIfDue } from "@/server/auth/demo-user";
+import { cleanupExpiredDemoUsers } from "@/server/auth/demo-user";
 import { seedDemoCorpus } from "@/server/ingest/seed-demo";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
@@ -281,7 +281,7 @@ async function startEmbeddedDatabase() {
   logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
   await seedDemoCorpus();
   logger.info("demo corpus seeded");
-  await cleanupExpiredDemoUsersIfDue();
+  await cleanupExpiredDemoUsers();
 }
 
 async function prepare() {
@@ -302,7 +302,7 @@ async function prepare() {
       } catch (error) {
         logger.error(safeErrorFields(error), "demo corpus seed failed");
       }
-      await cleanupExpiredDemoUsersIfDue();
+      await cleanupExpiredDemoUsers();
       return;
     } catch (error) {
       clearPool();

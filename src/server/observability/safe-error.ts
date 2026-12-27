@@ -1,17 +1,33 @@
 import "server-only";
 
-const databaseUrl = /\b(?:postgres|postgresql|mysql|mongodb|redis):\/\/\S+/gi;
-const userinfoUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s/]*:[^\s@/]+@\S+/gi;
-const labeledSecret = /\b(api[_-]?key|authorization|bearer|password|secret|token)\b\s*[:=]\s*\S+/gi;
-
+// Driver messages, error names and provider payloads can all contain user input.
+const names = new Set([
+  "TypeError",
+  "SyntaxError",
+  "RangeError",
+  "TimeoutError",
+  "AbortError",
+  "QueryError",
+  "DrizzleQueryError",
+  "ZodError",
+  "BodyTooLargeError",
+]);
+const codes = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ENOSPC",
+  "EACCES",
+  "ENOENT",
+  "23505",
+  "23503",
+  "40001",
+  "40P01",
+  "53300",
+  "57014",
+]);
 export function safeErrorFields(error: unknown) {
-  const errorName = error instanceof Error && error.name ? error.name : "Error";
-  const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  const firstLine = raw.split(/\r?\n/, 1)[0] ?? "";
-  const errorMessage = firstLine
-    .replace(databaseUrl, (match) => `${match.slice(0, match.indexOf("://") + 3)}***`)
-    .replace(userinfoUrl, (match) => `${match.slice(0, match.indexOf("://") + 3)}***`)
-    .replace(labeledSecret, "$1=***")
-    .slice(0, 200);
-  return { errorName, errorMessage };
+  const errorName = error instanceof Error && names.has(error.name) ? error.name : "Error";
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return typeof code === "string" && codes.has(code) ? { errorName, errorCode: code } : { errorName };
 }

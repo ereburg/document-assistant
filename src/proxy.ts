@@ -14,7 +14,7 @@ function isPublicPath(pathname: string) {
 
 export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
-  const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
+  const requestId = crypto.randomUUID();
   requestHeaders.set("x-request-id", requestId);
 
   const pathname = request.nextUrl.pathname;

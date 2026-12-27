@@ -2,7 +2,7 @@ import "server-only";
 
 import { hkdfSync, randomBytes } from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { and, eq, lt, ne } from "drizzle-orm";
+import { and, eq, lte, ne } from "drizzle-orm";
 import { DEMO_USER_EMAIL, DEMO_USER_ID, DEMO_USER_NAME } from "@/server/db/constants";
 import { getDb } from "@/server/db/client";
 import { account, documents, user } from "@/server/db/schema";
@@ -13,9 +13,6 @@ import { betterAuthSecret } from "./secret";
 
 export const DEMO_ACCOUNT_TTL_MS = 24 * 60 * 60 * 1000;
 export const DEMO_EMAIL_DOMAIN = "demo.document-assistant.local";
-
-let cleanupDueAt = 0;
-let cleanupInFlight: Promise<number> | null = null;
 
 export function demoUserEmail() {
   return process.env.DEMO_USER_EMAIL?.trim() || DEMO_USER_EMAIL;
@@ -146,7 +143,7 @@ export async function cleanupExpiredDemoUsers(now = new Date(), removeFile = del
   const expired = await db
     .select({ id: user.id })
     .from(user)
-    .where(and(eq(user.isDemo, true), ne(user.id, DEMO_USER_ID), lt(user.createdAt, cutoff)));
+    .where(and(eq(user.isDemo, true), ne(user.id, DEMO_USER_ID), lte(user.createdAt, cutoff)));
 
   let removed = 0;
   for (const row of expired) {
@@ -171,27 +168,13 @@ export async function cleanupExpiredDemoUsers(now = new Date(), removeFile = del
       if (failed) continue;
       const result = await db
         .delete(user)
-        .where(and(eq(user.id, row.id), eq(user.isDemo, true), lt(user.createdAt, cutoff)));
+        .where(and(eq(user.id, row.id), eq(user.isDemo, true), lte(user.createdAt, cutoff)));
       removed += result.rowCount ?? 0;
     } catch (error) {
       logger.warn({ ...safeErrorFields(error), userId: row.id }, "expired demo account cleanup failed");
     }
   }
   return removed;
-}
-
-export function cleanupExpiredDemoUsersIfDue(now = new Date()) {
-  if (cleanupInFlight) return cleanupInFlight;
-  if (now.getTime() < cleanupDueAt) return Promise.resolve(0);
-  cleanupInFlight = cleanupExpiredDemoUsers(now)
-    .then((removed) => {
-      cleanupDueAt = Date.now() + 60_000;
-      return removed;
-    })
-    .finally(() => {
-      cleanupInFlight = null;
-    });
-  return cleanupInFlight;
 }
 
 export async function temporaryDemoExpired(userId: string, now = new Date()) {

@@ -1,6 +1,13 @@
 import { GET as original } from "./original";
 import { GET as ocr } from "./ocr";
-import { enqueueDocument, claimDocument, deleteDocument as removeQueued } from "@/server/ingest/queue";
+import { tryIndex } from "@/server/ingest/worker";
+import { MAX_SESSION_DOCUMENTS } from "@/server/documents/limits";
+import {
+  DocumentLimitError,
+  enqueueDocument,
+  claimDocument,
+  deleteDocument as removeQueued,
+} from "@/server/ingest/queue";
 import { processDocument } from "@/server/ingest/process";
 import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
@@ -250,5 +257,41 @@ describe("temporary demo accounts", () => {
 
     const [corpusOwner] = await db.select({ id: user.id }).from(user).where(eq(user.id, DEMO_USER_ID));
     expect(corpusOwner?.id).toBe(DEMO_USER_ID);
+  });
+
+  it("reserves the final upload slot once across a burst and leaves busy work queued", async () => {
+    const { userId } = await loginDemo("192.0.2.87");
+    const db = getDb();
+    const row = { userId, title: "load.md", mime: "text/markdown" };
+    await db.insert(documents).values(
+      Array.from({ length: MAX_SESSION_DOCUMENTS - 1 }, () => ({
+        ...row,
+        id: crypto.randomUUID(),
+        sizeBytes: 12,
+        status: "ready" as const,
+      })),
+    );
+    const attempts = await Promise.allSettled(
+      Array.from({ length: 8 }, async () => {
+        const id = crypto.randomUUID();
+        await enqueueDocument({ ...row, id }, new TextEncoder().encode("Проверка очереди"));
+        return id;
+      }),
+    );
+    const accepted = attempts.filter((r) => r.status === "fulfilled");
+    expect(accepted).toHaveLength(1);
+    for (const r of attempts)
+      if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DocumentLimitError);
+    const id = accepted[0].value;
+    try {
+      const busy = tryIndex(crypto.randomUUID());
+      expect(await tryIndex(id)).toBe(false);
+      await busy;
+      expect(await tryIndex(id)).toBe(true);
+      expect((await db.select().from(documents).where(eq(documents.id, id)))[0].status).toBe("ready");
+    } finally {
+      await removeQueued(id, userId);
+      await db.delete(user).where(eq(user.id, userId));
+    }
   });
 });

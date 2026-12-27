@@ -10,10 +10,13 @@ import type { ChunkPage } from "./chunk";
 const maxPdfPages = 40;
 const maxExtractedChars = 400_000;
 
+export class ExtractionLimitError extends Error {}
+
 export function assertExtractedSize(pages: number, chars: number) {
-  if (pages > maxPdfPages) throw new Error("В файле слишком много страниц. Нужен документ до 40 страниц.");
+  if (pages > maxPdfPages)
+    throw new ExtractionLimitError("В файле слишком много страниц. Нужен документ до 40 страниц.");
   if (chars > maxExtractedChars)
-    throw new Error("В файле слишком много текста. Сократите документ и загрузите снова.");
+    throw new ExtractionLimitError("В файле слишком много текста. Сократите документ и загрузите снова.");
 }
 
 export async function parseDocument(

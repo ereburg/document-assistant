@@ -1,25 +1,34 @@
+import { currentRequestId, requestFields, withRequest } from "./request-context";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "bun:test";
 import { safeErrorFields } from "./safe-error";
 
 describe("safeErrorFields", () => {
-  it("keeps a short name and message and drops the error object", () => {
-    const error = Object.assign(new Error("postgres://user:pass@db/app failed\n    at secret stack"), {
+  it("keeps known categories without messages, stack, documents or credentials", () => {
+    const error = Object.assign(new Error("postgres://user:pass@db/app failed token=abc\nstack"), {
       name: "QueryError",
       document: "паспорт 1234",
+      code: "ECONNREFUSED",
     });
-    const fields = safeErrorFields(error);
-    expect(fields).toEqual({ errorName: "QueryError", errorMessage: "postgres://*** failed" });
-    expect(JSON.stringify(fields)).not.toContain("паспорт");
-    expect(JSON.stringify(fields)).not.toContain("stack");
+    expect(safeErrorFields(error)).toEqual({ errorName: "QueryError", errorCode: "ECONNREFUSED" });
+    error.name = "Bearer sk-private";
+    error.code = "паспорт";
+    expect(safeErrorFields(error)).toEqual({ errorName: "Error" });
+    expect(safeErrorFields("provider rejected api_key=sk-live token=abc")).toEqual({ errorName: "Error" });
   });
-
-  it("redacts labeled secrets on the first line only", () => {
-    expect(safeErrorFields(new Error("provider rejected api_key=sk-live token=abc"))).toEqual({
-      errorName: "Error",
-      errorMessage: "provider rejected api_key=*** token=***",
+  it("only reports route group, response status and duration", async () => {
+    const req = new Request("http://local/api/documents/private.pdf?token=private", {
+      headers: { "x-request-id": "private", authorization: "Bearer private" },
     });
+    expect(requestFields(req, 429, 1500.4)).toEqual({ group: "documents", status: 429, latencyMs: 1500 });
+    expect(requestFields(new Request("http://local/api/private"), 500, 10).group).toBe("other");
+    const ids = await Promise.all(
+      [1, 2].map(() => withRequest(req, async () => new Response(currentRequestId())).then((r) => r.text())),
+    );
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.join("")).not.toContain("private");
+    expect(currentRequestId()).toBeUndefined();
   });
 });
 
