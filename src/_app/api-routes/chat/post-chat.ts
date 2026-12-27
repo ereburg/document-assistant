@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import { createHash } from "node:crypto";
 import {
   consumeStream,
@@ -127,6 +128,8 @@ export const POST = withApiUser(async (request, user) => {
         ? payload.provider
         : null;
 
+  if (requestedProfile?.startsWith("byok:") && !demoPolicy().personalKeys)
+    return jsonError(403, "keys_disabled", "Личные ключи отключены.");
   const limited = await takeActorRateLimit(
     request.headers,
     userId,

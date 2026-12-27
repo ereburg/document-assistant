@@ -1,16 +1,15 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import "server-only";
 
 import type { AuthProvidersDto } from "@/entities/session";
 
-function pairConfigured(id: string | undefined, secret: string | undefined) {
-  return Boolean(id?.trim() && secret?.trim());
-}
-
 export function enabledAuthProviders(): AuthProvidersDto {
+  const policy = demoPolicy();
   return {
-    emailPassword: true,
-    github: pairConfigured(process.env.GITHUB_CLIENT_ID, process.env.GITHUB_CLIENT_SECRET),
-    google: pairConfigured(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET),
+    emailPassword: policy.email,
+    registration: policy.registration,
+    github: policy.github,
+    google: policy.google,
     demo: true,
   };
 }

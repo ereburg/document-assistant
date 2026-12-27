@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import { isFreeChatModel } from "@/server/llm/profiles";
 import { z } from "zod";
 import {
@@ -24,14 +25,17 @@ const saveSchema = z.object({
     .optional(),
 });
 
+const disabled = () => jsonError(403, "keys_disabled", "Личные ключи отключены.");
 const demoReadonly = () => jsonError(403, "demo_readonly", "Демо-аккаунт не может управлять своими ключами.");
 
 export const GET = withApiUser(async (_request, user) => {
+  if (!demoPolicy().personalKeys) return disabled();
   const providers = user.isDemo ? emptyByokSettings() : await listByokSettings(user.id);
   return Response.json({ providers });
 });
 
 export const PUT = withApiUser(async (request, user) => {
+  if (!demoPolicy().personalKeys) return disabled();
   if (user.isDemo) return demoReadonly();
   const limited = await takeActorRateLimit(request.headers, user.id, "settings_write");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
@@ -72,6 +76,7 @@ export const PUT = withApiUser(async (request, user) => {
 });
 
 export const DELETE = withApiUser(async (request, user) => {
+  if (!demoPolicy().personalKeys) return disabled();
   if (user.isDemo) return demoReadonly();
   const limited = await takeActorRateLimit(request.headers, user.id, "settings_write");
   if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);

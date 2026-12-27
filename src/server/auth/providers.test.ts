@@ -19,7 +19,13 @@ afterEach(() => {
 describe("enabledAuthProviders", () => {
   it("hides social providers when env vars are missing", () => {
     for (const key of keys) delete process.env[key];
-    expect(enabledAuthProviders()).toEqual({ emailPassword: true, github: false, google: false, demo: true });
+    expect(enabledAuthProviders()).toEqual({
+      emailPassword: true,
+      registration: true,
+      github: false,
+      google: false,
+      demo: true,
+    });
   });
 
   it("enables a social provider only when both credentials are set", () => {

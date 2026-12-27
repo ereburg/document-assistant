@@ -3,4 +3,4 @@ export type { AuthProvidersDto, OAuthProvider, SessionUserDto } from "./model/ty
 export { oauthProviders } from "./model/types";
 export { authPath, nextPath } from "./model/next-path";
 export { attemptAuth } from "./api/attempt-auth";
-export { DemoProvider, useDemo } from "./model/demo-context";
+export { DemoProvider, useDemo, usePersonalKeys } from "./model/demo-context";

@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import "server-only";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
@@ -25,6 +26,7 @@ function createAuth() {
     }),
     emailAndPassword: {
       enabled: true,
+      disableSignUp: !demoPolicy().registration,
       minPasswordLength: 8,
     },
     socialProviders: socialProvidersConfig(),
@@ -62,7 +64,12 @@ function createAuth() {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-in/email" && ctx.path !== "/sign-up/email") return;
         const email = typeof ctx.body?.email === "string" ? ctx.body.email : "";
-        if (!isDemoAccountEmail(email)) return;
+        if (!isDemoAccountEmail(email)) {
+          const policy = demoPolicy();
+          if (ctx.path === "/sign-up/email" ? !policy.registration : !policy.email)
+            throw new APIError("FORBIDDEN", { message: "Email authentication disabled" });
+          return;
+        }
         if (ctx.path === "/sign-in/email" && isDemoCredentialSignInAllowed()) return;
         throw new APIError("FORBIDDEN", {
           message: "Demo account cannot be used with email sign-in",

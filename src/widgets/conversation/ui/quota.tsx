@@ -1,3 +1,4 @@
+import { usePersonalKeys } from "@/entities/session";
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { X } from "lucide-react";
@@ -46,6 +47,7 @@ export function QuotaBody({
   onDemo: () => void;
   onClose: () => void;
 }) {
+  const personalKeys = usePersonalKeys();
   const time = useTime(q.resetsAt);
   const detail = {
     personal:
@@ -96,9 +98,11 @@ export function QuotaBody({
           </p>
         </>
       )}
-      <a className="quota-link" href="/profile?keys=1">
-        Подключить свой ключ →
-      </a>
+      {personalKeys && (
+        <a className="quota-link" href="/profile?keys=1">
+          Подключить свой ключ →
+        </a>
+      )}
     </>
   );
 }

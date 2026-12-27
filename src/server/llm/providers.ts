@@ -1,3 +1,4 @@
+import { demoPolicy } from "@/server/config/demo-mode";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -73,7 +74,7 @@ function localQwen() {
 export async function listChatProfiles(userId: string, isDemo = false): Promise<ProfileInfo[]> {
   const profiles = listPlatformProfiles();
   const { listByokSettings } = await import("@/server/byok/store");
-  const byok = isDemo ? [] : await listByokSettings(userId);
+  const byok = isDemo || !demoPolicy().personalKeys ? [] : await listByokSettings(userId);
   const extras: ProfileInfo[] = byok
     .filter((item) => item.isConfigured)
     .map((item) => ({
@@ -179,7 +180,7 @@ async function platformModel(
 }
 
 async function byokModel(userId: string, providerId: ByokProviderId, isDemo: boolean): Promise<ChatModel> {
-  if (isDemo) throw new DemoReadonlyError();
+  if (isDemo || !demoPolicy().personalKeys) throw new DemoReadonlyError();
   const stored = await readByokSecret(userId, providerId, isDemo);
   if (!stored) throw new Error("invalid_key");
   const modelId = stored.defaultModel || defaultModelFor(providerId);

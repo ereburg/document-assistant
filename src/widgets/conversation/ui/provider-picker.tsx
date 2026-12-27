@@ -8,6 +8,7 @@ import {
 } from "@/shared/ui/context/select";
 import { setProviderId, useProviderId } from "@/features/select-model";
 import { type Profiles, isCloud } from "../model/quota";
+import { usePersonalKeys } from "@/entities/session";
 import { QuotaChip } from "./quota";
 
 const info: Record<string, [string, string]> = {
@@ -18,6 +19,7 @@ const info: Record<string, [string, string]> = {
   demo: ["Демо", "Поиск по тексту без внешнего ИИ"],
 };
 export function ProviderPicker({ data }: { data?: Profiles }) {
+  const personalKeys = usePersonalKeys();
   const provider = useProviderId();
 
   const options = [
@@ -59,9 +61,11 @@ export function ProviderPicker({ data }: { data?: Profiles }) {
                 </span>
               </SelectItem>
             ))}
-            <SelectItem value="connect-key" aria-label="Подключить свой ключ">
-              <span className="quota-link">Подключить свой ключ →</span>
-            </SelectItem>
+            {personalKeys && (
+              <SelectItem value="connect-key" aria-label="Подключить свой ключ">
+                <span className="quota-link">Подключить свой ключ →</span>
+              </SelectItem>
+            )}
           </SelectGroup>
         </SelectContent>
       </Select>
