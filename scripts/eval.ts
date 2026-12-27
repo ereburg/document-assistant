@@ -1,128 +1,232 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { getEnv } from "../src/server/config/env";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
 import { ensureDatabase } from "../src/server/db/bootstrap";
-import { firstHitRank, hitAt, meanReciprocalRank } from "../src/server/rag/metrics";
-import { retrieve, type RetrieveMode } from "../src/server/rag/retrieve";
+import { getPool } from "../src/server/db/client";
+import { DEMO_USER_ID } from "../src/server/db/constants";
+import { resetEnvCache } from "../src/server/config/env";
+import { enqueueDocument } from "../src/server/ingest/queue";
+import { processDocument } from "../src/server/ingest/process";
+import { getEmbeddingProvider } from "../src/server/ingest/embed";
+import { retrieve } from "../src/server/rag/retrieve";
+import { firstHitRank, hitAt, meanReciprocalRank, gradeAnswer } from "../src/server/rag/metrics";
+import { buildSystemPrompt } from "../src/server/rag/prompt";
+import { NO_ANSWER, type CitationSource } from "../src/server/rag/types";
 
-type Question = {
-  question: string;
-  answered: boolean;
-  document?: string;
-  phrase?: string;
-};
+const semantic = process.argv.includes("--semantic");
+const answers = process.argv.includes("--answers");
+const check = process.argv.includes("--check");
+const scan = process.argv.includes("--scan") || check;
+if (check && (semantic || answers)) throw Error("CI uses offline local-hash only");
+const model = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M";
+const item = z.discriminatedUnion("answered", [
+  z.object({
+    question: z.string().min(1),
+    answered: z.literal(true),
+    document: z.string().min(1),
+    phrase: z.string().min(1),
+    fact: z.string().min(1).optional(),
+    page: z.number().int().positive().optional(),
+  }),
+  z.object({ question: z.string().min(1), answered: z.literal(false) }),
+]);
 
-const questionsPath = "eval/questions.jsonl";
-const resultsPath = "eval/results.md";
-
-function moscowDate() {
-  return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "long" }).format(
-    new Date(),
-  );
-}
-
-async function writeSkipped(reason: string) {
-  const markdown = `# Результаты оценки
-
-Дата: ${moscowDate()} (Europe/Moscow).
-
-Метрики не посчитаны.
-
-${reason}
-
-Числа hit@k и MRR в этот файл не записаны: без семантической модели эмбеддингов и прогона по проиндексированному корпусу они были бы выдумкой.
-`;
-  await writeFile(resultsPath, markdown);
-  console.log(markdown);
-}
-
-function percent(value: number) {
-  return `${(value * 100).toFixed(1)}%`;
-}
-
-async function loadQuestions(): Promise<Question[]> {
-  const raw = await readFile(questionsPath, "utf8");
-  return raw
+const sets = { questions: 27, paraphrases: 44, holdout: 32, scan: 6 };
+async function load(name: keyof typeof sets) {
+  const cases = (await readFile("eval/" + name + ".jsonl", "utf8"))
+    .trim()
     .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as Question);
+    .map((line) => item.parse(JSON.parse(line)));
+  if (cases.length !== sets[name] || new Set(cases.map((q) => q.question)).size !== cases.length)
+    throw Error("Invalid evaluation set: " + name);
+  return cases;
 }
-
-async function scoreMode(questions: Question[], mode: RetrieveMode) {
-  const ranks: Array<number | null> = [];
-  let unansweredHeld = 0;
-  let unansweredTotal = 0;
-  for (const item of questions) {
-    const found = await retrieve(item.question, "demo", mode);
-    if (!item.answered) {
-      unansweredTotal += 1;
-      if (found.sources.length === 0) unansweredHeld += 1;
-      continue;
+async function ingest(title: string, bytes: Uint8Array) {
+  const id = crypto.randomUUID();
+  await enqueueDocument(
+    { id, title, userId: DEMO_USER_ID, mime: title.endsWith(".pdf") ? "application/pdf" : "text/markdown" },
+    bytes,
+  );
+  await processDocument(id, "eval");
+  return id;
+}
+async function generate(question: string, sources: CitationSource[]) {
+  if (!sources.length) return NO_ANSWER;
+  const response = await fetch("http://127.0.0.1:8000/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(90000),
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: 160,
+      chat_template_kwargs: { enable_thinking: false },
+      messages: [
+        { role: "system", content: buildSystemPrompt(sources) },
+        { role: "user", content: question },
+      ],
+    }),
+  });
+  if (!response.ok) throw Error("Local chat HTTP " + response.status);
+  const data = z
+    .object({
+      model: z.literal(model),
+      choices: z.array(z.object({ message: z.object({ content: z.string().min(1) }) })).min(1),
+    })
+    .parse(await response.json());
+  return data.choices[0].message.content;
+}
+async function score(name: keyof typeof sets, scope?: string[]) {
+  const questions = await load(name);
+  const expected = { questions: 22, paraphrases: 44, holdout: 24, scan: 4 };
+  if (questions.filter((q) => q.answered).length !== expected[name])
+    throw Error("Invalid answer count: " + name);
+  const db = getPool();
+  const corpus = (
+    await db.query(
+      "select d.title,c.content,c.page,c.embedding_model from documents d join chunks c on c.document_id=d.id where d.status='ready' and ($1::uuid[] is null or d.id=any($1))",
+      [scope ?? null],
+    )
+  ).rows;
+  const provider = getEmbeddingProvider();
+  if (!corpus.length || corpus.some((c) => c.embedding_model !== provider.model))
+    throw Error("Missing embeddings for " + name);
+  for (const q of questions)
+    if (
+      q.answered &&
+      !corpus.some(
+        (c) => c.title === q.document && c.content.includes(q.phrase) && (!q.page || q.page === c.page),
+      )
+    )
+      throw Error("Invalid ground truth: " + q.question);
+  for (const mode of ["vector", "hybrid"] as const) {
+    const ranks: (number | null)[] = [];
+    let held = 0,
+      negative = 0,
+      ms = 0,
+      tokens = 0;
+    const outcomes = [];
+    for (const q of questions) {
+      const start = performance.now();
+      const found = await retrieve(q.question, DEMO_USER_ID, mode, scope);
+      ms += performance.now() - start;
+      tokens += found.embeddingTokens;
+      if (found.model !== provider.model) throw Error("Unexpected embedding fallback: " + q.question);
+      if (q.answered) ranks.push(firstHitRank(found.sources, q));
+      else {
+        negative++;
+        if (!found.sources.length) held++;
+        else if (mode === "hybrid")
+          console.log(
+            "negative-hit",
+            name,
+            q.question,
+            found.sources[0].documentTitle,
+            found.sources[0].heading,
+          );
+      }
+      if (answers && mode === "hybrid" && (name === "holdout" || name === "scan")) {
+        const text = await generate(q.question, found.sources);
+        const result = gradeAnswer(q, text, found.sources);
+        outcomes.push(result);
+        console.log(
+          "answer",
+          JSON.stringify({ question: q.question, text, ...result, generated: found.sources.length > 0 }),
+        );
+      }
     }
-    if (!item.document || !item.phrase)
-      throw new Error(`У вопроса нет ожидаемого источника: ${item.question}`);
-    ranks.push(firstHitRank(found.sources, { document: item.document, phrase: item.phrase }));
+    const stats = {
+      name,
+      mode,
+      provider: provider.model,
+      total: ranks.length,
+      hit1: hitAt(ranks, 1),
+      hit3: hitAt(ranks, 3),
+      mrr: meanReciprocalRank(ranks),
+      held,
+      negative,
+      ms: ms / questions.length,
+      tokens,
+    };
+    console.log("score", JSON.stringify(stats));
+    if (outcomes.length)
+      console.log(
+        "answers",
+        name,
+        JSON.stringify({
+          facts: outcomes.filter((x) => x.fact).length,
+          citations: outcomes.filter((x) => x.citation).length,
+          grounded: outcomes.filter((x) => x.fact && x.citation).length,
+          refused: outcomes.filter((x) => x.refusal).length,
+        }),
+      );
+    if (check && mode === "hybrid") {
+      const floors = {
+        questions: [16, 22, 0.863, 4],
+        paraphrases: [33, 41, 0.829, 0],
+        holdout: [19, 23, 0.861, 0],
+        scan: [4, 4, 1, 0],
+      };
+      const [top1, top3, mrr, minHeld] = floors[name];
+      if (
+        stats.hit1 < top1 / ranks.length ||
+        stats.hit3 < top3 / ranks.length ||
+        stats.mrr < mrr ||
+        held < minHeld
+      )
+        throw Error("Retrieval regression: " + name);
+    }
   }
-  return {
-    hit1: hitAt(ranks, 1),
-    hit3: hitAt(ranks, 3),
-    hit5: hitAt(ranks, 5),
-    mrr: meanReciprocalRank(ranks),
-    unansweredHeld,
-    unansweredTotal,
-    answered: ranks.length,
-  };
 }
-
-if (!process.env.EMBEDDING_PROVIDER) process.env.EMBEDDING_PROVIDER = "local";
-if (
-  process.env.EMBEDDING_PROVIDER !== "local" &&
-  !(process.env.EMBEDDING_BASE_URL && process.env.EMBEDDING_API_KEY)
-) {
-  process.env.EMBEDDING_PROVIDER = "local";
+async function run() {
+  const dir = await mkdtemp(join(tmpdir(), "context-eval-"));
+  try {
+    Object.assign(process.env, {
+      DATABASE_URL: "",
+      DA_PGLITE_DIR: "memory://",
+      UPLOADS_DIR: dir,
+      EMBEDDING_PROVIDER: semantic ? "openai-compatible" : "local",
+      EMBEDDING_BASE_URL: "http://127.0.0.1:39847/v1",
+      EMBEDDING_MODEL: "qwen3-embedding",
+      EMBEDDING_QUERY_MODEL: "qwen3-embedding",
+      EMBEDDING_API_KEY: "fixture",
+      RETRIEVAL_MIN_SIMILARITY: "0.25",
+      RETRIEVAL_TOP_K: "6",
+      CHUNK_SIZE: "800",
+      CHUNK_OVERLAP: "150",
+      DAILY_LIMIT_RUB: "50",
+      BETTER_AUTH_SECRET: crypto.randomUUID(),
+    });
+    delete process.env.OPENROUTER_API_KEY;
+    resetEnvCache();
+    await ensureDatabase();
+    await score("questions");
+    await score("paraphrases");
+    const ids = [];
+    for (const name of ["archive.md", "library.md", "workshop.md"])
+      ids.push(await ingest(name, await readFile("eval/holdout/" + name)));
+    await score("holdout", ids);
+    if (scan) {
+      const { chromium } = await import("playwright");
+      const { makeScan } = await import("../e2e/scan");
+      const browser = await chromium.launch();
+      try {
+        const id = await ingest("scan.pdf", await makeScan(await browser.newPage()));
+        await score("scan", [id]);
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
-
-await ensureDatabase();
-const questions = await loadQuestions();
-const env = getEnv();
-const provider =
-  env.EMBEDDING_PROVIDER === "local" || !env.EMBEDDING_BASE_URL ? "local" : env.EMBEDDING_PROVIDER;
-const local = provider === "local";
-
-try {
-  const vector = await scoreMode(questions, "vector");
-  const hybrid = await scoreMode(questions, "hybrid");
-  const rows = [
-    ["вектор", vector],
-    ["гибрид, RRF k=60", hybrid],
-  ] as const;
-  const table = [
-    "| режим | hit@1 | hit@3 | hit@5 | MRR | вопросы без ответа, порог удержал |",
-    "| --- | --- | --- | --- | --- | --- |",
-    ...rows.map(
-      ([label, score]) =>
-        `| ${label} | ${percent(score.hit1)} | ${percent(score.hit3)} | ${percent(score.hit5)} | ${score.mrr.toFixed(3)} | ${score.unansweredHeld}/${score.unansweredTotal} |`,
-    ),
-  ].join("\n");
-  const markdown = `# Результаты оценки
-
-Дата: ${moscowDate()} (Europe/Moscow).
-
-${local ? "Эмбеддинги локальные: это хеш токенов (`local-hash`), не семантическая модель. Таблица ниже — настоящий прогон по демо-корпусу в этом режиме. По ней нельзя судить о качестве нейросетевого поиска." : `Модель эмбеддингов: ${env.EMBEDDING_MODEL}. Провайдер: ${provider}.`}
-
-Размер фрагмента: ${env.CHUNK_SIZE} символов, перекрытие: ${env.CHUNK_OVERLAP}. Порог сходства: ${env.RETRIEVAL_MIN_SIMILARITY}. Top-k: ${env.RETRIEVAL_TOP_K}. Провайдер эмбеддингов в прогоне: ${provider}.
-
-Вопросов с ответом в корпусе: ${vector.answered}. Вопросов без ответа в документах: ${vector.unansweredTotal}. Для вопросов без ответа «порог удержал» значит, что retrieve не вернул ни одного фрагмента. У гибридного режима в этот список может попасть полнотекстовое совпадение даже при низком векторном сходстве: это не подмена порога.
-
-${table}
-
-Набор: \`eval/questions.jsonl\`. Попадание — фрагмент в top-k содержит ключевую фразу и имя ожидаемого файла.
-`;
-  await writeFile(resultsPath, markdown);
-  console.log(markdown);
-  process.exit(0);
-} catch (error) {
-  const message = error instanceof Error ? error.message : "неизвестная ошибка";
-  await writeSkipped(`Прогон остановился до таблицы: ${message}`);
-  process.exit(0);
-}
+await run().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  },
+);

@@ -1,0 +1,6 @@
+{"document": "scan.pdf", "question": "До какого времени открыта запись?", "answered": true, "phrase": "20:00", "fact": "20:00", "page": 2}
+{"document": "scan.pdf", "question": "Продолжительность первичного приёма в минутах?", "answered": true, "phrase": "30 минут", "fact": "30", "page": 2}
+{"document": "scan.pdf", "question": "Какой документ понадобится для визита?", "answered": true, "phrase": "паспорт", "fact": "паспорт", "page": 2}
+{"document": "scan.pdf", "question": "Как часто работает регистратура?", "answered": true, "phrase": "ежедневно", "fact": "ежедневно", "page": 2}
+{"question": "Какой номер телефона у регистратуры?", "answered": false}
+{"question": "Сколько стоит первичный приём?", "answered": false}

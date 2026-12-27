@@ -1,0 +1,32 @@
+{"question": "Как называется библиотека?", "answered": true, "document": "library.md", "phrase": "Библиотека «Маяк»", "fact": "Маяк"}
+{"question": "Сколько дней действителен абонемент?", "answered": true, "document": "library.md", "phrase": "Абонемент действует 180 дней", "fact": "180"}
+{"question": "Сколько книг можно держать на руках?", "answered": true, "document": "library.md", "phrase": "Читатель берёт до семи книг одновременно", "fact": "семи"}
+{"question": "Сколько раз разрешено продление выдачи?", "answered": true, "document": "library.md", "phrase": "Продлить выдачу можно дважды", "fact": "дважды"}
+{"question": "Как долго библиотека держит бронь?", "answered": true, "document": "library.md", "phrase": "Бронь хранится 48 часов", "fact": "48"}
+{"question": "Где посмотреть свежие журналы в зале периодики?", "answered": true, "document": "library.md", "phrase": "Зал периодики находится на третьем этаже", "fact": "третьем"}
+{"question": "Вместимость читального зала в местах?", "answered": true, "document": "library.md", "phrase": "В читальном зале 36 мест", "fact": "36"}
+{"question": "Чем открыть ячейку для вещей?", "answered": true, "document": "library.md", "phrase": "Ячейки для вещей открываются по читательскому билету", "fact": "читательскому билету"}
+{"question": "Как называется мастерская?", "answered": true, "document": "workshop.md", "phrase": "Мастерская «Орбита»", "fact": "Орбита"}
+{"question": "В какой день можно забронировать станок?", "answered": true, "document": "workshop.md", "phrase": "Бронирование станка открывается по понедельникам", "fact": "понедельникам"}
+{"question": "Сколько минут продолжается смена в мастерской?", "answered": true, "document": "workshop.md", "phrase": "Длительность смены в мастерской — 90 минут", "fact": "90"}
+{"question": "Номер зала для инструктажа?", "answered": true, "document": "workshop.md", "phrase": "Инструктаж проводится в зале Б-14", "fact": "Б-14"}
+{"question": "Сколько деталей печатают за смену?", "answered": true, "document": "workshop.md", "phrase": "За одну смену можно напечатать 3 детали", "fact": "3"}
+{"question": "Каков предел размера макета в сантиметрах?", "answered": true, "document": "workshop.md", "phrase": "Максимальный размер макета — 24 сантиметра", "fact": "24"}
+{"question": "До какого времени выдают инструменты?", "answered": true, "document": "workshop.md", "phrase": "Выдача инструментов заканчивается в 18:45", "fact": "18:45"}
+{"question": "Какое расширение нужно для эскиза?", "answered": true, "document": "workshop.md", "phrase": "Эскиз принимается в формате SVG", "fact": "SVG"}
+{"question": "Как называется фотоархив?", "answered": true, "document": "archive.md", "phrase": "Фотоархив «Сирень»", "fact": "Сирень"}
+{"question": "Срок изготовления копий в фотоархиве в рабочих днях?", "answered": true, "document": "archive.md", "phrase": "Заказ копий выполняется за 12 рабочих дней", "fact": "12"}
+{"question": "Сколько дней доступны цифровые копии?", "answered": true, "document": "archive.md", "phrase": "Цифровые копии хранятся 45 дней", "fact": "45"}
+{"question": "Где забрать плёнки?", "answered": true, "document": "archive.md", "phrase": "Плёнки выдают в кабинете 207", "fact": "207"}
+{"question": "С каким разрешением сканируют фотографии?", "answered": true, "document": "archive.md", "phrase": "Разрешение сканирования — 600 dpi", "fact": "600"}
+{"question": "Какой шифр у коллекции пейзажей?", "answered": true, "document": "archive.md", "phrase": "Индекс коллекции пейзажей — ЛС-93", "fact": "ЛС-93"}
+{"question": "В каком формате передают файлы в архив?", "answered": true, "document": "archive.md", "phrase": "Архив принимает файлы TIFF", "fact": "TIFF"}
+{"question": "Что требуется для просмотра негативов?", "answered": true, "document": "archive.md", "phrase": "Для просмотра негативов нужна предварительная запись", "fact": "предварительная запись"}
+{"question": "Сколько стоит годовой абонемент библиотеки?", "answered": false}
+{"question": "Есть ли в библиотеке кафе?", "answered": false}
+{"question": "Какой штраф за утерянную книгу?", "answered": false}
+{"question": "Адрес мастерской «Орбита»?", "answered": false}
+{"question": "Какая марка станка используется в мастерской?", "answered": false}
+{"question": "Где находится парковка у фотоархива?", "answered": false}
+{"question": "Кто директор архива «Сирень»?", "answered": false}
+{"question": "Какой телефон у отдела сканирования?", "answered": false}
