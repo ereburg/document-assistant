@@ -14,8 +14,6 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
-  Minus,
-  Plus,
   Search,
   X,
 } from "lucide-react";
@@ -23,12 +21,15 @@ import {
   documentLabel,
   matchRange,
   paginate,
+  readCitation,
+  pageHighlight,
   type ReaderData,
   fileInfo,
   formatSize,
 } from "@/entities/document";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { ReaderTools } from "@/features/read-pdf/ui/reader-tools";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
 import { DocumentProgress, DocumentStatus } from "@/features/document-controls/ui/document-status";
 
@@ -55,18 +56,8 @@ export function DocumentReader({
   refresh: () => void;
 }) {
   const { document: file, chunks } = data;
-  const { pages, count, numbered, outline } = useMemo(() => paginate(data), [data]);
-  const [anchor, from, to] = fragment.split(":");
-  const linked = chunks.find((c) => anchor === "chunk-" + c.id);
-  const excerpt =
-    linked &&
-    Number.isInteger(+from) &&
-    +from >= 0 &&
-    Number.isInteger(+to) &&
-    +to > +from &&
-    +to <= linked.content.length
-      ? ([+from, +to] as const)
-      : undefined;
+  const { pages, count, numbered, outline, positions } = useMemo(() => paginate(data), [data]);
+  const { linked, excerpt } = readCitation(chunks, fragment);
   const [cursor, setCursor] = useState<{ number: number; id?: string }>();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState(false);
@@ -83,12 +74,13 @@ export function DocumentReader({
   );
   const result = hits[hit];
   const target = result ?? (cursor ? undefined : linked);
-  const position = target ? (target.page ?? chunks.indexOf(target) + 1) : (cursor?.number ?? 1);
+  const position = target ? (positions.get(target.id) ?? 1) : (cursor?.number ?? 1);
   const selected = target?.id ?? cursor?.id;
   const focus =
     result ??
-    (position === (linked?.page ?? 0) ? linked : undefined) ??
+    (linked && position === positions.get(linked.id) ? linked : undefined) ??
     chunks.find((c) => c.id === cursor?.id);
+  const focusPage = focus && positions.get(focus.id);
   const range = result ? matchRange(result.content, query) : focus && focus === linked ? excerpt : undefined;
   const visible = pages.get(position) ?? [];
   const currentHeading = visible.find((chunk) => chunk.id === selected)?.heading;
@@ -243,59 +235,17 @@ export function DocumentReader({
       <div className="flex min-h-0 flex-1">
         {!full && <div className="outline-pane hidden md:block">{contents}</div>}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="reader-tools">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Предыдущая страница"
-              disabled={position <= 1}
-              onClick={() => go(position - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            {file.originalPdf && (
-              <button
-                className="page-jump"
-                title="Перейти на страницу"
-                onClick={() => drawer.current?.showModal()}
-                aria-label="Выбрать страницу"
-              >
-                {position} / {count}
-              </button>
-            )}
-            <span className={file.originalPdf ? "sr-only" : undefined} aria-live="polite">
-              {numbered ? "стр." : "№"} {position} из {count}
-            </span>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Следующая страница"
-              disabled={position >= count}
-              onClick={() => go(position + 1)}
-            >
-              <ChevronRight />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={file.originalPdf ? "Уменьшить масштаб" : "Уменьшить текст"}
-              disabled={zoom <= 80}
-              onClick={() => setZoom(zoom - 10)}
-            >
-              <Minus />
-            </Button>
-            <button aria-label="Сбросить масштаб" onClick={() => setZoom(100)}>
-              {zoom}%
-            </button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={file.originalPdf ? "Увеличить масштаб" : "Увеличить текст"}
-              disabled={zoom >= (file.originalPdf ? 300 : 180)}
-              onClick={() => setZoom(zoom + 10)}
-            >
-              <Plus />
-            </Button>
+          <ReaderTools
+            surface="document"
+            position={position}
+            count={count}
+            numbered={numbered}
+            original={file.originalPdf}
+            zoom={zoom}
+            onZoom={setZoom}
+            onGo={go}
+            onJump={() => drawer.current?.showModal()}
+          >
             <Button
               size="icon-sm"
               variant="ghost"
@@ -304,7 +254,7 @@ export function DocumentReader({
             >
               {full ? <Minimize2 /> : <Maximize2 />}
             </Button>
-          </div>
+          </ReaderTools>
           <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-5 sm:px-7" ref={scroll}>
             <PdfPage
               scanned={data.ocrPages?.includes(position)}
@@ -312,8 +262,7 @@ export function DocumentReader({
               id={file.id}
               number={position}
               zoom={zoom}
-              context={focus?.content}
-              range={range}
+              {...pageHighlight(position, focusPage, focus?.content, range)}
             >
               <article className="reader-sheet" style={{ fontSize: zoom + "%" }}>
                 <div className="reader-title">

@@ -330,7 +330,7 @@ test("PDF original, private access, chat citation and exact page in a new tab", 
     await page.getByRole("link", { name: /Открыть в документе/ }).click();
     const tab = await popup;
     await expect(tab.locator(".pdf-sheet mark").first()).toBeInViewport();
-    await expect(tab.getByRole("button", { name: "Выбрать страницу" })).toHaveText("2 / 2");
+    await expect(tab.getByRole("button", { name: "Выбрать страницу, сейчас 2 / 2" })).toHaveText("2 / 2");
     await tab.screenshot({ path: info.outputPath("reader.png"), animations: "disabled" });
     await tab.getByRole("button", { name: "Повернуть страницу" }).click();
     await expect(tab.locator(".pdf-text")).toHaveAttribute("data-main-rotation", "90");
@@ -339,6 +339,12 @@ test("PDF original, private access, chat citation and exact page in a new tab", 
     await tab.getByRole("spinbutton").fill("1");
     await tab.getByRole("button", { name: "Перейти", exact: true }).click();
     await expect(tab.locator(".pdf-text")).toContainText("Памятка");
+    await expect(tab.locator(".pdf-text mark")).toHaveCount(0);
+    await tab.getByRole("button", { name: "Следующая страница" }).click();
+    await expect(tab.locator(".pdf-text mark").first()).toBeInViewport();
+    await expect
+      .poll(async () => (await tab.locator(".pdf-text mark").allTextContents()).join("").replace(/\s/g, ""))
+      .toBe(await quote());
     await tab.getByRole("button", { name: "Поиск в документе" }).click();
     await tab.getByRole("searchbox").fill("бесплатна");
     await expect(tab.locator(".pdf-text mark")).toHaveText("бесплатна");

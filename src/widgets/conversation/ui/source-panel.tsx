@@ -1,19 +1,16 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
-  ChevronLeft,
-  ChevronRight,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Plus,
-  FileText,
-  X,
-} from "lucide-react";
+import { useMemo, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowUpRight, ChevronDown, ChevronUp, Maximize2, Minimize2, FileText, X } from "lucide-react";
 import { useResource } from "@/shared/lib/use-resource";
-import { documentLabel, documentDetail, sentenceRange, documentKeys } from "@/entities/document";
+import {
+  documentLabel,
+  documentDetail,
+  paginate,
+  citationFragment,
+  pageHighlight,
+  sentenceRange,
+  documentKeys,
+} from "@/entities/document";
+import { ReaderTools } from "@/features/read-pdf/ui/reader-tools";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
 import { Button } from "@/shared/ui/button";
 import type { CitationSource } from "@/entities/chat-message";
@@ -50,19 +47,11 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
     documentDetail,
     "Не удалось получить весь документ",
   );
-  const chunks = data?.chunks ?? [];
-  const pdf = source.page != null;
-  const anchor = pdf
-    ? source.page! - 1
-    : Math.max(
-        0,
-        chunks.findIndex((c) => c.id === source.chunkId),
-      );
-  const count = pdf
-    ? (data?.document.pageCount ?? Math.max(anchor + 1, ...chunks.map((c) => c.page ?? 0)))
-    : chunks.length;
+  const layout = useMemo(() => (data ? paginate(data) : undefined), [data]);
+  const pdf = layout?.numbered ?? source.page != null;
+  const anchor = layout?.positions.get(source.chunkId) ?? source.page ?? 1;
   const position = cursor ?? anchor;
-  const visible = chunks.filter((chunk, i) => (pdf ? chunk.page === position + 1 : i === position));
+  const visible = layout?.pages.get(position) ?? [];
   const reader = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
@@ -148,7 +137,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
         </h2>
         <strong className="min-w-0 flex-1 truncate" title={source.documentTitle}>
           {documentLabel(source.documentTitle, source.demo)}
-          {data?.ocrPages?.includes(position + 1) && (
+          {data?.ocrPages?.includes(position) && (
             <span className="block text-xs font-medium text-muted-foreground">
               Скан PDF · Текст распознан
             </span>
@@ -167,52 +156,16 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
           <X />
         </Button>
       </header>
-      <div className="reader-tools">
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Назад по документу"
-          disabled={!data || position === 0}
-          onClick={() => setCursor(position - 1)}
-        >
-          <ChevronLeft />
-        </Button>
-        <span aria-live="polite">
-          {pdf ? "стр." : "Фрагмент"} {position + 1}
-          {count > 0 && data ? " из " + count : ""}
-        </span>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Вперёд по документу"
-          disabled={!data || position + 1 >= count}
-          onClick={() => setCursor(position + 1)}
-        >
-          <ChevronRight />
-        </Button>
-        <span className="mx-1 h-4 border-l border-border" />
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={original ? "Уменьшить масштаб" : "Уменьшить текст"}
-          disabled={zoom <= 80}
-          onClick={() => setZoom(zoom - 10)}
-        >
-          <Minus />
-        </Button>
-        <button aria-label="Сбросить масштаб" onClick={() => setZoom(100)}>
-          {zoom}%
-        </button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={original ? "Увеличить масштаб" : "Увеличить текст"}
-          disabled={zoom >= (original ? 300 : 180)}
-          onClick={() => setZoom(zoom + 10)}
-        >
-          <Plus />
-        </Button>
-      </div>
+      <ReaderTools
+        surface="source"
+        position={position}
+        count={layout?.count}
+        numbered={pdf}
+        original={original}
+        zoom={zoom}
+        onZoom={setZoom}
+        onGo={setCursor}
+      />
       <div ref={reader} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 sm:px-6">
         {error && (
           <button className="mb-3 text-sm text-destructive" onClick={refresh}>
@@ -223,13 +176,12 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
           <p className="text-sm text-destructive">Фрагмент помечен при индексации</p>
         )}
         <PdfPage
-          scanned={data?.ocrPages?.includes(position + 1)}
+          scanned={data?.ocrPages?.includes(position)}
           enabled={original}
           id={source.documentId}
-          number={position + 1}
+          number={position}
           zoom={zoom}
-          context={position === anchor ? source.content : undefined}
-          range={range}
+          {...pageHighlight(position, anchor, source.content, range)}
         >
           <div className="reader-sheet" style={{ fontSize: zoom / 100 + "rem" }}>
             <div className="reader-title">
@@ -247,7 +199,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
             {position !== anchor && !visible.length && <p>На этой странице нет извлечённого текста.</p>}
             <footer>
               {pdf ? "Страница" : "Фрагмент"}
-              <span>{String(position + 1).padStart(2, "0")}</span>
+              <span>{String(position).padStart(2, "0")}</span>
             </footer>
           </div>
         </PdfPage>
@@ -260,7 +212,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
         )}
         <Button asChild variant="ghost" size="sm">
           <a
-            href={`/documents/${encodeURIComponent(source.documentId)}#chunk-${encodeURIComponent(source.chunkId)}${range ? ":" + range.join(":") : ""}`}
+            href={`/documents/${encodeURIComponent(source.documentId)}#${citationFragment(source.chunkId, range)}`}
             target="_blank"
             rel="noopener noreferrer"
           >
