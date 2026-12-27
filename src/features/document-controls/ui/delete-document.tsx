@@ -53,14 +53,15 @@ export function DeleteDocument({
       }}
       aria-labelledby="delete-title"
       aria-describedby="delete-description"
-      className="fixed inset-0 m-auto w-[min(26rem,92vw)] rounded-lg border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/40"
+      className="fixed inset-0 m-auto w-[min(26rem,92vw)] floating-surface p-5"
     >
       <h2 id="delete-title" className="text-xl">
         Удалить документ?
       </h2>
-      <p id="delete-description" className="my-4 text-sm leading-6 wrap-anywhere">
-        Файл «{row.title}» и его фрагменты будут удалены. Ответы в чатах сохранятся, но ссылки на этот файл
-        перестанут открываться.
+      <p id="delete-description" className="my-4 text-sm leading-6 text-muted-foreground">
+        <strong className="mb-2 block font-semibold text-foreground wrap-anywhere">{row.title}</strong>
+        Файл и его фрагменты будут удалены. Ответы в чатах сохранятся, но ссылки на файл перестанут
+        открываться.
       </p>
       {failed && (
         <p role="alert" className="mb-3 text-sm text-destructive">

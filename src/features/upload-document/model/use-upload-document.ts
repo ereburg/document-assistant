@@ -42,8 +42,8 @@ export function useUploadDocument() {
       else finishUpload();
       toast.add({
         type: "success",
-        title: `Файл «${file.name}» загружен`,
-        description: "Отправлен на индексацию",
+        title: "Файл загружен",
+        description: `«${file.name}» отправлен на индексацию`,
       });
       return result;
     } catch (error) {

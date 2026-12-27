@@ -1,30 +1,10 @@
 .account-root {
-  --bg: #f2f4f1;
-  --panel: white;
-  --fg: #1b201d;
-  --sub: #626b65;
-  --line: #e4e7e2;
-  --green: #367443;
-  --soft: #e2efd9;
-  --btn: white;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--desk);
+  color: var(--foreground);
   min-height: 100dvh;
   padding: 0 4vw 82px;
   display: grid;
   grid-template-rows: auto 1fr;
-}
-.dark .account-root {
-  --bg: #171918;
-  --panel: #202321;
-  --fg: #eef2ed;
-  --sub: #a7afa8;
-  --line: #363b37;
-  --green: #a4d49b;
-  --soft: #2c4231;
-  --btn: #132919;
-}
-.account-root {
   font-size: 15px;
   letter-spacing: -0.02em;
   height: 100dvh;
@@ -58,7 +38,7 @@
   .brand-mark {
     width: 31px;
     height: 31px;
-    color: var(--green);
+    color: var(--primary);
   }
   button,
   input {
@@ -73,12 +53,19 @@
   button {
     cursor: pointer;
     justify-content: center;
-    transition: background 0.16s;
+    transition:
+      background-color var(--press),
+      transform var(--press) var(--ease-out-ui);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:enabled:active {
+      transform: scale(0.98);
+    }
   }
   button:hover,
   .chosen {
-    background: var(--soft);
-    color: var(--green);
+    background: var(--accent);
+    color: var(--primary);
   }
   button:disabled {
     opacity: 0.5;
@@ -88,10 +75,10 @@
     justify-self: center;
     display: flex;
     width: min(820px, 100%);
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 24px;
-    box-shadow: 0 12px 35px #0f271007;
+    box-shadow: var(--shadow);
     overflow: hidden;
   }
   .login {
@@ -100,12 +87,12 @@
   section {
     padding: 42px;
     width: 100%;
-    animation: account-enter 0.2s ease-out;
+    animation: account-enter var(--reveal) var(--ease-out-ui);
   }
   aside {
     width: 225px;
     flex: none;
-    border-right: 1px solid var(--line);
+    border-right: 1px solid var(--border);
     padding: 30px 18px;
     display: flex;
     flex-direction: column;
@@ -131,7 +118,7 @@
   .info,
   .or,
   h4 {
-    color: var(--sub);
+    color: var(--muted-foreground);
     line-height: 1.55;
   }
   p {
@@ -150,12 +137,12 @@
   }
   input,
   .outline {
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     width: 100%;
     margin-top: 8px;
   }
   input:focus {
-    outline: 2px solid var(--green);
+    outline: 2px solid var(--primary);
   }
   .input {
     position: relative;
@@ -166,15 +153,15 @@
     bottom: 0;
   }
   .primary {
-    background: var(--green);
-    color: var(--btn);
+    background: var(--primary);
+    color: var(--primary-foreground);
     width: 100%;
     font-weight: 600;
     margin-top: 22px;
   }
   .primary:hover {
-    color: var(--btn);
-    background: var(--green);
+    color: var(--primary-foreground);
+    background: var(--primary);
     filter: brightness(0.93);
   }
   .or {
@@ -189,11 +176,11 @@
     content: "";
     height: 1px;
     flex: 1;
-    background: var(--line);
+    background: var(--border);
   }
   center {
     margin: 13px 0 -15px;
-    color: var(--green);
+    color: var(--primary);
     font-size: 14px;
   }
   .out {
@@ -205,8 +192,8 @@
     left: 50%;
     transform: translateX(-50%);
     padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 16px;
     gap: 2px;
     font-size: 14px;
@@ -219,8 +206,8 @@
   b {
     display: grid;
     place-items: center;
-    background: var(--soft);
-    color: var(--green);
+    background: var(--accent);
+    color: var(--primary);
     width: 60px;
     height: 60px;
     border-radius: 50%;
@@ -231,7 +218,7 @@
     min-height: 58px;
     padding: 0 5px;
     text-align: left;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
     border-radius: 0;
   }
   .row span {
@@ -248,10 +235,10 @@
   }
   .info svg {
     margin-top: 2px;
-    color: var(--green);
+    color: var(--primary);
   }
   em {
-    color: var(--green);
+    color: var(--primary);
     font:
       500 13px -apple-system,
       Arial;
@@ -262,14 +249,14 @@
   }
   .editor {
     justify-content: space-between;
-    background: var(--bg);
+    background: var(--desk);
     border-radius: 12px;
     padding: 6px 12px;
     margin: 0 0 14px;
     font-size: 14px;
   }
   .editor button {
-    color: var(--green);
+    color: var(--primary);
   }
   .editor input {
     min-width: 0;
@@ -278,7 +265,7 @@
   @media (max-width: 700px) {
     & {
       padding: 0 19px 84px;
-      background: var(--panel);
+      background: var(--card);
     }
     header {
       height: 68px;
@@ -333,8 +320,8 @@
     margin-left: auto;
   }
   form button[type="submit"] {
-    background: var(--green);
-    color: var(--btn);
+    background: var(--primary);
+    color: var(--primary-foreground);
     width: 100%;
     font-weight: 600;
   }
@@ -363,11 +350,11 @@
     margin-bottom: 0;
   }
   .editor input {
-    background: var(--panel);
+    background: var(--card);
   }
   .editor button {
-    border: 1px solid var(--line);
-    background: var(--panel);
+    border: 1px solid var(--border);
+    background: var(--card);
   }
   .editor button[type="submit"] {
     width: auto;
@@ -376,12 +363,12 @@
     width: 100%;
   }
   input {
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
   }
   .provider .row:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid var(--green);
+    outline: 2px solid var(--primary);
   }
   .mobile-out {
     display: none;

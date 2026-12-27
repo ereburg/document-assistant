@@ -48,6 +48,10 @@ test("keyboard upload, long filename and confirmation", async ({ page }, info) =
   await page.keyboard.press("Tab");
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();
+  await expect(page.locator('[data-slot="input-group"]').filter({ has: search })).toHaveCSS(
+    "outline-width",
+    "2px",
+  );
   await search.fill("памятка");
   await expect(page.getByRole("link", { name: pdf.title })).toHaveCount(0);
   await search.fill("");
@@ -143,6 +147,17 @@ test("expenses switch periods, zero and fractional charges", async ({ page }, in
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole("button", { name: "Тёмная тема" }).click();
   const today = page.getByRole("button", { name: "Сегодня" });
+  await today.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      today.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return [-5, rect.height + 5].every(
+          (offset) => document.elementFromPoint(rect.left + rect.width / 2, rect.top + offset) === button,
+        );
+      }),
+    )
+    .toBe(true);
   await today.press("Space");
   await expect(today).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("OpenAI")).toHaveCount(0);

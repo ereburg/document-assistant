@@ -118,9 +118,9 @@ test("shows an immediate loading state while a composer PDF upload is in flight"
   release();
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);
-  const successToast = page.getByRole("dialog", { name: "Файл «small.pdf» загружен" });
+  const successToast = page.getByRole("dialog", { name: "Файл загружен" });
   await expect(successToast).toBeVisible();
-  await expect(successToast.getByText("Отправлен на индексацию")).toBeVisible();
+  await expect(successToast.getByText("«small.pdf» отправлен на индексацию")).toBeVisible();
   await successToast.hover();
   const closeToast = successToast.getByRole("button", { name: "Закрыть уведомление" });
   await expect(closeToast).toBeVisible();
@@ -188,9 +188,9 @@ test("shows a success toast that stays visible after redirecting to documents", 
   await expect(page.getByRole("status", { name: "Загрузка файла" }).first()).toBeVisible();
   release();
   await expect(page).toHaveURL(/\/documents$/);
-  const successToast = page.getByRole("dialog", { name: "Файл «small.pdf» загружен" });
+  const successToast = page.getByRole("dialog", { name: "Файл загружен" });
   await expect(successToast).toBeVisible();
-  await expect(successToast.getByText("Отправлен на индексацию")).toBeVisible();
+  await expect(successToast.getByText("«small.pdf» отправлен на индексацию")).toBeVisible();
 });
 
 test("shows an error toast when upload fails", async ({ page }) => {

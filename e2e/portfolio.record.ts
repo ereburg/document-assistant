@@ -52,7 +52,7 @@ test("record a document question and check its source", async ({ browser, page: 
     const item = page.locator(".file-item").filter({ hasText: title });
     await expect(item.getByText("Готов", { exact: true })).toBeVisible({ timeout: 25000 });
     await page.mouse.move(8, 8);
-    await expect(page.getByText("Отправлен на индексацию")).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Файл загружен" })).toBeHidden();
     await shot("documents-light");
     await wait(1700);
     await click(button(/Действия с файлом «Памятка/));

@@ -87,7 +87,7 @@ export function HistoryDialog({
         if (!saving) close();
       }}
       aria-labelledby="history-title"
-      className="fixed inset-0 m-auto w-[min(34rem,94vw)] rounded-lg border border-border bg-card text-foreground shadow-xl backdrop:bg-black/40"
+      className="fixed inset-0 m-auto w-[min(34rem,94vw)] floating-surface"
     >
       <div className="flex max-h-[85dvh] flex-col gap-4 p-4 sm:p-6">
         <header className="flex items-center justify-between gap-2">
@@ -151,7 +151,7 @@ export function HistoryDialog({
           </form>
         ) : (
           <>
-            <label className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
+            <label className="history-search flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
               <Search className="shrink-0" size={16} />
               <input
                 className="min-w-0 flex-1 outline-none"

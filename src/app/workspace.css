@@ -8,7 +8,6 @@
   --desk: #1a1c1b;
   --pdf: #ea8273;
   --docx: #78a7ee;
-  --border: #2c2f2d;
 }
 body {
   font-weight: 500;
@@ -191,10 +190,21 @@ body {
   font-size: 13px;
   color: var(--muted-foreground);
 }
+@media (pointer: coarse), (width < 640px) {
+  /* Expand the 32px segment vertically without moving the spending chart. */
+  .period button {
+    position: relative;
+  }
+  .period button::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+}
 .period [aria-pressed="true"] {
   background: var(--background);
   color: var(--foreground);
-  box-shadow: 0 1px 5px #0001;
+  box-shadow: var(--shadow);
 }
 .breakdown {
   gap: 54px;
@@ -553,13 +563,31 @@ dialog.outline-pane {
 
 /* File actions and compact layouts */
 .file-menu {
-  min-width: 200px;
-  border: 1px solid var(--border);
+  min-width: min(200px, var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
   padding: 5px;
-  background: var(--popover);
-  box-shadow: var(--shadow);
-  border-radius: 12px;
-  color: var(--popover-foreground);
+}
+.file-menu,
+[data-slot="select-content"] {
+  border-radius: var(--radius);
+  max-width: min(100vw - 1rem, var(--available-width));
+  overflow-wrap: anywhere;
+}
+[data-slot="select-trigger"][aria-expanded="true"] {
+  background: var(--muted);
+}
+[data-slot="select-item"]:not([data-disabled]) {
+  cursor: pointer;
+}
+@media (pointer: coarse), (width < 640px) {
+  .file-menu [role="menuitem"],
+  [data-slot="select-item"] {
+    min-height: 44px;
+  }
+}
+:is(.file-menu [role="menuitem"], [data-slot="select-item"]):focus-visible {
+  outline-offset: -2px;
 }
 .file-menu [role="menuitem"] {
   display: flex;
@@ -572,23 +600,36 @@ dialog.outline-pane {
   outline: none;
 }
 .file-menu [data-highlighted] {
-  background: var(--muted);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.file-menu .text-destructive[data-highlighted] {
+  background: color-mix(in srgb, var(--destructive) 10%, var(--popover));
+  color: var(--destructive);
 }
 .file-menu svg {
   width: 16px;
   height: 16px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .file-menu {
-    animation: reveal 140ms var(--ease-out-ui);
+  [data-slot="select-trigger"] > svg {
+    transition: transform var(--menu-reveal) var(--ease-out-ui);
+  }
+  [data-slot="select-trigger"][aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+  .file-menu,
+  [data-slot="select-content"] {
+    --origin: scale(0.98);
+    animation: reveal var(--menu-reveal) var(--ease-out-ui);
     transform-origin: var(--transform-origin);
   }
-  .outline-pane nav button {
+  :is(.file-menu [role="menuitem"], [data-slot="select-item"], .outline-pane nav button) {
     transition:
       background var(--press),
       transform var(--press);
   }
-  .outline-pane nav button:active {
+  :is(.file-menu [role="menuitem"], [data-slot="select-item"], .outline-pane nav button):active {
     transform: scale(0.97);
   }
 }
