@@ -29,6 +29,20 @@ The interface and example corpus are in Russian.
 
 Demo accounts expire after 24 hours. Use a regular account for work you want to keep. The default development database is PGlite in `.pglite`.
 
+### Features available on a demo server without external keys
+
+Demo access, email registration, uploads, OCR, local search and citations work without external keys. Auto uses local search. Replay the tour from the demo badge or Profile.
+
+| Integration | Server variables | Visible feature |
+| --- | --- | --- |
+| GitHub | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | GitHub sign-in button |
+| Google | `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` | Google sign-in button |
+| Shared OpenRouter | `OPENROUTER_API_KEY` | Cloud modes, AI in Auto and the question counter |
+
+Set the relevant entries from [.env.example](.env.example) in `.env.local`, configure [OAuth callbacks](DEPLOY.md) and restart `bun run dev`. Both values enable each OAuth button. Sign in to verify the credentials. Cloud modes are hidden without a server key and stay visible when the quota runs out.
+
+A regular account can save a personal key in **Профиль → Ключи API** even without a shared key. Save it before checking the connection. Temporary demo accounts cannot store keys. Keep secrets out of Git and `NEXT_PUBLIC_*`.
+
 ### Optional OpenRouter chat
 
 For `bun run dev`, set `OPENROUTER_API_KEY` and `EMBEDDING_PROVIDER=local` in the ignored `.env.local`. Restart the server. With a key, Auto sends chat history and retrieved passages to an external model. Demo with local indexing keeps inference local. Both server and personal OpenRouter keys use [approved free routes](src/server/llm/profiles.ts) with a zero price ceiling. Leave the personal model field blank for `openrouter/free`. Replace any previously saved paid model. Other providers may charge.
