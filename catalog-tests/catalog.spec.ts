@@ -217,6 +217,8 @@ test("static manager opens every overview link under a subpath and retains the t
   await page.goto(overview);
   const links = canvas.locator(".catalog-links a");
   await expect(links).toHaveCount(6);
+  const controls = page.getByRole("tab", { name: /^Controls/ });
+  await expect(controls).toBeHidden();
   for (let i = 0; i < 6; i++) {
     const link = links.nth(i);
     const id = (await link.getAttribute("href"))!.split("/story/")[1].split("&")[0];
@@ -224,6 +226,8 @@ test("static manager opens every overview link under a subpath and retains the t
     await expect(canvas.locator(".catalog h1")).toHaveText(entries[id].name);
     await expect(canvas.locator(".catalog")).toHaveAttribute("data-theme", "dark");
     expect(new URL(page.url()).searchParams.get("path")).toBe("/story/" + id);
+    if (entries[id].exportName === "Playground") await expect(controls).toBeVisible();
+    if (entries[id].exportName === "FirstVisit") await expect(controls).toBeHidden();
     if (i < 5) await page.goBack();
   }
   await page.reload();

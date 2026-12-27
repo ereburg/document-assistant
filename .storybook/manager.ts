@@ -1,6 +1,11 @@
 import { addons } from "storybook/manager-api";
 import { create } from "storybook/theming";
 addons.setConfig({
+  layoutCustomisations: {
+    showPanel(state, visible) {
+      return state.index?.[state.storyId]?.tags?.includes("showcase") ? false : visible;
+    },
+  },
   theme: create({
     base: "light",
     brandTitle: "Контекст",

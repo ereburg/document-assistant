@@ -7,19 +7,20 @@ import { Button } from "@/shared/ui/button";
 export default { title: "Основы/Контекст" } satisfies Meta;
 type Story = StoryObj;
 export const Overview: Story = {
+  tags: ["showcase"],
   name: "Интерфейс по документам",
   render: (_, { globals }) => (
     <div className="catalog-stack">
       <div className="catalog-intro">
         <Mark />
         <p>
-          Выберите раздел. На панели сверху можно переключить тему и ширину экрана, а внизу — изменить
-          параметры в Controls и проверить доступность в Accessibility.
+          Выберите раздел. Сверху можно сменить тему и ширину экрана. В примерах компонентов откройте Controls
+          для настройки параметров или Accessibility для проверки доступности.
         </p>
       </div>
       <div className="catalog-links">
         {[
-          ["Компоненты", "Кнопки, формы, списки и уведомления", "компоненты-кнопка--variants"],
+          ["Компоненты", "Кнопки, формы, списки и уведомления", "компоненты-кнопка--playground"],
           ["Первый визит", "Скан PDF, тарифы и вопрос без ответа", "сценарии-вход--first-visit"],
           ["Чат", "Ответ с переходом к цитате", "сценарии-чат--cited"],
           ["Квоты", "Остаток запросов и лимиты", "сценарии-квоты-и-знакомство--quota-meter"],

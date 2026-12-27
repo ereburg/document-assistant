@@ -5,6 +5,7 @@ import "@/views/login/ui/entry.css";
 export default { title: "Сценарии/Вход" } satisfies Meta;
 
 export const FirstVisit: StoryObj = {
+  tags: ["showcase"],
   name: "От вопроса до точной цитаты",
   render: () => (
     <div className="catalog-stack">
