@@ -77,7 +77,7 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
       });
       await expect(page.getByRole("textbox")).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: info.outputPath("empty.png") });
-      await page.getByRole("button", { name: /До которого/ }).click();
+      await page.getByRole("button", { name: /Где получить/ }).click();
       const citation = page.getByRole("button", { name: /Источник \[1\]/ });
       await expect(citation).toHaveCount(1);
       await expect(page.getByRole("button", { name: /Источник \[2\]/ })).toHaveCount(0);
@@ -125,7 +125,7 @@ test("links to the selected fragment in a separate tab", async ({ page }) => {
 test("old inline citation preserves the scroll position on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 680 });
   await fixture(page, ["В начале [1].\n", "Длинное пояснение.\n".repeat(90), "В конце [1]. Номер [99]."]);
-  await page.getByRole("button", { name: /До которого/ }).click();
+  await page.getByRole("button", { name: /Где получить/ }).click();
   const refs = page.getByRole("button", { name: /Источник \[/ });
   await expect(refs).toHaveCount(2);
   const viewport = page.locator("[data-slot=message-scroller-viewport]");
@@ -160,7 +160,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 720, height: 450 });
     await page.emulateMedia({ colorScheme: theme });
     await fixture(page, undefined, "Регламент".repeat(22) + ".pdf");
-    await page.getByRole("button", { name: /До которого/ }).click();
+    await page.getByRole("button", { name: /Где получить/ }).click();
     const citation = page.getByRole("button", { name: /Источник \[1\]/ });
     await citation.click();
     const panel = page.getByRole("dialog", { name: "Источник [1]" });
@@ -176,7 +176,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test("refusal hides unrelated results and source markers", async ({ page }) => {
   await fixture(page, ["В документах этого нет."]);
-  await page.getByRole("button", { name: /До которого/ }).click();
+  await page.getByRole("button", { name: /Где получить/ }).click();
   await expect(page.getByText("В документах этого нет.")).toBeVisible();
   await expect(page.locator("details")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Источник/ })).toHaveCount(0);
@@ -190,7 +190,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByRole("textbox")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot("welcome-" + colorScheme + ".png");
-    await page.getByRole("button", { name: /До которого/ }).click();
+    await page.getByRole("button", { name: /Где получить/ }).click();
     await page.getByRole("button", { name: /Источник \[1\]/ }).click();
     const source = page.getByRole("complementary", { name: "Источник [1]" });
     await expect(source).toHaveCSS("animation-name", "none");
@@ -216,7 +216,7 @@ test("workspace switches between rail, search, reader and mobile drawer", async 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /До которого/ }).click();
+  await page.getByRole("button", { name: /Где получить/ }).click();
   await page.getByRole("button", { name: /Открыть цитату 1/ }).click();
   const panel = page.getByRole("complementary", { name: /Источник/ });
   await expect(panel.getByText("стр. 7 из 10")).toBeVisible();
@@ -346,9 +346,12 @@ test("restored conversation links a verbatim fact and offers related questions",
   await capture("light");
   await page.getByRole("button", { name: "Тёмная тема" }).click();
   await capture("dark");
+  await page.getByRole("button", { name: "Развернуть историю" }).click();
+  await expect(page.getByRole("dialog", { name: "Меню" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Скрыть панель" }).click();
   await page.getByRole("button", { name: "Свернуть историю" }).click();
   await capture("rail");
-  await page.getByRole("button", { name: "Скрыть панель" }).click();
   await page.getByRole("button", { name: "Показать панель" }).click();
   await expect(page.locator("mark")).toBeVisible();
   await page.getByRole("button", { name: "Что будет при опоздании?" }).click();

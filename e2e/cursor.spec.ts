@@ -21,7 +21,7 @@ test("chat controls distinguish available, editable and disabled actions", async
     "Новый чат",
     "Тёмная тема",
     "Выбрать документы",
-    "До которого часа открыта запись?",
+    "Где получить результаты анализов?",
     "История диалогов",
   ])
     await expectPointer(page.getByRole("button", { name }));

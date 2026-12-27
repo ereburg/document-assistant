@@ -1,8 +1,7 @@
 import "server-only";
 
-// Readable clinic corpus. PDF and DOCX bytes are built from these strings,
-// so the text every visitor can be shown stays in source control.
-export type DemoKind = "md" | "pdf" | "docx";
+export const demoScanName = "Памятка пациента.pdf";
+export type DemoKind = "md" | "pdf" | "docx" | "scan";
 
 export type DemoDocument = {
   name: string;
@@ -112,4 +111,5 @@ export const demoDocuments: DemoDocument[] = [
 УЗИ брюшной полости — 2 800 ₽.
 `,
   },
+  { name: demoScanName, kind: "scan", text: "" },
 ];

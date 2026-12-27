@@ -19,7 +19,14 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { matchRange, paginate, type ReaderData, fileInfo, formatSize } from "@/entities/document";
+import {
+  documentLabel,
+  matchRange,
+  paginate,
+  type ReaderData,
+  fileInfo,
+  formatSize,
+} from "@/entities/document";
 import { Button } from "@/shared/ui/context/button";
 import { Input } from "@/shared/ui/context/input";
 import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
@@ -165,7 +172,7 @@ export function DocumentReader({
         </Button>
         <ChevronRight className="hidden shrink-0 text-muted-foreground md:block" size={14} />
         <h1 className="min-w-0 flex-1 truncate text-sm" title={file.title}>
-          {file.title}
+          {documentLabel(file.title, file.demo)}
         </h1>
         <Button
           variant="ghost"
@@ -311,7 +318,7 @@ export function DocumentReader({
               <article className="reader-sheet" style={{ fontSize: zoom + "%" }}>
                 <div className="reader-title">
                   <FileText size={18} />
-                  {file.title}
+                  {documentLabel(file.title, file.demo)}
                 </div>
                 {!visible.length && <p>На этой странице нет извлечённого текста.</p>}
                 <ol>
@@ -345,7 +352,7 @@ export function DocumentReader({
                   })}
                 </ol>
                 <footer>
-                  {file.title}
+                  {documentLabel(file.title, file.demo)}
                   <span>{String(position).padStart(2, "0")}</span>
                 </footer>
               </article>

@@ -35,6 +35,7 @@ type Hit = {
   chunkId: string;
   documentId: string;
   documentTitle: string;
+  demo?: boolean;
   heading: string | null;
   page: number | null;
   content: string;
@@ -55,6 +56,7 @@ function toSource(hit: Hit, index: number): CitationSource {
     chunkId: hit.chunkId,
     documentId: hit.documentId,
     documentTitle: hit.documentTitle,
+    demo: hit.demo,
     heading: hit.heading,
     page: hit.page,
     content: hit.content,
@@ -83,6 +85,7 @@ async function textSearch(
       chunkId: chunks.id,
       documentId: documents.id,
       documentTitle: documents.title,
+      demo: documents.isDemoCorpus,
       heading: chunks.heading,
       page: chunks.page,
       content: chunks.content,
@@ -136,6 +139,7 @@ export async function retrieve(
         chunkId: chunks.id,
         documentId: documents.id,
         documentTitle: documents.title,
+        demo: documents.isDemoCorpus,
         heading: chunks.heading,
         page: chunks.page,
         content: chunks.content,
@@ -201,6 +205,7 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
       chunkId: chunks.id,
       documentId: documents.id,
       documentTitle: documents.title,
+      demo: documents.isDemoCorpus,
       heading: chunks.heading,
       page: chunks.page,
       content: chunks.content,
@@ -224,6 +229,7 @@ async function overviewSources(userId: string, documentId?: string | string[] | 
       chunkId: chunks.id,
       documentId: documents.id,
       documentTitle: documents.title,
+      demo: documents.isDemoCorpus,
       heading: chunks.heading,
       page: chunks.page,
       content: chunks.content,

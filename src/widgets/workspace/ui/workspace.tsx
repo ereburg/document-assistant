@@ -26,6 +26,8 @@ import { HistoryDialog } from "@/widgets/workspace/ui/history";
 import { useHistory } from "../model/use-history";
 
 type Props = {
+  reading?: boolean;
+  mobileTitle?: ReactNode;
   current?: string;
   busy?: boolean;
   select?: (id: string | null) => void;
@@ -46,7 +48,7 @@ function groups(rows: ChatSummary[]) {
   );
 }
 
-export function Workspace({ current, busy, select, renamed, children }: Props) {
+export function Workspace({ reading, mobileTitle, current, busy, select, renamed, children }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const reader = pathname.startsWith("/documents/");
@@ -102,7 +104,7 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
   });
 
   function sidebar(mobile: boolean) {
-    const compact = !mobile && rail;
+    const compact = !mobile && (rail || !!reading);
     const toggleLabel = mobile ? "Закрыть меню" : compact ? "Развернуть историю" : "Свернуть историю";
     return (
       <>
@@ -124,6 +126,7 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
             aria-expanded={!compact}
             onClick={() => {
               if (mobile) return menu.current?.close();
+              if (reading) return menu.current?.showModal();
               localStorage.setItem("context-rail", rail ? "0" : "1");
               setRail(!rail);
             }}
@@ -238,7 +241,7 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
 
   return (
     <>
-      <aside data-sidebar="sidebar" className="workspace-side hidden lg:flex" data-rail={rail}>
+      <aside data-sidebar="sidebar" className="workspace-side hidden lg:flex" data-rail={rail || !!reading}>
         {sidebar(false)}
       </aside>
       <dialog
@@ -271,9 +274,11 @@ export function Workspace({ current, busy, select, renamed, children }: Props) {
             >
               <Menu />
             </Button>
-            <span className="flex items-center gap-2 font-bold">
-              <Mark /> Контекст
-            </span>
+            {mobileTitle ?? (
+              <span className="flex items-center gap-2 font-bold">
+                <Mark /> Контекст
+              </span>
+            )}
             <div className="flex">
               {select && (
                 <Button

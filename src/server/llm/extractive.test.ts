@@ -49,3 +49,9 @@ describe("parseLeadRequest", () => {
     expect(parseLeadRequest("До которого часа открыта запись?")).toBeNull();
   });
 });
+
+it("prefers an exact tariff to unrelated visits and avoids duplicated evidence", () => {
+  const price = "Приём невролога — 3 100 ₽.";
+  const tariff = { ...source, content: "Терапевт, первичный приём — 2 400 ₽.\n" + price };
+  expect(composeExtractiveAnswer("Сколько стоит приём невролога?", [tariff, tariff])).toBe(price + " [1]");
+});

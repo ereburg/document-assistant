@@ -364,7 +364,7 @@ test("mobile outline, literal search, zoom and asking in the selected document",
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Открыть меню" }).click();
   await page.getByRole("button", { name: "Новый чат" }).click();
-  await expect(page.getByRole("button", { name: /До которого/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Где получить/ })).toBeVisible();
 });
 
 test("reading mode, zoom focus, cancellation and scoped chat from the file menu", async ({ page }) => {

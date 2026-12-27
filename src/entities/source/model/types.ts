@@ -3,6 +3,7 @@ export type CitationSource = {
   chunkId: string;
   documentId: string;
   documentTitle: string;
+  demo?: boolean;
   heading: string | null;
   page: number | null;
   content: string;

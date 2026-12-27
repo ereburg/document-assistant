@@ -1,3 +1,4 @@
+import { DemoExamples } from "./demo";
 import { memo, useState } from "react";
 import { ArrowUpRight, FileText, ChevronDown } from "lucide-react";
 import { Mark } from "@/shared/ui/context/brand";
@@ -5,8 +6,8 @@ import { AnswerActions } from "@/widgets/conversation/ui/answer-actions";
 import { Bubble, BubbleContent } from "@/shared/ui/context/bubble";
 import { Message, MessageContent, MessageFooter, MessageHeader } from "@/shared/ui/context/message";
 import type { ChatUIMessage, CitationSource } from "@/entities/chat-message";
-import { sentenceRange } from "@/entities/document";
-import { followUps, inlineFact, matchingPassage, parseCitations } from "@/entities/chat-message";
+import { documentLabel, sentenceRange } from "@/entities/document";
+import { NO_ANSWER, followUps, inlineFact, matchingPassage, parseCitations } from "@/entities/chat-message";
 import { LeadApproval, type Approval } from "@/widgets/conversation/ui/lead-approval";
 import type { Selection } from "@/widgets/conversation/ui/source-panel";
 
@@ -27,6 +28,7 @@ function rub(value: number) {
 }
 
 type Props = {
+  demo?: boolean;
   message: ChatUIMessage;
   active: Selection | null;
   open: (selection: Selection) => void;
@@ -37,6 +39,7 @@ type Props = {
 };
 
 export const ChatMessage = memo(function ChatMessage({
+  demo,
   message,
   active,
   open,
@@ -47,8 +50,9 @@ export const ChatMessage = memo(function ChatMessage({
 }: Props) {
   const meta = message.metadata;
   const [expanded, setExpanded] = useState(false);
-  const text = messageText(message);
   const mine = message.role === "user";
+  const raw = messageText(message);
+  const text = demo && !mine && raw === NO_ANSWER ? "В документах этого нет." : raw;
   const { parts, used, other, refused } = parseCitations(text, mine ? [] : messageCitations(message));
   const suggestions = ask ? followUps(used, question ?? "").filter((label) => label.length <= remaining) : [];
   function select(source: CitationSource, trigger: HTMLButtonElement, claim = "") {
@@ -60,13 +64,15 @@ export const ChatMessage = memo(function ChatMessage({
         {!mine && (
           <MessageHeader className="author">
             <Mark />
-            Ассистент
+            {demo ? "Контекст" : "Ассистент"}
           </MessageHeader>
         )}
         {text && (
           <Bubble align={mine ? "end" : "start"} variant={mine ? "muted" : "ghost"}>
             <BubbleContent
-              className={mine ? "question" : text.length <= 135 && used.length ? "answer short" : "answer"}
+              className={
+                mine ? "question" : !demo && text.length <= 135 && used.length ? "answer short" : "answer"
+              }
             >
               {parts.map((part, i) => {
                 if (typeof part !== "string") return null;
@@ -97,6 +103,14 @@ export const ChatMessage = memo(function ChatMessage({
             </BubbleContent>
           </Bubble>
         )}
+        {demo && refused && ask && remaining > 0 && (
+          <div className="w-full">
+            <p className="mb-3 text-sm text-muted-foreground">
+              Попробуйте спросить о том, что есть в памятке или тарифах.
+            </p>
+            <DemoExamples ask={ask} recovery remaining={remaining} />
+          </div>
+        )}
         {used.map((source) => {
           const claim = String(parts[parts.indexOf(source) - 1]);
           const match = matchingPassage(source.content, claim);
@@ -119,7 +133,9 @@ export const ChatMessage = memo(function ChatMessage({
               <span className="sr-only">Открыть цитату {source.n} из </span>
               <span className="flex items-center gap-2 text-[13px]">
                 <FileText size={17} className="shrink-0 text-primary" />
-                <strong className="min-w-0 truncate">{source.documentTitle}</strong>
+                <strong title={source.documentTitle} className="min-w-0 truncate text-primary">
+                  {documentLabel(source.documentTitle, source.demo)}
+                </strong>
                 {source.page && <span className="shrink-0 text-muted-foreground">стр. {source.page}</span>}
                 {source.heading && (
                   <span className="hidden min-w-0 truncate text-muted-foreground sm:block">

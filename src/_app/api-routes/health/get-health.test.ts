@@ -34,6 +34,16 @@ describe("health engine", () => {
     expect(body.engine).toBe("pglite");
   });
 
+  it("restores the OCR layer if a demo scan loses its word coordinates", async () => {
+    const request = new Request("http://local/api/ready");
+    await getDb().execute(
+      sql`delete from ocr_pages where page=2 and document_id in (select id from documents where is_demo_corpus)`,
+    );
+    expect((await ready(request)).status).toBe(503);
+    await seedDemoCorpus();
+    expect((await ready(request)).status).toBe(200);
+  });
+
   it("accepts the internal embedded URL in a production build", async () => {
     const previous = env.NODE_ENV;
     try {
