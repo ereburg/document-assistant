@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 type Props = {
   row: { id: string; title: string };

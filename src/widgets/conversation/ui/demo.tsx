@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import { ArrowUpRight, Clock3, Coins, Info, Phone, ScanText, X } from "lucide-react";
 import { Mark } from "@/shared/ui/context/brand";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 const examples = [
   {

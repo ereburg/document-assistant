@@ -7,7 +7,7 @@ import { usageResponse, money, usageKey } from "@/entities/usage";
 import { percent } from "@/shared/lib/percent";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { useResource } from "@/shared/lib/use-resource";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { Progress } from "@/shared/ui/progress";
 import { Skeleton } from "@/shared/ui/context/skeleton";
 

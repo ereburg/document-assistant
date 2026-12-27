@@ -1,5 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import type { ChatUIMessage } from "@/entities/chat-message";
 
 export type Approval = (args: { id: string; approved: boolean; reason?: string }) => void;

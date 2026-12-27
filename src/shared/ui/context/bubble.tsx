@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/shared/lib/context-utils";
+import { cn } from "@/shared/lib/cn";
 
 function BubbleGroup({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="bubble-group" className={cn("flex min-w-0 flex-col gap-2", className)} {...props} />;

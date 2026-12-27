@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { cn } from "@/shared/lib/context-utils";
+import { cn } from "@/shared/lib/cn";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 const Select = SelectPrimitive.Root;

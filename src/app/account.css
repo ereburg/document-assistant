@@ -142,7 +142,7 @@
     margin-top: 8px;
   }
   input:focus {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--ring);
   }
   .input {
     position: relative;
@@ -368,7 +368,7 @@
   .provider .row:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--ring);
   }
   .mobile-out {
     display: none;

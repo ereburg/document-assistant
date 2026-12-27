@@ -582,13 +582,13 @@ dialog::backdrop {
 }
 
 :is(a, button, input, select, textarea, summary, [tabindex="0"], [data-slot="toast"]):focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
 /* Composite fields show one focus indicator around the whole control. */
 [data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 [data-slot="input-group"] [data-slot="input-group-control"]:focus-visible,

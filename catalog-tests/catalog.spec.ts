@@ -142,3 +142,57 @@ test("overview opens first and links to all sections", async ({ page }) => {
   expect(links).toHaveLength(4);
   for (const id of links) expect(entries[id!]?.type).toBe("story");
 });
+
+test("shared controls retain focus and loading cues without motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    await open(page, find("Busy"), theme);
+    await expect(page.getByRole("button")).toBeDisabled();
+    const spinner = page.getByRole("status", { name: "Загрузка" });
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveCSS("animation-name", "none");
+    await open(page, find("Keyboard"), theme);
+    const input = page.getByRole("textbox");
+    await input.focus();
+    await expect(input).toHaveCSS("outline-style", "solid");
+    await input.fill("Тест");
+    const ring = await input.evaluate((el) => getComputedStyle(el).outlineColor);
+    await input.press("Tab");
+    await expect(page.getByRole("button")).toHaveCSS("outline-style", "solid");
+    await expect(page.getByRole("button")).toHaveCSS("outline-color", ring);
+  }
+});
+
+test("reader navigation and zoom limits are consistent across surfaces", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 780 });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await open(page, find("SourceLoading"));
+  await expect(button("Назад по документу")).toBeDisabled();
+  await expect(button("Вперёд по документу")).toBeDisabled();
+  for (const source of [true, false]) {
+    await open(page, find(source ? "SourcePage" : "DocumentPage"), "dark");
+    const back = button(source ? "Назад по документу" : "Предыдущая страница");
+    const next = button(source ? "Вперёд по документу" : "Следующая страница");
+    if (source) await back.press("Enter");
+    await expect(back).toBeDisabled();
+    await expect(page.locator("mark")).toHaveCount(0);
+    await next.press("Enter");
+    await expect(next).toBeDisabled();
+    await expect(page.locator("mark")).toHaveText("кабинете 214");
+    const minus = button("Уменьшить масштаб");
+    await minus.press("Enter");
+    await minus.press("Enter");
+    await expect(minus).toBeDisabled();
+    await page.getByRole("button", { name: "Сбросить масштаб, сейчас 80%" }).click();
+    await expect(page.getByRole("button", { name: "Сбросить масштаб, сейчас 100%" })).toHaveText("100%");
+    const plus = button("Увеличить масштаб");
+    for (let i = 0; i < 20; i++) await plus.press("Enter");
+    await expect(plus).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Сбросить масштаб, сейчас 300%" })).toHaveText("300%");
+  }
+  await open(page, find("FragmentPage"));
+  const plus = button("Увеличить текст");
+  for (let i = 0; i < 8; i++) await plus.press("Enter");
+  await expect(plus).toBeDisabled();
+});

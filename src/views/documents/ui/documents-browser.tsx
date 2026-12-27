@@ -14,9 +14,9 @@ import {
   documentKeys,
 } from "@/entities/document";
 import { InputGroup, InputGroupInput, InputGroupAddon } from "@/shared/ui/context/input-group";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/context/skeleton";
-import { Spinner } from "@/shared/ui/context/spinner";
+import { Spinner } from "@/shared/ui/spinner";
 import { DocumentActions } from "@/features/document-controls/ui/document-actions";
 import { DeleteDocument } from "@/features/document-controls/ui/delete-document";
 import { DocumentProgress, DocumentStatus } from "@/features/document-controls/ui/document-status";

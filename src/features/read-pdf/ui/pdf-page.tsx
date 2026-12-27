@@ -6,8 +6,8 @@ import { makeOcrLayer } from "@/features/read-pdf/ui/ocr-layer";
 import { useResource } from "@/shared/lib/use-resource";
 import { ocrLayer, type OcrLayer, pdfMatch, documentKeys } from "@/entities/document";
 import { RotateCw } from "lucide-react";
-import { Button } from "@/shared/ui/context/button";
-import { Spinner } from "@/shared/ui/context/spinner";
+import { Button } from "@/shared/ui/button";
+import { Spinner } from "@/shared/ui/spinner";
 
 type Props = {
   id: string;

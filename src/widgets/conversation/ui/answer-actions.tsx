@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, ThumbsDown, ThumbsUp } from "lucide-react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 export function AnswerActions({ id, text }: { id: string; text: string }) {
   const [copied, setCopied] = useState<boolean>();

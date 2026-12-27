@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "@/shared/lib/context-utils";
+import { cn } from "@/shared/lib/cn";
 
 function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (

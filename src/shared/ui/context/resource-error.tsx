@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 
 export function ResourceError({ message, retry }: { message: string; retry?: () => void }) {
   return (

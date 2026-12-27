@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button } from "@/shared/ui/context/button";
+import { Button } from "@/shared/ui/button";
 import { chatDetail, type Conversation } from "@/entities/chat";
 
 const activeKey = "da-active-conversation";

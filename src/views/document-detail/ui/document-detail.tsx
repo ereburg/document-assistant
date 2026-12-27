@@ -7,8 +7,8 @@ import { DocumentStatus, DocumentProgress } from "@/features/document-controls/u
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { fileInfo, pending, documentDetail, documentKeys } from "@/entities/document";
-import { Button } from "@/shared/ui/context/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/context/empty";
+import { Button } from "@/shared/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 import { Skeleton } from "@/shared/ui/context/skeleton";
 
 import type { z } from "zod";

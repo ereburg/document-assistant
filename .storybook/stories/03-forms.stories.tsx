@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { Input } from "@/shared/ui/context/input";
+import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/context/textarea";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/shared/ui/context/input-group";
 import { Label } from "@/shared/ui/label";
