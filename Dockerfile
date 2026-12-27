@@ -15,6 +15,7 @@ RUN bun run build
 
 FROM base AS runner
 ENV NODE_ENV=production
+ENV UPLOADS_DIR=/app/data/uploads
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=build /app/.next ./.next

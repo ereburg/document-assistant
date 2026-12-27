@@ -4,7 +4,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Войти в Контекст" })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("login.png") });
+    await page.screenshot({ caret: "initial", path: info.outputPath("login.png") });
     await page.getByRole("link", { name: "Создать аккаунт" }).click();
     await page.locator("#register-name").fill("Анна Лесина");
     const email = crypto.randomUUID() + "@example.org";
@@ -16,7 +16,7 @@ for (const width of [390, 1280]) {
     await page.getByRole("link", { name: "Профиль" }).click();
     await expect(page.getByText(email)).toBeVisible();
     await page.getByRole("banner").getByRole("button", { name: /тема/ }).click();
-    await page.screenshot({ path: info.outputPath("profile.png") });
+    await page.screenshot({ caret: "initial", path: info.outputPath("profile.png") });
     await page
       .getByRole("main")
       .locator("section")
@@ -31,7 +31,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByText("Подключён")).toBeVisible();
     expect(await (await page.request.get("/api/settings/providers")).text()).not.toContain(key);
     await expect(page.getByLabel("Новый ключ")).toHaveValue("");
-    await page.screenshot({ path: info.outputPath("keys.png") });
+    await page.screenshot({ caret: "initial", path: info.outputPath("keys.png") });
     expect(await page.locator(".account-root").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await page.getByRole("button", { name: "Удалить" }).click();
     await expect(page.getByText("Ключ удалён")).toBeVisible();

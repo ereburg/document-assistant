@@ -370,8 +370,11 @@ test("reading mode, zoom focus, cancellation and scoped chat from the file menu"
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await page.getByRole("link", { name: "Все документы" }).click();
-  await page.getByRole("button", { name: /Действия с файлом «Правила/ }).click();
-  await page.getByRole("menuitem", { name: "Спросить по файлу" }).click();
+  await page.waitForURL(/\/documents$/);
+  const actions = page.getByRole("button", { name: /Действия с файлом «Правила/ });
+  await actions.focus();
+  await actions.press("Enter");
+  await page.getByRole("menuitem", { name: "Спросить по файлу" }).press("Enter");
   await expect(page.getByRole("button", { name: "Выбрать документы" })).toContainText(/Выбрано *1/);
 });
 

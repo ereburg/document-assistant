@@ -43,6 +43,7 @@ export function localEnv(env: Record<string, string | undefined>, alias: string)
   return {
     ...env,
     NODE_ENV: "development" as const,
+    NEXT_TELEMETRY_DISABLED: "1",
     DATABASE_URL: "postgres://postgres@127.0.0.1:55471/context",
     CONTEXT_LOCAL_QWEN: "1",
     BETTER_AUTH_URL: app,
