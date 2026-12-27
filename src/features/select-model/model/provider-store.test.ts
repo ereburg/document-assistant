@@ -22,7 +22,9 @@ describe("provider selection", () => {
         dispatchEvent: () => true,
       },
     });
+    expect(readProviderId()).toBe("auto");
     setProviderId("demo");
+    expect(memory.get("da-llm-provider")).toBe("demo");
     expect(readProviderId()).toBe("demo");
     setProviderId("assistant-default");
     expect(readProviderId()).toBe("assistant-default");

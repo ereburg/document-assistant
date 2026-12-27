@@ -13,7 +13,7 @@ import { Mark } from "@/shared/ui/context/brand";
 import { ConversationLoader, rememberConversation } from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
-import { readProvider } from "@/widgets/conversation/ui/provider-picker";
+import { readProviderId } from "@/features/select-model";
 import { SourcePanel, type Selection } from "@/widgets/conversation/ui/source-panel";
 import { Marker, MarkerContent } from "@/shared/ui/context/marker";
 import {
@@ -54,7 +54,7 @@ function ChatSession({
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
         prepareSendMessagesRequest: ({ id, messages, body }) => {
-          const request = makeTurn(id, messages, readProvider());
+          const request = makeTurn(id, messages, readProviderId());
           if (request.turn.type === "question" && Array.isArray(body?.ids) && body.ids.length) {
             request.turn.documentIds = body.ids;
           }

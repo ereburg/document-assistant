@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -7,29 +7,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/ui/context/select";
+import { setProviderId, useProviderId } from "@/features/select-model";
 import type { z } from "zod";
 import { providersResponse } from "@/entities/chat-message/model/contracts";
 
 type ProviderOption = z.infer<typeof providersResponse>["providers"][number];
 
-const providerEvent = "da-llm-provider";
-
-export function readProvider() {
-  return window.localStorage.getItem("da-llm-provider") || "auto";
-}
-
-function subscribeProvider(onChange: () => void) {
-  window.addEventListener(providerEvent, onChange);
-  return () => window.removeEventListener(providerEvent, onChange);
-}
-
-function storeProvider(value: string) {
-  window.localStorage.setItem("da-llm-provider", value);
-  window.dispatchEvent(new Event(providerEvent));
-}
-
 export function ProviderPicker() {
-  const provider = useSyncExternalStore(subscribeProvider, readProvider, () => "auto");
+  const provider = useProviderId();
   const [providers, setProviders] = useState<ProviderOption[]>([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -44,7 +29,7 @@ export function ProviderPicker() {
 
   return (
     <div className="flex items-center gap-3">
-      <Select value={provider} onValueChange={storeProvider}>
+      <Select value={provider} onValueChange={setProviderId}>
         <SelectTrigger aria-label="Провайдер" className="max-w-24 min-w-0 border-0 shadow-none sm:max-w-36">
           <SelectValue placeholder="Авто" />
         </SelectTrigger>
