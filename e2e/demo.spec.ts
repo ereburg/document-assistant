@@ -19,6 +19,7 @@ for (const width of [390, 1360]) {
     const quote = page.locator(".quote-card").first();
     await expect(quote).toContainText("кабинете 214");
     await expect(quote).toContainText("Памятка пациента");
+    await expect(page.getByRole("heading", { name: "Выдача результатов", exact: true })).toBeVisible();
     await quote.press("Enter");
     await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeInViewport();
     await page.screenshot({ path: info.outputPath("scan.png") });
@@ -31,6 +32,7 @@ for (const width of [390, 1360]) {
     await expect(page.locator(".answer")).toContainText(/в документах этого нет/i);
     await expect(page.locator(".quote-card")).toHaveCount(0);
     await page.getByRole("button", { name: /Сколько стоит приём невролога/ }).click();
+    await expect(page.locator(".quote-card")).toContainText("Тарифы клиники");
     await expect(page.locator(".answer").last()).toContainText("3 100");
     await expect(page.locator(".answer").last()).not.toContainText("2 400");
   });

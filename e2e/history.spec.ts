@@ -216,7 +216,7 @@ test("upload, refusal, cancellation and explicit CRM approval", async ({ page })
       await input.press("Enter");
     }
     await ask("Астероиды");
-    await expect(page.getByText("в документах этого нет", { exact: true })).toBeVisible();
+    await expect(page.getByText("В документах этого нет.", { exact: true })).toBeVisible();
     expect(calls).toBe(0);
     for (const approved of [false, true]) {
       await fresh.click();

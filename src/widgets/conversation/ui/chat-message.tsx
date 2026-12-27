@@ -7,7 +7,7 @@ import { Bubble, BubbleContent } from "@/shared/ui/context/bubble";
 import { Message, MessageContent, MessageFooter, MessageHeader } from "@/shared/ui/context/message";
 import type { ChatUIMessage, CitationSource } from "@/entities/chat-message";
 import { documentLabel, sentenceRange } from "@/entities/document";
-import { followUps, inlineFact, matchingPassage, parseCitations } from "@/entities/chat-message";
+import { NO_ANSWER, followUps, inlineFact, matchingPassage, parseCitations } from "@/entities/chat-message";
 import { LeadApproval, type Approval } from "@/widgets/conversation/ui/lead-approval";
 import type { Selection } from "@/widgets/conversation/ui/source-panel";
 
@@ -50,8 +50,9 @@ export const ChatMessage = memo(function ChatMessage({
 }: Props) {
   const meta = message.metadata;
   const [expanded, setExpanded] = useState(false);
-  const text = messageText(message);
   const mine = message.role === "user";
+  const raw = messageText(message);
+  const text = demo && !mine && raw === NO_ANSWER ? "В документах этого нет." : raw;
   const { parts, used, other, refused } = parseCitations(text, mine ? [] : messageCitations(message));
   const suggestions = ask ? followUps(used, question ?? "").filter((label) => label.length <= remaining) : [];
   function select(source: CitationSource, trigger: HTMLButtonElement, claim = "") {

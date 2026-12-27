@@ -17,7 +17,7 @@ import {
 } from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
 import { useDemo } from "@/entities/session";
-import { DemoInfo, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
+import { demoTitle, DemoInfo, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
 import { readProviderId } from "@/features/select-model";
 import { SourcePanel, type Selection } from "@/widgets/conversation/ui/source-panel";
@@ -52,6 +52,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   );
   const demo = useDemo();
   const demoStart = demo && !ids.length;
+  const heading = title ? (demoStart ? demoTitle(title) : title) : "Новый диалог";
   const [transport] = useState(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
@@ -106,7 +107,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       mobileTitle={
         demo ? (
           <>
-            <h1 className="min-w-0 flex-1 truncate px-1 text-[13px] font-bold">{title || "Новый диалог"}</h1>
+            <h1 className="min-w-0 flex-1 truncate px-1 text-[13px] font-bold">{heading}</h1>
             <DemoInfo />
           </>
         ) : undefined
@@ -127,9 +128,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
             Диалоги <ChevronRight size={14} />
           </span>
-          <h1 className="min-w-0 truncate text-sm font-semibold tracking-normal">
-            {title || "Новый диалог"}
-          </h1>
+          <h1 className="min-w-0 truncate text-sm font-semibold tracking-normal">{heading}</h1>
           <div className="ml-auto flex items-center shrink-0">
             {demo && <DemoInfo />}
             {(active || previous) && (

@@ -4,10 +4,25 @@ import { Mark } from "@/shared/ui/context/brand";
 import { Button } from "@/shared/ui/context/button";
 
 const examples = [
-  { question: "Где получить результаты анализов?", label: "Скан PDF", Icon: ScanText },
-  { question: "Сколько стоит приём невролога?", label: "Тарифы", Icon: Coins },
-  { question: "Какой телефон у регистратуры?", label: "Нет данных", missing: true, Icon: Phone },
+  {
+    question: "Где получить результаты анализов?",
+    title: "Выдача результатов",
+    label: "Скан PDF",
+    Icon: ScanText,
+  },
+  { question: "Сколько стоит приём невролога?", title: "Стоимость приёма", label: "Тарифы", Icon: Coins },
+  {
+    question: "Какой телефон у регистратуры?",
+    title: "Телефон регистратуры",
+    label: "Нет данных",
+    missing: true,
+    Icon: Phone,
+  },
 ];
+
+export function demoTitle(title: string) {
+  return examples.find((example) => example.question === title)?.title ?? title;
+}
 
 export function DemoExamples({
   ask,
