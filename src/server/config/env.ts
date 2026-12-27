@@ -46,6 +46,10 @@ const envSchema = z.object({
   ),
   LEAD_WEBHOOK_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   DAILY_LIMIT_RUB: numberFromEnv(50),
+  STORAGE_BUDGET_BYTES: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(1073741824),
+  ),
   MAX_UPLOAD_BYTES: numberFromEnv(10 * 1024 * 1024),
   RETRIEVAL_TOP_K: numberFromEnv(6),
   RETRIEVAL_MIN_SIMILARITY: numberFromEnv(0.25),
