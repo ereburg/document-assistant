@@ -16,7 +16,10 @@ function ipv4(host: string) {
 }
 
 function hostName(host: string) {
-  return host.replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
+  return host
+    .replace(/^\[|\]$/g, "")
+    .split("%")[0]
+    .toLowerCase();
 }
 
 function parseIpv6(host: string) {
@@ -39,9 +42,14 @@ function parseIpv6(host: string) {
   const missing = 8 - head.length - tailGroups.length;
   if (halves.length === 2 && missing < 1 && !(halves[0] === "" && halves[1] === "")) return null;
   if (halves.length === 2 && missing < 0) return null;
-  const groups = halves.length === 2 ? [...head, ...Array.from({ length: Math.max(missing, 0) }, () => "0"), ...tailGroups] : head;
+  const groups =
+    halves.length === 2
+      ? [...head, ...Array.from({ length: Math.max(missing, 0) }, () => "0"), ...tailGroups]
+      : head;
   if (groups.length !== 8) return null;
-  const numbers = groups.map((group) => (/^[0-9a-f]{1,4}$/.test(group) ? Number.parseInt(group, 16) : Number.NaN));
+  const numbers = groups.map((group) =>
+    /^[0-9a-f]{1,4}$/.test(group) ? Number.parseInt(group, 16) : Number.NaN,
+  );
   if (numbers.some((value) => Number.isNaN(value))) return null;
   return numbers;
 }
@@ -50,7 +58,12 @@ function embeddedIpv4(groups: number[]) {
   const mapped = groups.slice(0, 5).every((value) => value === 0) && groups[5] === 0xffff;
   if (!mapped) return null;
   const value = ((groups[6] << 16) | groups[7]) >>> 0;
-  return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255] as [number, number, number, number];
+  return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255] as [
+    number,
+    number,
+    number,
+    number,
+  ];
 }
 
 function addressParts(host: string) {
@@ -58,7 +71,10 @@ function addressParts(host: string) {
   const dotted = ipv4(name);
   if (dotted) return { kind: "ipv4" as const, parts: dotted };
   const groups = parseIpv6(name);
-  if (!groups) return name.includes(":") || /^\d+$/.test(name) || /^0x[0-9a-f]+$/i.test(name) ? { kind: "invalid" as const } : { kind: "name" as const };
+  if (!groups)
+    return name.includes(":") || /^\d+$/.test(name) || /^0x[0-9a-f]+$/i.test(name)
+      ? { kind: "invalid" as const }
+      : { kind: "name" as const };
   const embedded = embeddedIpv4(groups);
   if (embedded) return { kind: "ipv4" as const, parts: embedded };
   return { kind: "ipv6" as const, groups };
@@ -69,7 +85,8 @@ export function isLoopbackHost(host: string) {
   if (name === "localhost") return true;
   const address = addressParts(name);
   if (address.kind === "ipv4") return address.parts[0] === 127;
-  if (address.kind === "ipv6") return address.groups[7] === 1 && address.groups.slice(0, 7).every((value) => value === 0);
+  if (address.kind === "ipv6")
+    return address.groups[7] === 1 && address.groups.slice(0, 7).every((value) => value === 0);
   return false;
 }
 
@@ -150,7 +167,11 @@ export async function resolvePinnedAddresses(raw: string, allowLoopback: boolean
 
 export function pinnedLookup(addresses: readonly string[]) {
   const list = addresses.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
-  return (hostname: string, options: { all?: boolean } | ((error: null, address: string, family: number) => void), callback?: (error: null, address: string | typeof list, family?: number) => void) => {
+  return (
+    hostname: string,
+    options: { all?: boolean } | ((error: null, address: string, family: number) => void),
+    callback?: (error: null, address: string | typeof list, family?: number) => void,
+  ) => {
     if (typeof options === "object" && options.all) {
       callback?.(null, list);
       return;
@@ -188,7 +209,12 @@ async function requestBody(body: BodyInit | null | undefined) {
   return undefined;
 }
 
-function pinnedRequest(target: URL, addresses: readonly string[], init: RequestInit | undefined, body: Buffer | undefined) {
+function pinnedRequest(
+  target: URL,
+  addresses: readonly string[],
+  init: RequestInit | undefined,
+  body: Buffer | undefined,
+) {
   const lib = target.protocol === "https:" ? https : http;
   const headers = new Headers(init?.headers);
   headers.delete("host");
@@ -212,7 +238,12 @@ function pinnedRequest(target: URL, addresses: readonly string[], init: RequestI
           if (value === undefined) continue;
           for (const item of Array.isArray(value) ? value : [value]) responseHeaders.append(key, item);
         }
-        resolve(new Response(Readable.toWeb(response) as ReadableStream, { status: response.statusCode ?? 502, headers: responseHeaders }));
+        resolve(
+          new Response(Readable.toWeb(response) as ReadableStream, {
+            status: response.statusCode ?? 502,
+            headers: responseHeaders,
+          }),
+        );
       },
     );
     const abort = () => request.destroy(new Error("Запрос отменён"));
@@ -228,10 +259,15 @@ function pinnedRequest(target: URL, addresses: readonly string[], init: RequestI
 export function guardedFetch(allowLoopback: boolean): typeof fetch {
   return (async (input, init) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const requestInit = init ?? (typeof input === "string" || input instanceof URL ? undefined : { method: input.method, headers: input.headers, body: input.body });
+    const requestInit =
+      init ??
+      (typeof input === "string" || input instanceof URL
+        ? undefined
+        : { method: input.method, headers: input.headers, body: input.body });
     const { url, addresses } = await resolvePinnedAddresses(raw, allowLoopback);
     const response = await pinnedRequest(url, addresses, requestInit, await requestBody(requestInit?.body));
-    if (response.status >= 300 && response.status < 400) throw new Error("Адрес перенаправляет запрос, это не поддерживается");
+    if (response.status >= 300 && response.status < 400)
+      throw new Error("Адрес перенаправляет запрос, это не поддерживается");
     return response;
   }) as typeof fetch;
 }

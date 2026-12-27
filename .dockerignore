@@ -11,3 +11,10 @@ test-results
 *.md
 !README.md
 npm-debug.log*
+
+.pglite*
+.cache
+
+!eval/docs/*.md
+
+opendesign

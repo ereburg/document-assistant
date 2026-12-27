@@ -45,7 +45,9 @@ async function demoCorpus(): Promise<Array<{ name: string; bytes: Uint8Array }>>
 
 export async function seedDemoCorpus() {
   const db = getDb();
-  const ready = await db.execute(sql`select count(*)::int as count from documents where is_demo_corpus = true and status = 'ready'`);
+  const ready = await db.execute(
+    sql`select count(*)::int as count from documents where is_demo_corpus = true and status = 'ready'`,
+  );
   const readyCount = Number((ready.rows?.[0] as { count?: number } | undefined)?.count ?? 0);
   if (readyCount >= demoDocuments.length) return;
 
@@ -55,7 +57,13 @@ export async function seedDemoCorpus() {
     const [existing] = await db
       .select({ id: documents.id, status: documents.status })
       .from(documents)
-      .where(and(eq(documents.userId, demoUser.id), eq(documents.isDemoCorpus, true), eq(documents.title, file.name)))
+      .where(
+        and(
+          eq(documents.userId, demoUser.id),
+          eq(documents.isDemoCorpus, true),
+          eq(documents.title, file.name),
+        ),
+      )
       .limit(1);
     if (existing?.status === "ready") {
       const [embedded] = await db
@@ -73,7 +81,10 @@ export async function seedDemoCorpus() {
     await saveUpload(id, bytes);
     if (existing) {
       await db.delete(chunks).where(eq(chunks.documentId, id));
-      await db.update(documents).set({ status: "queued", error: null, mime: detected.mime, sizeBytes: bytes.byteLength }).where(eq(documents.id, id));
+      await db
+        .update(documents)
+        .set({ status: "queued", error: null, mime: detected.mime, sizeBytes: bytes.byteLength })
+        .where(eq(documents.id, id));
     } else {
       await db.insert(documents).values({
         id,

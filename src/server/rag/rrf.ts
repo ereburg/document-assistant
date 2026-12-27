@@ -2,7 +2,10 @@ import "server-only";
 
 export const RRF_K = 60;
 
-export function reciprocalRankFusion<T>(legs: { id: string; item: T }[][], k = RRF_K): { id: string; item: T; score: number }[] {
+export function reciprocalRankFusion<T>(
+  legs: { id: string; item: T }[][],
+  k = RRF_K,
+): { id: string; item: T; score: number }[] {
   const fused = new Map<string, { item: T; score: number }>();
   for (const leg of legs) {
     leg.forEach((entry, index) => {

@@ -21,7 +21,10 @@ export function LeadApprovalCard({
   const approved = state === "output-available";
   return (
     <Appear>
-      <section className="mt-4 rounded-xl border border-border bg-card p-4 overlay-shadow" aria-label="Подтверждение заявки">
+      <section
+        className="mt-4 rounded-xl border border-border bg-card p-4 overlay-shadow"
+        aria-label="Подтверждение заявки"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand-soft-foreground">
@@ -29,12 +32,16 @@ export function LeadApprovalCard({
             </span>
             <h3 className="text-sm font-medium">Записать на приём?</h3>
           </div>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${decided ? "bg-secondary text-secondary-foreground" : "bg-warning-soft text-warning"}`}>
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${decided ? "bg-secondary text-secondary-foreground" : "bg-warning-soft text-warning"}`}
+          >
             {state === "approval-requested" ? "Нужно подтверждение" : approved ? "Подтверждено" : "Отклонено"}
           </span>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-          <p className="text-sm leading-6 text-muted-foreground">Ассистент подготовил заявку по вашей просьбе. Она уйдёт в клинику только после подтверждения.</p>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Ассистент подготовил заявку по вашей просьбе. Она уйдёт в клинику только после подтверждения.
+          </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-muted/70 px-3 py-2 text-sm">
             <dt className="text-muted-foreground">Имя</dt>
             <dd>{input.name}</dd>
@@ -55,7 +62,9 @@ export function LeadApprovalCard({
             </Button>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-muted-foreground">{approved ? "Заявка отправлена." : "Заявка не отправлена."}</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {approved ? "Заявка отправлена." : "Заявка не отправлена."}
+          </p>
         )}
       </section>
     </Appear>

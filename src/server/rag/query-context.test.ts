@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import type { UIMessage } from "ai";
 import {
   buildRetrievalQuery,
@@ -41,7 +41,10 @@ describe("chat retrieval context", () => {
   });
 
   it("keeps only valid citation chunk ids and caps them at 8", () => {
-    const ids = Array.from({ length: 9 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+    const ids = Array.from(
+      { length: 9 },
+      (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    );
     const messages: UIMessage[] = [
       {
         id: "a1",

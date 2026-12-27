@@ -1,5 +1,10 @@
+import { GET as original } from "./original";
+import { GET as ocr } from "./ocr";
+import { enqueueDocument, claimDocument, deleteDocument as removeQueued } from "@/server/ingest/queue";
+import { processDocument } from "@/server/ingest/process";
+import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { DELETE as deleteDocument } from "./delete-document";
 import { GET as getDocument } from "./get-document";
 import { GET as listDocuments } from "./list-documents";
@@ -9,7 +14,7 @@ import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { DEMO_USER_ID } from "@/server/db/constants";
-import { chats, documents, user } from "@/server/db/schema";
+import { chats, documents, user, ocrPages } from "@/server/db/schema";
 import { getAuth } from "@/server/auth/auth";
 import { cleanupExpiredDemoUsers } from "@/server/auth/demo-user";
 import { resetEnvCache } from "@/server/config/env";
@@ -24,7 +29,9 @@ function cookieHeader(responseHeaders: Headers) {
 }
 
 async function loginDemo(ip: string) {
-  const response = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": ip } }));
+  const response = await demoLogin(
+    new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": ip } }),
+  );
   expect(response.status).toBe(200);
   const cookie = cookieHeader(response.headers);
   const session = await (await getAuth()).api.getSession({ headers: new Headers({ cookie }) });
@@ -38,7 +45,7 @@ describe("temporary demo accounts", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
@@ -48,6 +55,51 @@ describe("temporary demo accounts", () => {
     resetEnvCache();
   });
 
+  it("isolates PDF and OCR by owner, recovers expired work and invalidates claims on deletion", async () => {
+    const a = await loginDemo("203.0.113.91"),
+      b = await loginDemo("203.0.113.92"),
+      id = crypto.randomUUID();
+    const db = getDb();
+    await db.insert(documents).values({
+      id,
+      userId: a.userId,
+      title: "private.pdf",
+      mime: "application/pdf",
+      sizeBytes: 4,
+      status: "ready",
+    });
+    await saveUpload(id, new TextEncoder().encode("%PDF"));
+    await db
+      .insert(ocrPages)
+      .values({ documentId: id, page: 1, layer: { width: 10, height: 10, words: [] } });
+    for (const route of [original, ocr])
+      for (const who of [a, b]) {
+        const res = await route(new Request("http://local/?page=1", { headers: { cookie: who.cookie } }), {
+          params: Promise.resolve({ id }),
+        });
+        expect(res.status).toBe(who === a ? 200 : 404);
+        expect(res.headers.get("cache-control")).toContain("no-store");
+      }
+    expect(await removeQueued(id, b.userId)).toBe(false);
+    expect(await removeQueued(id, a.userId)).toBe(true);
+    await expect(readUpload(id)).rejects.toThrow();
+    const queued = crypto.randomUUID();
+    await enqueueDocument(
+      { id: queued, userId: a.userId, title: "note.md", mime: "text/markdown" },
+      new TextEncoder().encode("Восстановление очереди после перезапуска"),
+    );
+    const first = await claimDocument(queued);
+    expect(first?.attempts).toBe(1);
+    expect(await claimDocument(queued)).toBeUndefined();
+    await db.execute(sql`update documents set available_at=now() where id=${queued}`);
+    await processDocument(queued);
+    expect(
+      (await db.execute(sql`select status,attempts,processed_chunks from documents where id=${queued}`))
+        .rows[0],
+    ).toMatchObject({ status: "ready", attempts: 2, processed_chunks: 1 });
+    expect(await removeQueued(queued, a.userId)).toBe(true);
+    expect((await db.execute(sql`select * from chunks where document_id=${queued}`)).rows).toHaveLength(0);
+  });
   it("gives each demo login its own user and hides the other visitor's files and chats", async () => {
     const first = await loginDemo("203.0.113.41");
     const second = await loginDemo("203.0.113.42");
@@ -74,18 +126,28 @@ describe("temporary demo accounts", () => {
       title: "Чат первого демо",
     });
 
-    const foreignDocument = await getDocument(new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: documentId }),
-    });
+    const foreignDocument = await getDocument(
+      new Request(`http://local/api/documents/${documentId}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: documentId }),
+      },
+    );
     expect(foreignDocument.status).toBe(404);
 
-    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: second.cookie } }));
+    const listed = await listDocuments(
+      new Request("http://local/api/documents", { headers: { cookie: second.cookie } }),
+    );
     const body = (await listed.json()) as { documents: Array<{ id: string; title: string }> };
-    expect(body.documents.some((row) => row.id === documentId || row.title === "first-demo-secret.md")).toBe(false);
+    expect(body.documents.some((row) => row.id === documentId || row.title === "first-demo-secret.md")).toBe(
+      false,
+    );
 
-    const foreignChat = await getChat(new Request("http://local/api/chats/first-demo-chat", { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: "first-demo-chat" }),
-    });
+    const foreignChat = await getChat(
+      new Request("http://local/api/chats/first-demo-chat", { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: "first-demo-chat" }),
+      },
+    );
     expect(foreignChat.status).toBe(404);
 
     await db.delete(documents).where(eq(documents.id, documentId));
@@ -95,29 +157,49 @@ describe("temporary demo accounts", () => {
   it("shows clinic documents to both demo users and refuses delete", async () => {
     const first = await loginDemo("203.0.113.43");
     const second = await loginDemo("203.0.113.44");
-    const listed = await listDocuments(new Request("http://local/api/documents", { headers: { cookie: first.cookie } }));
+    const listed = await listDocuments(
+      new Request("http://local/api/documents", { headers: { cookie: first.cookie } }),
+    );
     const body = (await listed.json()) as { documents: Array<{ id: string; demo: boolean; title: string }> };
     const clinic = body.documents.find((row) => row.demo);
     expect(clinic?.id).toBeTruthy();
 
-    const visible = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const visible = await getDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(visible.status).toBe(200);
 
-    const removed = await deleteDocument(new Request(`http://local/api/documents/${clinic!.id}`, { method: "DELETE", headers: { cookie: first.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const removed = await deleteDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, {
+        method: "DELETE",
+        headers: { cookie: first.cookie },
+      }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(removed.status).toBe(403);
 
-    const retried = await retryDocument(new Request(`http://local/api/documents/${clinic!.id}/retry`, { method: "POST", headers: { cookie: first.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const retried = await retryDocument(
+      new Request(`http://local/api/documents/${clinic!.id}/retry`, {
+        method: "POST",
+        headers: { cookie: first.cookie },
+      }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(retried.status).toBe(403);
 
-    const stillThere = await getDocument(new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }), {
-      params: Promise.resolve({ id: clinic!.id }),
-    });
+    const stillThere = await getDocument(
+      new Request(`http://local/api/documents/${clinic!.id}`, { headers: { cookie: second.cookie } }),
+      {
+        params: Promise.resolve({ id: clinic!.id }),
+      },
+    );
     expect(stillThere.status).toBe(200);
   });
 
@@ -157,7 +239,10 @@ describe("temporary demo accounts", () => {
 
     const [gone] = await db.select({ id: user.id }).from(user).where(eq(user.id, expiredId));
     expect(gone).toBeUndefined();
-    const [document] = await db.select({ id: documents.id }).from(documents).where(eq(documents.id, documentId));
+    const [document] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.id, documentId));
     expect(document).toBeUndefined();
     const [chat] = await db.select({ id: chats.id }).from(chats).where(eq(chats.id, chatId));
     expect(chat).toBeUndefined();

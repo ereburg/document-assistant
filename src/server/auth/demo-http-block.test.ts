@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
 import { getAuth } from "./auth";
@@ -9,7 +9,7 @@ describe("public demo credential sign-in", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
@@ -17,7 +17,9 @@ describe("public demo credential sign-in", () => {
   }, 60_000);
 
   it("rejects /sign-in/email for the demo account even with the real password", async () => {
-    const response = await (await getAuth()).handler(
+    const response = await (
+      await getAuth()
+    ).handler(
       new Request("http://local/api/auth/sign-in/email", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -32,7 +34,9 @@ describe("public demo credential sign-in", () => {
   });
 
   it("rejects email sign-up on the reserved demo domain", async () => {
-    const response = await (await getAuth()).handler(
+    const response = await (
+      await getAuth()
+    ).handler(
       new Request("http://local/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json" },

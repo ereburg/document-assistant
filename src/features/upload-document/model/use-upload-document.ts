@@ -17,13 +17,18 @@ export function useUploadDocument() {
   const queryClient = useQueryClient();
   const session = useUploadSession();
   const mutation = useMutation({
-    mutationFn: ({ file, onProgress }: { file: File; onProgress?: (ratio: number) => void }) => uploadDocument(file, onProgress),
+    mutationFn: ({ file, onProgress }: { file: File; onProgress?: (ratio: number) => void }) =>
+      uploadDocument(file, onProgress),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: documentKeys.all });
+      await queryClient.invalidateQueries({ queryKey: ["context", "/api/documents"] });
     },
   });
 
-  async function uploadFile(file: File, options?: { onProgress?: (ratio: number) => void; awaitDocuments?: boolean }) {
+  async function uploadFile(
+    file: File,
+    options?: { onProgress?: (ratio: number) => void; awaitDocuments?: boolean },
+  ) {
     if (getUploadSession().active) return null;
     beginUpload(file.name);
     try {

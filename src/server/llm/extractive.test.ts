@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { NO_ANSWER } from "@/entities/chat-message/model/no-answer";
 import type { CitationSource } from "@/entities/source/model/types";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
@@ -10,7 +10,8 @@ const source: CitationSource = {
   documentTitle: "pravila.md",
   heading: "Запись",
   page: null,
-  content: "Запись к врачу открыта ежедневно с 07:30 до 20:00. Отмена записи бесплатна не позднее чем за 4 часа.",
+  content:
+    "Запись к врачу открыта ежедневно с 07:30 до 20:00. Отмена записи бесплатна не позднее чем за 4 часа.",
   score: 1,
   flagged: false,
 };

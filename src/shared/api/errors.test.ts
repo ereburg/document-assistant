@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { humanizeMessage, uploadFailureMessage } from "./errors";
 
 describe("uploadFailureMessage", () => {
@@ -10,7 +10,12 @@ describe("uploadFailureMessage", () => {
 
   it("keeps a Russian server message for unsupported files", () => {
     expect(
-      uploadFailureMessage(415, JSON.stringify({ error: { code: "unsupported_type", message: "Нужен PDF, DOCX или Markdown до 10 МБ" } })),
+      uploadFailureMessage(
+        415,
+        JSON.stringify({
+          error: { code: "unsupported_type", message: "Нужен PDF, DOCX или Markdown до 10 МБ" },
+        }),
+      ),
     ).toBe("Нужен PDF, DOCX или Markdown до 10 МБ");
   });
 
@@ -21,6 +26,8 @@ describe("uploadFailureMessage", () => {
 
 describe("humanizeMessage", () => {
   it("translates an English payload error", () => {
-    expect(humanizeMessage("FUNCTION_PAYLOAD_TOO_LARGE")).toBe("Файл больше 10 МБ. Выберите документ до 10 МБ.");
+    expect(humanizeMessage("FUNCTION_PAYLOAD_TOO_LARGE")).toBe(
+      "Файл больше 10 МБ. Выберите документ до 10 МБ.",
+    );
   });
 });

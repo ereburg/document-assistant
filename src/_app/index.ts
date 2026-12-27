@@ -1,2 +1,2 @@
-export { AppShell } from "./layouts/app-shell/ui/app-shell";
+export { Shell as AppShell } from "@/widgets/workspace/ui/shell";
 export { QueryProvider } from "./providers/query-provider";

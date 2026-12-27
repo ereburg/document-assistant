@@ -36,7 +36,9 @@ export async function POST(request: Request) {
         logger.error({ status: signedIn.status }, "demo login failed");
         return jsonError(503, "demo_unavailable", "Демо-вход сейчас недоступен. Попробуйте ещё раз.");
       }
-      const payload = (await signedIn.json().catch(() => null)) as { user?: { name?: string; email?: string } } | null;
+      const payload = (await signedIn.json().catch(() => null)) as {
+        user?: { name?: string; email?: string };
+      } | null;
       const result = Response.json({
         ok: true,
         user: {

@@ -3,7 +3,13 @@
 import { MoreHorizontal, Search, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { documentKind, documentStatusText, documentStatusVariant, isProcessingStatus, useDocumentsQuery } from "@/entities/document";
+import {
+  documentKind,
+  documentStatusText,
+  documentStatusVariant,
+  isProcessingStatus,
+  useDocumentsQuery,
+} from "@/entities/document";
 import type { DocumentDto } from "@/entities/document/model/types";
 import { DeleteDocumentDialog, useDeleteDocument, useRetryDocument } from "@/features/delete-document";
 import { UploadBusy, useUploadDocument } from "@/features/upload-document";
@@ -12,8 +18,20 @@ import { formatBytes, formatWhen } from "@/shared/config/limits";
 import { routes } from "@/shared/config/routes";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/shared/ui/empty";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/shared/ui/empty";
 import { Input } from "@/shared/ui/input";
 import { Progress } from "@/shared/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
@@ -36,7 +54,13 @@ export function DocumentsPage() {
   const [pendingDelete, setPendingDelete] = useState<DocumentDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const error = actionError ?? (documentsQuery.error instanceof Error ? documentsQuery.error.message : documentsQuery.error ? "Не удалось загрузить список документов" : null);
+  const error =
+    actionError ??
+    (documentsQuery.error instanceof Error
+      ? documentsQuery.error.message
+      : documentsQuery.error
+        ? "Не удалось загрузить список документов"
+        : null);
 
   async function send(file: File) {
     if (upload.busy) return;
@@ -71,7 +95,9 @@ export function DocumentsPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl leading-8 font-semibold tracking-[-0.015em]">Документы</h1>
-            <p className="mt-1 text-sm text-muted-foreground">База знаний, по которой ассистент отвечает и ставит ссылки на фрагменты.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              База знаний, по которой ассистент отвечает и ставит ссылки на фрагменты.
+            </p>
           </div>
           {upload.busy ? (
             <Button type="button" disabled>
@@ -123,12 +149,17 @@ export function DocumentsPage() {
           {upload.busy ? (
             <UploadBusy className="w-full" showProgress />
           ) : (
-            <p className="text-sm text-muted-foreground">Перетащите файлы сюда. PDF, DOCX или Markdown, до 10 МБ каждый.</p>
+            <p className="text-sm text-muted-foreground">
+              Перетащите файлы сюда. PDF, DOCX или Markdown, до 10 МБ каждый.
+            </p>
           )}
         </div>
 
         {error ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 px-4 py-3" role="alert">
+          <div
+            className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 px-4 py-3"
+            role="alert"
+          >
             <p className="text-sm">{error}</p>
             <Button type="button" variant="outline" size="sm" onClick={() => void documentsQuery.refetch()}>
               Повторить
@@ -145,17 +176,32 @@ export function DocumentsPage() {
               className={`rounded-full px-3 py-1 text-sm ${filter === item.id ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-accent"}`}
               onClick={() => setFilter(item.id)}
             >
-              {item.label} {item.id === "all" ? counts.all : item.id === "ready" ? counts.ready : item.id === "processing" ? counts.processing : counts.failed}
+              {item.label}{" "}
+              {item.id === "all"
+                ? counts.all
+                : item.id === "ready"
+                  ? counts.ready
+                  : item.id === "processing"
+                    ? counts.processing
+                    : counts.failed}
             </button>
           ))}
           <div className="relative ml-auto w-full sm:w-64">
             <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по названию" className="pl-8" aria-label="Поиск по названию" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Поиск по названию"
+              className="pl-8"
+              aria-label="Поиск по названию"
+            />
           </div>
         </div>
 
         {!rows ? (
-          error ? null : <div className="h-40 animate-pulse rounded-xl bg-muted" aria-label="Загружаю документы" />
+          error ? null : (
+            <div className="h-40 animate-pulse rounded-xl bg-muted" aria-label="Загружаю документы" />
+          )
         ) : rows.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>
@@ -163,7 +209,10 @@ export function DocumentsPage() {
                 <Upload />
               </EmptyMedia>
               <EmptyTitle>Здесь будут ваши документы</EmptyTitle>
-              <EmptyDescription>Загрузите правила, тариф или заметку. Демо-корпус клиники «Северная» уже в поиске, если база успела проиндексироваться.</EmptyDescription>
+              <EmptyDescription>
+                Загрузите правила, тариф или заметку. Демо-корпус клиники «Северная» уже в поиске, если база
+                успела проиндексироваться.
+              </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               {upload.busy ? (
@@ -218,7 +267,11 @@ export function DocumentsPage() {
                       row={row}
                       onDelete={() => setPendingDelete(row)}
                       onRetry={() =>
-                        void retry.mutateAsync(row.id).catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Не удалось повторить"))
+                        void retry
+                          .mutateAsync(row.id)
+                          .catch((reason: unknown) =>
+                            setActionError(reason instanceof Error ? reason.message : "Не удалось повторить"),
+                          )
                       }
                     />
                   ))}
@@ -232,7 +285,8 @@ export function DocumentsPage() {
                     {row.title}
                   </Link>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {documentKind(row.title, row.mime)} · {formatBytes(row.sizeBytes)} · {documentStatusText(row.status)}
+                    {documentKind(row.title, row.mime)} · {formatBytes(row.sizeBytes)} ·{" "}
+                    {documentStatusText(row.status)}
                   </p>
                   {row.error ? <p className="mt-2 text-sm text-destructive">{row.error}</p> : null}
                 </li>
@@ -251,7 +305,9 @@ export function DocumentsPage() {
           void remove
             .mutateAsync(pendingDelete.id)
             .then(() => setPendingDelete(null))
-            .catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Не удалось удалить документ"));
+            .catch((reason: unknown) =>
+              setActionError(reason instanceof Error ? reason.message : "Не удалось удалить документ"),
+            );
         }}
       />
     </div>
@@ -267,7 +323,15 @@ function Metric({ label, value, tone }: { label: string; value: number; tone?: "
   );
 }
 
-function DocumentTableRow({ row, onDelete, onRetry }: { row: DocumentDto; onDelete: () => void; onRetry: () => void }) {
+function DocumentTableRow({
+  row,
+  onDelete,
+  onRetry,
+}: {
+  row: DocumentDto;
+  onDelete: () => void;
+  onRetry: () => void;
+}) {
   return (
     <TableRow>
       <TableCell>
@@ -282,7 +346,9 @@ function DocumentTableRow({ row, onDelete, onRetry }: { row: DocumentDto; onDele
       </TableCell>
       <TableCell>
         <Badge variant={documentStatusVariant(row.status)}>{documentStatusText(row.status)}</Badge>
-        {isProcessingStatus(row.status) ? <Progress value={row.status === "embedding" ? 70 : 35} className="mt-2 w-28" /> : null}
+        {isProcessingStatus(row.status) ? (
+          <Progress value={row.status === "embedding" ? 70 : 35} className="mt-2 w-28" />
+        ) : null}
       </TableCell>
       <TableCell className="font-mono text-xs">{formatBytes(row.sizeBytes)}</TableCell>
       <TableCell className="font-mono text-xs">{row.pageCount ?? "—"}</TableCell>
@@ -297,8 +363,12 @@ function DocumentTableRow({ row, onDelete, onRetry }: { row: DocumentDto; onDele
             }
           />
           <DropdownMenuContent align="end">
-            <DropdownMenuItem render={<Link href={`${routes.chat}?doc=${row.id}`} />}>Спросить по документу</DropdownMenuItem>
-            {row.status === "failed" && !row.demo ? <DropdownMenuItem onClick={onRetry}>Повторить</DropdownMenuItem> : null}
+            <DropdownMenuItem render={<Link href={`${routes.chat}?doc=${row.id}`} />}>
+              Спросить по документу
+            </DropdownMenuItem>
+            {row.status === "failed" && !row.demo ? (
+              <DropdownMenuItem onClick={onRetry}>Повторить</DropdownMenuItem>
+            ) : null}
             {row.demo ? null : (
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
                 Удалить

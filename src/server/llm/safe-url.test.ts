@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { allowProviderLoopback, assertFetchableUrl, pinnedLookup } from "./safe-url";
 
 describe("assertFetchableUrl", () => {
@@ -40,7 +40,9 @@ describe("assertFetchableUrl", () => {
       expect(allowProviderLoopback()).toBe(false);
       expect(() => assertFetchableUrl("http://example.com/v1", false)).toThrow(/https/);
       env.CURSOR_APP_ID = "hosted";
-      expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(/недоступен/);
+      expect(() => assertFetchableUrl("http://127.0.0.1:11434/v1", allowProviderLoopback())).toThrow(
+        /недоступен/,
+      );
     } finally {
       if (previousApp === undefined) delete env.CURSOR_APP_ID;
       else env.CURSOR_APP_ID = previousApp;

@@ -37,13 +37,24 @@ export async function probeProvider(provider: string, input: ProbeInput = {}): P
     if (provider === "ollama") {
       const baseURL = configuredOllamaBaseUrl();
       if (!baseURL) {
-        return { ok: false, message: "Ollama доступна при локальном или самостоятельном запуске, когда на сервере задан OLLAMA_BASE_URL" };
+        return {
+          ok: false,
+          message:
+            "Ollama доступна при локальном или самостоятельном запуске, когда на сервере задан OLLAMA_BASE_URL",
+        };
       }
       const response = await fetchConfiguredOllama(ollamaTagsUrl(baseURL));
       if (!response.ok) return { ok: false, message: failure(response.status) };
       const payload = (await response.json()) as { models?: Array<{ name?: string }> };
-      const models = (payload.models ?? []).map((item) => item.name).filter((name): name is string => Boolean(name));
-      return { ok: true, message: models.length > 0 ? `Подключение работает. Моделей: ${models.length}` : "Подключение работает", models };
+      const models = (payload.models ?? [])
+        .map((item) => item.name)
+        .filter((name): name is string => Boolean(name));
+      return {
+        ok: true,
+        message:
+          models.length > 0 ? `Подключение работает. Моделей: ${models.length}` : "Подключение работает",
+        models,
+      };
     }
     if (provider === "openai" || provider === "openrouter" || provider === "openai-compatible") {
       if (!input.apiKey) return { ok: false, message: "Укажите ключ в настройках" };

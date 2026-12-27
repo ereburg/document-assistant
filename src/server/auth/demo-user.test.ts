@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { getDb } from "@/server/db/client";
 import { DEMO_USER_ID } from "@/server/db/constants";
@@ -12,7 +12,7 @@ describe("ensureDemoUser", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();

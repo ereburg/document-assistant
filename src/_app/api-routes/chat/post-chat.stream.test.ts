@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "bun:test";
 
 vi.mock("@/server/rag/retrieve", async () => {
   const actual = await vi.importActual<typeof import("@/server/rag/retrieve")>("@/server/rag/retrieve");
@@ -29,14 +29,16 @@ describe("chat stream start", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
   }, 60_000);
 
   it("returns the SSE response before document retrieval finishes", async () => {
-    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.55" } }));
+    const login = await demoLogin(
+      new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.55" } }),
+    );
     const cookie = cookieHeader(login.headers);
     const started = Date.now();
     const response = await postChat(

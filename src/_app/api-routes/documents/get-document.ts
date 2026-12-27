@@ -2,7 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { visibleDocumentsFilter } from "@/server/auth/visible-documents";
 import { getDb } from "@/server/db/client";
-import { chunks, documents } from "@/server/db/schema";
+import { chunks, documents, ocrPages } from "@/server/db/schema";
 import { jsonError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
 
@@ -29,16 +29,24 @@ export const GET = withApiUser(async (_request, user, context: { params: Promise
     .from(chunks)
     .where(and(eq(chunks.documentId, document.id), eq(chunks.userId, document.userId)))
     .orderBy(asc(chunks.idx));
+  const layers = await db
+    .select({ page: ocrPages.page })
+    .from(ocrPages)
+    .where(eq(ocrPages.documentId, document.id));
   return Response.json({
+    ocrPages: layers.map((l) => l.page),
     document: {
       id: document.id,
+      originalPdf: document.mime === "application/pdf",
+      processedChunks: document.processedChunks,
+      totalChunks: document.totalChunks,
+      demo: document.isDemoCorpus,
       title: document.title,
       mime: document.mime,
       sizeBytes: document.sizeBytes,
       status: document.status,
       error: document.error,
       pageCount: document.pageCount,
-      demo: document.isDemoCorpus,
       createdAt: document.createdAt.toISOString(),
     },
     chunks: fragmentRows,

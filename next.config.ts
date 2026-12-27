@@ -7,13 +7,30 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   // The idle dev badge sits on the composer and the sidebar footer.
   devIndicators: false,
-  serverExternalPackages: ["pino", "pg", "mammoth", "unpdf", "@electric-sql/pglite", "@electric-sql/pglite-pgvector"],
+  serverExternalPackages: [
+    "pino",
+    "pg",
+    "mammoth",
+    "unpdf",
+    "@napi-rs/canvas",
+    "tesseract.js",
+    "@electric-sql/pglite",
+    "@electric-sql/pglite-pgvector",
+  ],
   experimental: {
     // Proxy clones the body. A 10 MB file plus multipart overhead exceeds the 10 MB default and would be truncated.
     proxyClientMaxBodySize: "12mb",
   },
   outputFileTracingIncludes: {
-    "/*": ["./eval/docs/**/*", "./drizzle/**/*", "./node_modules/@electric-sql/pglite/dist/**/*", "./node_modules/@electric-sql/pglite-pgvector/dist/**/*"],
+    "/*": [
+      "./eval/docs/**/*",
+      "./node_modules/@tesseract.js-data/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/tesseract.js/**/*",
+      "./drizzle/**/*",
+      "./node_modules/@electric-sql/pglite/dist/**/*",
+      "./node_modules/@electric-sql/pglite-pgvector/dist/**/*",
+    ],
   },
 };
 

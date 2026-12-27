@@ -22,7 +22,10 @@ function messageText(message: UIMessage) {
 }
 
 export function userTexts(messages: UIMessage[]) {
-  return messages.filter((message) => message.role === "user").map(messageText).filter(Boolean);
+  return messages
+    .filter((message) => message.role === "user")
+    .map(messageText)
+    .filter(Boolean);
 }
 
 export function normalizeUtterance(text: string) {

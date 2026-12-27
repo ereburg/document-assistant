@@ -31,18 +31,12 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().url().default("https://ngw.devices.sberbank.ru:9443/api/v2/oauth"),
   ),
-  GIGACHAT_BASE_URL: z.preprocess(
-    emptyToUndefined,
-    z.string().url().default("https://api.giga.chat/v1"),
-  ),
+  GIGACHAT_BASE_URL: z.preprocess(emptyToUndefined, z.string().url().default("https://api.giga.chat/v1")),
   GIGACHAT_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("GigaChat")),
   OPENAI_COMPATIBLE_BASE_URL: optionalText,
   OPENAI_COMPATIBLE_API_KEY: optionalText,
   OPENAI_COMPATIBLE_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("gpt-4o-mini")),
-  OLLAMA_BASE_URL: z.preprocess(
-    emptyToUndefined,
-    z.string().url().default("http://ollama:11434/v1"),
-  ),
+  OLLAMA_BASE_URL: z.preprocess(emptyToUndefined, z.string().url().default("http://ollama:11434/v1")),
   OLLAMA_MODEL: z.preprocess(emptyToUndefined, z.string().min(1).default("qwen2.5:7b")),
   LLM_PROVIDER: z.preprocess(
     emptyToUndefined,
@@ -87,7 +81,9 @@ export function getEnv(): Env {
   if (cached) return cached;
   const parsed = envSchema.safeParse(process.env);
   if (!parsed.success) {
-    const message = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+    const message = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
     throw new Error(`Invalid environment: ${message}`);
   }
   if (parsed.data.EMBEDDING_DIMENSIONS !== EMBEDDING_DIMENSIONS) {

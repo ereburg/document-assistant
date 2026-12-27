@@ -23,7 +23,9 @@ import { assertWithinDailyLimit, DailyLimitError, recordUsage } from "@/server/l
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isSuspicious } from "@/server/rag/guard";
-import { persistChat } from "@/server/rag/persist";
+import { turnSchema } from "@/entities/chat-message/model/contracts";
+import { applyTurn } from "@/server/rag/turn";
+import { ChatConflict, loadChat, persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
 import { chatTooLarge, questionTooLong } from "@/server/rag/limits";
 import { latestUserText } from "@/server/rag/question";
@@ -46,24 +48,68 @@ export const POST = withApiUser(async (request, user) => {
     aborted = true;
   });
 
-  let payload: { id?: unknown; messages?: UIMessage[]; profileId?: unknown; provider?: unknown; documentId?: unknown; credentials?: unknown };
+  let payload: {
+    id?: unknown;
+    turn?: unknown;
+    previousId?: unknown;
+    messages?: UIMessage[];
+    profileId?: unknown;
+    provider?: unknown;
+    documentId?: unknown;
+    credentials?: unknown;
+  };
   try {
     const raw = await readBodyLimited(request, 200_000);
     payload = JSON.parse(new TextDecoder().decode(raw)) as typeof payload;
   } catch (error) {
-    if (error instanceof BodyTooLargeError) return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
+    if (error instanceof BodyTooLargeError)
+      return jsonError(413, "payload_too_large", "Слишком длинный запрос.");
     return jsonError(400, "bad_request", "Некорректный запрос");
   }
-  if (typeof payload.id !== "string" || payload.id.length === 0 || payload.id.length > 200 || !Array.isArray(payload.messages)) {
+  if (
+    !payload ||
+    typeof payload.id !== "string" ||
+    !payload.id ||
+    payload.id.length > 200 ||
+    payload.credentials !== undefined
+  )
     return jsonError(400, "bad_request", "Некорректный запрос");
-  }
-  if (payload.credentials !== undefined) {
-    return jsonError(400, "bad_request", "Ключи передаются только через настройки аккаунта.");
+  const externalId = payload.id;
+  // Earlier clients can start a chat with one plain question only.
+  const initial = payload.messages?.length === 1 ? payload.messages[0] : null;
+  const parsed = turnSchema.safeParse(
+    payload.turn
+      ? payload
+      : initial?.role === "user" && initial.parts?.length === 1 && initial.parts[0]?.type === "text"
+        ? {
+            id: externalId,
+            previousId: null,
+            turn: {
+              type: "question",
+              id: initial.id ?? crypto.randomUUID(),
+              text: initial.parts[0].text,
+              documentIds: payload.documentId ? [payload.documentId] : undefined,
+            },
+          }
+        : null,
+  );
+  if (!parsed.success) return jsonError(400, "bad_request", "Некорректный запрос");
+  const { previousId, turn } = parsed.data;
+  const stored = await loadChat(user.id, externalId);
+  if (previousId && !stored) return jsonError(409, "conflict", "Обновите диалог");
+  try {
+    payload.messages = applyTurn(stored?.messages ?? [], parsed.data);
+  } catch (error) {
+    if (error instanceof ChatConflict)
+      return jsonError(409, "conflict", "Диалог изменился. Обновите страницу.");
+    throw error;
   }
   const history = chatTooLarge(payload.messages);
   if (history) return jsonError(400, "bad_request", history);
-  const documentId = typeof payload.documentId === "string" && z.string().uuid().safeParse(payload.documentId).success ? payload.documentId : null;
-
+  const documentId =
+    turn.type === "question"
+      ? turn.documentIds
+      : stored?.messages.findLast((m) => m.role === "user")?.metadata?.documentIds;
   const question = latestUserText(payload.messages);
   if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
   const longQuestion = questionTooLong(question);
@@ -79,13 +125,18 @@ export const POST = withApiUser(async (request, user) => {
   }
 
   const requestedProfile =
-    typeof payload.profileId === "string" ? payload.profileId : typeof payload.provider === "string" ? payload.provider : null;
+    typeof payload.profileId === "string"
+      ? payload.profileId
+      : typeof payload.provider === "string"
+        ? payload.provider
+        : null;
 
   let resolvedModel: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   try {
     resolvedModel = await resolveChatModel(requestedProfile, userId, user.isDemo);
   } catch (error) {
-    if (error instanceof DemoReadonlyError) return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
+    if (error instanceof DemoReadonlyError)
+      return jsonError(403, "demo_readonly", "Демо-аккаунт не может использовать свои ключи.");
     const sanitized = sanitizeUpstreamError(error);
     logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat model resolve failed");
     return jsonError(sanitized.status, sanitized.code, sanitized.message);
@@ -97,6 +148,7 @@ export const POST = withApiUser(async (request, user) => {
   const started = Date.now();
   const messages = payload.messages as ChatUIMessage[];
 
+  let firstTokenMs: number | undefined;
   const stream = createUIMessageStream<ChatUIMessage>({
     originalMessages: messages,
     onError: (error) => {
@@ -177,9 +229,10 @@ export const POST = withApiUser(async (request, user) => {
                 contact: z.string().min(3).describe("Телефон или почта"),
                 summary: z.string().min(1).describe("Суть запроса"),
               }),
-              execute: async (input) =>
+              execute: async (input, { toolCallId }) =>
                 deliverLead({
                   ...input,
+                  operationKey: JSON.stringify([userId, externalId, toolCallId]),
                   userId,
                   externalChatId: payload.id as string,
                   requestId,
@@ -203,10 +256,14 @@ export const POST = withApiUser(async (request, user) => {
           sendReasoning: false,
           onError: (error) => {
             const sanitized = sanitizeUpstreamError(error);
-            logger.error({ ...safeErrorFields(error), requestId, code: sanitized.code }, "chat stream failed");
+            logger.error(
+              { ...safeErrorFields(error), requestId, code: sanitized.code },
+              "chat stream failed",
+            );
             return sanitized.message;
           },
           messageMetadata: ({ part }) => {
+            if (part.type === "text-delta") firstTokenMs ??= Date.now() - started;
             if (part.type !== "finish") return undefined;
             const inputTokens = part.totalUsage.inputTokens ?? 0;
             const outputTokens = part.totalUsage.outputTokens ?? 0;
@@ -222,7 +279,8 @@ export const POST = withApiUser(async (request, user) => {
               latencyMs: Date.now() - started,
               retrievalMs,
               aborted: aborted || request.signal.aborted,
-              usageMissing: !activeModel.supportsUsage && inputTokens === 0 && outputTokens === 0,
+              firstTokenMs,
+              usageMissing: inputTokens === 0 && outputTokens === 0,
               toolsUnavailable: !activeModel.supportsTools,
             } satisfies ChatMetadata;
           },
@@ -233,6 +291,7 @@ export const POST = withApiUser(async (request, user) => {
       const wasAborted = Boolean(isAborted) || aborted || request.signal.aborted;
       try {
         const assistant = [...finalMessages].reverse().find((message) => message.role === "assistant");
+        if (wasAborted && assistant) assistant.metadata = { ...assistant.metadata, aborted: true };
         const inputTokens = assistant?.metadata?.inputTokens ?? 0;
         const outputTokens = assistant?.metadata?.outputTokens ?? 0;
         if (modelForLog && (inputTokens > 0 || outputTokens > 0 || wasAborted)) {
@@ -251,6 +310,7 @@ export const POST = withApiUser(async (request, user) => {
           externalId: payload.id as string,
           userId,
           title: question,
+          previousId,
           history: finalMessages,
           sources,
         });

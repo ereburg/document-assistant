@@ -3,7 +3,8 @@ import { uploadFailureMessage } from "@/shared/api/errors";
 
 export function uploadDocument(file: File, onProgress?: (ratio: number) => void) {
   if (file.size <= 0) return Promise.reject(new Error("Файл пустой. Выберите PDF, DOCX или Markdown."));
-  if (file.size > MAX_UPLOAD_BYTES) return Promise.reject(new Error("Файл больше 10 МБ. Выберите документ до 10 МБ."));
+  if (file.size > MAX_UPLOAD_BYTES)
+    return Promise.reject(new Error("Файл больше 10 МБ. Выберите документ до 10 МБ."));
 
   return new Promise<{ id: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

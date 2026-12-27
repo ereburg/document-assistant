@@ -29,7 +29,8 @@ export function useDocumentsQuery() {
   return useQuery({
     queryKey: documentKeys.list(),
     queryFn: fetchDocuments,
-    refetchInterval: (query) => (query.state.data?.some((row) => isProcessingStatus(row.status)) ? 2000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.some((row) => isProcessingStatus(row.status)) ? 2000 : false,
   });
 }
 
@@ -37,6 +38,7 @@ export function useDocumentQuery(id: string) {
   return useQuery({
     queryKey: documentKeys.detail(id),
     queryFn: () => fetchDocument(id),
-    refetchInterval: (query) => (query.state.data && isProcessingStatus(query.state.data.document.status) ? 2000 : false),
+    refetchInterval: (query) =>
+      query.state.data && isProcessingStatus(query.state.data.document.status) ? 2000 : false,
   });
 }

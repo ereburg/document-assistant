@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
@@ -21,11 +21,13 @@ describe("POST /api/providers/test", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
     await ensureDatabase();
-    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.41" } }));
+    const login = await demoLogin(
+      new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.41" } }),
+    );
     cookie = cookieHeader(login.headers);
   }, 60_000);
 
@@ -64,10 +66,14 @@ describe("POST /api/providers/test", () => {
     const headers = { "content-type": "application/json", cookie };
     const body = JSON.stringify({ provider: "demo" });
     for (let index = 0; index < 8; index += 1) {
-      const response = await postProbe(new Request("http://local/api/providers/test", { method: "POST", headers, body }));
+      const response = await postProbe(
+        new Request("http://local/api/providers/test", { method: "POST", headers, body }),
+      );
       expect(response.status).toBe(200);
     }
-    const blocked = await postProbe(new Request("http://local/api/providers/test", { method: "POST", headers, body }));
+    const blocked = await postProbe(
+      new Request("http://local/api/providers/test", { method: "POST", headers, body }),
+    );
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
   });

@@ -29,7 +29,13 @@ export function ThemeToggle() {
   }
 
   return (
-    <Button type="button" variant="ghost" size="icon" onClick={toggle} aria-label={dark ? "Светлая тема" : "Тёмная тема"}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={toggle}
+      aria-label={dark ? "Светлая тема" : "Тёмная тема"}
+    >
       {dark ? <Sun /> : <Moon />}
     </Button>
   );

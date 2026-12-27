@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { resetEnvCache } from "@/server/config/env";
 import { databaseEngine, ensureDatabase, resetDatabaseBootstrapForTests } from "./bootstrap";
 
@@ -15,7 +15,7 @@ describe("production postgres bootstrap", () => {
   it("does not fall back to in-memory pglite when production postgres is unreachable", async () => {
     env.NODE_ENV = "production";
     env.DATABASE_URL = "postgres://reviewer@127.0.0.1:1/document_assistant";
-    env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     resetEnvCache();
     resetDatabaseBootstrapForTests();
 

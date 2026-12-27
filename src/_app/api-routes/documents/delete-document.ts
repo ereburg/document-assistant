@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { documentMutationDecision } from "@/server/documents/access";
 import { getDb } from "@/server/db/client";
 import { documents } from "@/server/db/schema";
-import { deleteUpload } from "@/server/ingest/storage";
+import { deleteDocument } from "@/server/ingest/queue";
 import { logger } from "@/server/observability/logger";
 import { jsonError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
@@ -21,12 +21,8 @@ export const DELETE = withApiUser(async (_request, user, context: { params: Prom
     .limit(1);
   const decision = documentMutationDecision(document ?? null, user.id, "delete");
   if (!decision.ok) return jsonError(decision.status, decision.code, decision.message);
-  const removed = await db
-    .delete(documents)
-    .where(and(eq(documents.id, parsed.data.id), eq(documents.userId, user.id), eq(documents.isDemoCorpus, false)))
-    .returning({ id: documents.id });
-  if (removed.length === 0) return jsonError(404, "not_found", "Документ не найден");
-  await deleteUpload(parsed.data.id);
+  if (!(await deleteDocument(parsed.data.id, user.id)))
+    return jsonError(404, "not_found", "Документ не найден");
   logger.info({ documentId: parsed.data.id }, "document deleted");
   return Response.json({ ok: true });
 });

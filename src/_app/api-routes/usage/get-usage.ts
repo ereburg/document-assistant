@@ -9,7 +9,12 @@ export const GET = withApiUser(async (request, user) => {
   const raw = Number(url.searchParams.get("days") ?? "7");
   const days = raw === 1 || raw === 30 ? raw : 7;
   try {
-    return Response.json(await usageSummary(user.id, days));
+    const summary = await usageSummary(user.id, days, !url.searchParams.has("days"));
+    const today = days === 1 ? summary : await usageSummary(user.id, 1);
+    return Response.json({
+      ...summary,
+      todayBreakdown: { byKind: today.byKind, byProvider: today.byProvider },
+    });
   } catch (error) {
     logger.error(safeErrorFields(error), "usage summary failed");
     return jsonError(500, "usage_failed", "Не удалось посчитать расходы. Попробуйте ещё раз.");

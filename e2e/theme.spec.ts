@@ -13,7 +13,7 @@ test.describe("theme switch", () => {
       await page.addInitScript(() => localStorage.setItem("theme", "light"));
       await loginAsDemo(page);
       await page.goto("/chat");
-      if (viewport.width < 768) await page.getByRole("button", { name: "Открыть меню" }).click();
+
       await expect(page.getByRole("button", { name: "Тёмная тема" })).toBeVisible();
 
       for (const target of ["dark", "light"] as const) {
@@ -28,11 +28,17 @@ test.describe("theme switch", () => {
             body: styleOf(document.body),
             sidebar: styleOf(document.querySelector("[data-sidebar='sidebar']")),
             header: styleOf(document.querySelector("header")),
-            chip: styleOf([...document.querySelectorAll("button")].find((button) => button.textContent?.includes("До которого часа")) ?? null),
+            chip: styleOf(
+              [...document.querySelectorAll("button")].find((button) =>
+                button.textContent?.includes("До которого часа"),
+              ) ?? null,
+            ),
           });
           const before = read();
           const label = next === "dark" ? "Тёмная тема" : "Светлая тема";
-          const button = document.querySelector(`button[aria-label="${label}"]`);
+          const button = Array.from(document.querySelectorAll(`button[aria-label="${label}"]`)).find(
+            (b) => b.getClientRects().length,
+          );
           if (!(button instanceof HTMLButtonElement)) throw new Error(`missing theme button ${label}`);
           button.click();
           const sync = read();
@@ -42,7 +48,9 @@ test.describe("theme switch", () => {
           await new Promise((resolve) => setTimeout(resolve, 400));
           const later = read();
           const themeButton = document.querySelector("button[aria-label$='тема']");
-          const chip = [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("До которого часа"));
+          const chip = [...document.querySelectorAll("button")].find((node) =>
+            node.textContent?.includes("До которого часа"),
+          );
           return {
             before,
             sync,
@@ -50,7 +58,9 @@ test.describe("theme switch", () => {
             later,
             themeTransition: themeButton ? getComputedStyle(themeButton).transitionProperty : "",
             chipTransition: chip ? getComputedStyle(chip).transitionProperty : "",
-            blocker: [...document.querySelectorAll("style")].some((node) => node.textContent?.includes("transition:none")),
+            blocker: [...document.querySelectorAll("style")].some(
+              (node) => node.textContent === "*,*::before,*::after{transition:none!important}",
+            ),
           };
         }, target);
 
@@ -78,10 +88,12 @@ test.describe("theme switch", () => {
     await page.goto("/chat");
     await page.getByRole("button", { name: "Тёмная тема" }).click();
     await expect(page.getByRole("button", { name: "Светлая тема" })).toBeVisible();
-    const motion = await page.getByRole("button", { name: "До которого часа открыта запись?" }).evaluate((element) => ({
-      matches: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      duration: getComputedStyle(element).transitionDuration,
-    }));
+    const motion = await page
+      .getByRole("button", { name: "До которого часа открыта запись?" })
+      .evaluate((element) => ({
+        matches: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        duration: getComputedStyle(element).transitionDuration,
+      }));
     expect(motion.matches).toBe(true);
     expect(motion.duration.split(",")[0]?.trim()).toMatch(/^(?:0\.01ms|0\.00001s|1e-05s)$/);
   });

@@ -7,11 +7,16 @@ import { getDb } from "@/server/db/client";
 import { rowsOf } from "@/server/db/rows";
 import { getEnv } from "@/server/config/env";
 
-export type RateLimitBucket = "auth_demo" | "auth_signup" | "chat" | "upload" | "providers_test" | "document_retry" | "settings_write";
+export type RateLimitBucket =
+  | "auth_demo"
+  | "auth_signup"
+  | "chat"
+  | "upload"
+  | "providers_test"
+  | "document_retry"
+  | "settings_write";
 
-export type RateLimitResult =
-  | { ok: true }
-  | { ok: false; retryAfterSeconds: number; message: string };
+export type RateLimitResult = { ok: true } | { ok: false; retryAfterSeconds: number; message: string };
 
 function hashSubject(value: string) {
   return createHash("sha256").update(value).digest("hex");
@@ -54,7 +59,13 @@ async function cleanupExpired(now: Date) {
   await getDb().execute(sql`delete from rate_limit_counters where window_start < ${cutoff}::timestamptz`);
 }
 
-async function increment(subjectKey: string, bucket: RateLimitBucket, windowKind: "minute" | "day", start: Date, limit: number) {
+async function increment(
+  subjectKey: string,
+  bucket: RateLimitBucket,
+  windowKind: "minute" | "day",
+  start: Date,
+  limit: number,
+) {
   if (limit <= 0) return false;
   const result = await getDb().execute(sql`
     insert into rate_limit_counters (subject_key, bucket, window_kind, window_start, count)
@@ -72,7 +83,8 @@ function limitsFor(bucket: RateLimitBucket) {
   if (bucket === "chat") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   if (bucket === "upload") return { minute: env.FREE_RPM_LIMIT, day: env.UPLOAD_RPD_LIMIT };
   if (bucket === "providers_test") return { minute: env.FREE_RPM_LIMIT, day: env.PROBE_RPD_LIMIT };
-  if (bucket === "document_retry" || bucket === "settings_write") return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
+  if (bucket === "document_retry" || bucket === "settings_write")
+    return { minute: env.FREE_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   if (bucket === "auth_signup") return { minute: env.DEMO_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
   return { minute: env.DEMO_RPM_LIMIT, day: env.FREE_RPD_LIMIT };
 }
@@ -102,7 +114,11 @@ export async function resetRateLimits() {
   await getDb().execute(sql`delete from rate_limit_counters`);
 }
 
-export async function takeRateLimit(subjectKey: string, bucket: RateLimitBucket, now = new Date()): Promise<RateLimitResult> {
+export async function takeRateLimit(
+  subjectKey: string,
+  bucket: RateLimitBucket,
+  now = new Date(),
+): Promise<RateLimitResult> {
   await ensureDatabase();
   await cleanupExpired(now);
   const limits = limitsFor(bucket);
@@ -110,7 +126,11 @@ export async function takeRateLimit(subjectKey: string, bucket: RateLimitBucket,
   const dayStart = windowStart("day", now);
   const minuteOk = await increment(subjectKey, bucket, "minute", minuteStart, limits.minute);
   if (!minuteOk) {
-    return { ok: false, retryAfterSeconds: retryAfter("minute", minuteStart, now), message: messageFor(bucket) };
+    return {
+      ok: false,
+      retryAfterSeconds: retryAfter("minute", minuteStart, now),
+      message: messageFor(bucket),
+    };
   }
   const dayOk = await increment(subjectKey, bucket, "day", dayStart, limits.day);
   if (!dayOk) {

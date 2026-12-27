@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { betterAuthSecret, resetAuthSecretCache } from "./secret";
 
 const env = process.env as Record<string, string | undefined>;

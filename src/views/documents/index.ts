@@ -1,1 +1,1 @@
-export { DocumentsPage } from "./ui/documents-page";
+export { DocumentsBrowser as DocumentsPage } from "./ui/documents-browser";

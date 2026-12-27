@@ -2,6 +2,9 @@ import type { UIMessage } from "ai";
 import type { CitationSource } from "@/entities/source/@x/chat-message";
 
 export type ChatMetadata = {
+  firstTokenMs?: number;
+  documentIds?: string[];
+  missingSources?: number[];
   profileId?: string;
   profileLabel?: string;
   isFree?: boolean;
@@ -31,3 +34,6 @@ export type ChatUIMessage = UIMessage<
     };
   }
 >;
+
+export type { CitationSource };
+export { NO_ANSWER } from "./no-answer";

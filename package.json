@@ -3,22 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint .",
+    "local": "node --experimental-strip-types scripts/local.ts",
+    "build": "node node_modules/next/dist/bin/next build",
+    "start": "node node_modules/next/dist/bin/next start",
+    "lint": "oxlint --threads=2 .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
+    "test": "bun test --parallel=2",
     "audit:bundle": "node scripts/audit-bundle.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "node --conditions=react-server node_modules/@playwright/test/cli.js test",
+    "db:reindex-local": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/reindex-local.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "db:migrate": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/migrate.ts",
     "eval": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/eval.ts",
-    "seed": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/seed.ts"
+    "seed": "node --experimental-strip-types --import ./scripts/register-alias.mjs scripts/seed.ts",
+    "format": "oxfmt --write src scripts e2e *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
+    "format:check": "oxfmt --check src scripts e2e *.ts *.mjs package.json tsconfig.json .oxlintrc.json .oxfmtrc.json .github/workflows",
+    "prebuild": "node scripts/pdf-assets.mjs",
+    "predev": "node scripts/pdf-assets.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.105",
@@ -30,8 +33,11 @@
     "@fontsource/literata": "5.2.8",
     "@fontsource/manrope": "5.2.8",
     "@hookform/resolvers": "^7.0.24",
+    "@napi-rs/canvas": "1.2.1",
     "@shadcn/react": "^0.3.1",
     "@tanstack/react-query": "^5.108.9",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
     "ai": "7.1.5",
     "better-auth": "^1.7.31",
     "class-variance-authority": "0.7.1",
@@ -44,6 +50,7 @@
     "mammoth": "1.13.1",
     "motion": "15.0.2",
     "next": "16.5.1",
+    "pdfjs-dist": "6.5.438",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "radix-ui": "^1.8.4",
@@ -56,24 +63,30 @@
     "shiki": "^4.6.1",
     "streamdown": "^2.8.3",
     "tailwind-merge": "3.7.3",
+    "tesseract.js": "7.0.0",
     "unpdf": "3.1.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@next/eslint-plugin-next": "16.5.1",
     "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "4.3.5",
+    "@types/bun": "1.5.0",
     "@types/node": "24.10.2",
     "@types/pg": "8.16.0",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.11",
-    "eslint": "9.39.2",
-    "eslint-config-next": "16.5.1",
-    "eslint-import-resolver-typescript": "^4.4.6",
-    "eslint-plugin-boundaries": "^7.4.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "postcss": "8.5.6",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3",
-    "vitest": "5.1.2"
-  }
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "packageManager": "bun@1.5.0"
 }

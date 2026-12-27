@@ -22,8 +22,17 @@ const labels: Record<PlatformProfileId, string> = {
 };
 
 const defaultChains: Record<PlatformProfileId, string[]> = {
-  "assistant-default": ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "z-ai/glm-5.3:free", "openrouter/free"],
-  "assistant-fast": ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"],
+  "assistant-default": [
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "z-ai/glm-5.3:free",
+    "openrouter/free",
+  ],
+  "assistant-fast": [
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "openrouter/free",
+  ],
   "assistant-deep": ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"],
 };
 

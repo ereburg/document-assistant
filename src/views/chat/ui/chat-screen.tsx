@@ -1,5 +1,6 @@
 "use client";
 
+import { makeTurn } from "@/entities/chat-message/model/request";
 import { useChat } from "@ai-sdk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
@@ -55,7 +56,12 @@ export function ChatScreen() {
     initialData: routeId ? cached : [],
   });
   const remote = !routeId ? [] : (cached ?? chatQuery.data ?? null);
-  const loadError = chatQuery.error instanceof Error ? chatQuery.error.message : chatQuery.error ? "Не удалось открыть чат" : null;
+  const loadError =
+    chatQuery.error instanceof Error
+      ? chatQuery.error.message
+      : chatQuery.error
+        ? "Не удалось открыть чат"
+        : null;
 
   useEffect(() => {
     function reset() {
@@ -95,7 +101,15 @@ function useNarrow() {
   return narrow;
 }
 
-function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMessage[]; persisted: boolean }) {
+function ChatSession({
+  id,
+  initial,
+  persisted,
+}: {
+  id: string;
+  initial: ChatUIMessage[];
+  persisted: boolean;
+}) {
   const router = useRouter();
   const mobile = useNarrow();
   const queryClient = useQueryClient();
@@ -111,12 +125,11 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
-        body: () => {
-          const profileId = readProviderId();
-          return {
-            profileId,
-            documentId: readDocumentScope() === "all" ? null : readDocumentScope(),
-          };
+        prepareSendMessagesRequest: ({ id, messages }) => {
+          const turn = makeTurn(id, messages, readProviderId());
+          const scope = readDocumentScope();
+          if (turn.turn.type === "question" && scope !== "all") turn.turn.documentIds = [scope];
+          return { body: turn };
         },
       }),
     [],
@@ -150,10 +163,14 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
   const readyDocs = documents.filter((document) => document.status === "ready");
   const fragments = readyDocs.reduce((sum, document) => sum + document.chunkCount, 0);
   const busy = chat.status === "submitted" || chat.status === "streaming";
-  const title = textOf(chat.messages.find((message) => message.role === "user") ?? { id: "", role: "user", parts: [] }) || "Новый чат";
+  const title =
+    textOf(chat.messages.find((message) => message.role === "user") ?? { id: "", role: "user", parts: [] }) ||
+    "Новый чат";
   const lastAnswer = [...chat.messages].reverse().find((message) => message.role === "assistant");
   const answerText = lastAnswer ? textOf(lastAnswer) : "";
-  const errorText = chat.error ? humanizeMessage(chat.error.message, "Не удалось получить ответ. Модель недоступна.") : null;
+  const errorText = chat.error
+    ? humanizeMessage(chat.error.message, "Не удалось получить ответ. Модель недоступна.")
+    : null;
   const activeIndex = active ? activeList.findIndex((source) => source.chunkId === active.chunkId) : -1;
 
   function ask(text: string) {
@@ -206,7 +223,9 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
           .then((result) => {
             if (result) setNotice("Файл принят и ставится в очередь.");
           })
-          .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Не удалось загрузить файл"));
+          .catch((error: unknown) =>
+            setNotice(error instanceof Error ? error.message : "Не удалось загрузить файл"),
+          );
       }}
     />
   );
@@ -215,7 +234,9 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
     <div className="flex min-h-0 min-w-0 flex-1 overflow-x-hidden">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden" aria-label="Диалог">
         <header className="flex h-14 min-w-0 shrink-0 items-center gap-1 border-b border-border px-3 md:gap-2 md:px-4">
-          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{chat.messages.length === 0 ? "Новый чат" : title}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
+            {chat.messages.length === 0 ? "Новый чат" : title}
+          </h1>
           <ModelPicker />
           <LlmSettingsButton />
           <NewChatButton variant="header" onClick={() => window.dispatchEvent(new Event("da-new-chat"))} />
@@ -225,8 +246,12 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
             <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-soft-foreground">
               <FileText className="size-5" />
             </div>
-            <h2 className="text-center text-[30px] leading-9 font-semibold tracking-[-0.02em] md:text-[30px]">Спросите по вашим документам</h2>
-            <p className="mt-2 max-w-md text-center text-sm text-muted-foreground">Ответ со ссылками на фрагменты, по которым его можно проверить.</p>
+            <h2 className="text-center text-[30px] leading-9 font-semibold tracking-[-0.02em] md:text-[30px]">
+              Спросите по вашим документам
+            </h2>
+            <p className="mt-2 max-w-md text-center text-sm text-muted-foreground">
+              Ответ со ссылками на фрагменты, по которым его можно проверить.
+            </p>
             <div className="mt-6 w-full max-w-3xl">
               {upload.busy ? <UploadBusy className="mb-2" showProgress /> : null}
               {composer}
@@ -248,7 +273,8 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
               })}
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Поиск по {readyDocs.length} {readyDocs.length === 1 ? "документу" : "документам"} · {fragments} фрагментов
+              Поиск по {readyDocs.length} {readyDocs.length === 1 ? "документу" : "документам"} · {fragments}{" "}
+              фрагментов
             </p>
             {notice ? <p className="mt-3 text-sm text-muted-foreground">{notice}</p> : null}
           </div>
@@ -275,7 +301,11 @@ function ChatSession({ id, initial, persisted }: { id: string; initial: ChatUIMe
           </>
         )}
       </section>
-      {viewer && !mobile ? <aside className="hidden w-[400px] shrink-0 border-l border-border bg-background lg:block">{viewer}</aside> : null}
+      {viewer && !mobile ? (
+        <aside className="hidden w-[400px] shrink-0 border-l border-border bg-background lg:block">
+          {viewer}
+        </aside>
+      ) : null}
       <Sheet open={Boolean(viewer && mobile)} onOpenChange={(open) => !open && setActive(null)}>
         <SheetContent side="bottom" className="h-[78dvh] rounded-t-2xl p-0" aria-label="Источник">
           {viewer}

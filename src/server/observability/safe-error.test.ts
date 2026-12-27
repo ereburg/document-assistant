@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { safeErrorFields } from "./safe-error";
 
 describe("safeErrorFields", () => {
@@ -25,8 +25,12 @@ describe("safeErrorFields", () => {
 
 describe("error logs", () => {
   it("does not pass a raw error object to the logger", () => {
-    const files = walk("src").filter((file) => /\.(ts|tsx)$/.test(file) && !file.endsWith("safe-error.test.ts"));
-    const offenders = files.filter((file) => /logger\.error\(\s*\{[^}]*\berr\b/.test(readFileSync(file, "utf8")));
+    const files = walk("src").filter(
+      (file) => /\.(ts|tsx)$/.test(file) && !file.endsWith("safe-error.test.ts"),
+    );
+    const offenders = files.filter((file) =>
+      /logger\.error\(\s*\{[^}]*\berr\b/.test(readFileSync(file, "utf8")),
+    );
     expect(offenders).toEqual([]);
   });
 });

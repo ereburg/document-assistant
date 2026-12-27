@@ -9,7 +9,12 @@ import type {
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
 import type { CitationSource } from "@/entities/source/model/types";
-import { isFollowUpQuestion, isOverviewQuestion, previousSubstantiveQuestion, userTexts } from "@/server/rag/query-context";
+import {
+  isFollowUpQuestion,
+  isOverviewQuestion,
+  previousSubstantiveQuestion,
+  userTexts,
+} from "@/server/rag/query-context";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
 
 function usageFor(inputText: string, outputText: string): LanguageModelV4Usage {
@@ -41,7 +46,11 @@ function lastUserText(prompt: LanguageModelV4CallOptions["prompt"]) {
   return userTexts(promptMessages(prompt)).at(-1) ?? "";
 }
 
-function demoAnswer(question: string, prompt: LanguageModelV4CallOptions["prompt"], sources: CitationSource[]) {
+function demoAnswer(
+  question: string,
+  prompt: LanguageModelV4CallOptions["prompt"],
+  sources: CitationSource[],
+) {
   if (isOverviewQuestion(question) && sources.length > 0) {
     return sources
       .map((source) => {
@@ -59,7 +68,8 @@ function alreadyHandledTool(prompt: LanguageModelV4CallOptions["prompt"]) {
   return prompt.some(
     (message) =>
       message.role === "tool" ||
-      (message.role === "assistant" && message.content.some((part) => part.type === "tool-call" || part.type === "tool-result")),
+      (message.role === "assistant" &&
+        message.content.some((part) => part.type === "tool-call" || part.type === "tool-result")),
   );
 }
 
@@ -133,7 +143,8 @@ export function createDemoModel(sources: CitationSource[]): LanguageModelV4 {
           const signal = options.abortSignal;
           const question = lastUserText(options.prompt);
           controller.enqueue({ type: "stream-start", warnings: [] });
-          const canBook = options.tools?.some((tool) => tool.type === "function" && tool.name === "create_lead") ?? false;
+          const canBook =
+            options.tools?.some((tool) => tool.type === "function" && tool.name === "create_lead") ?? false;
           const lead = parseLeadRequest(question);
 
           if (!alreadyHandledTool(options.prompt) && lead && canBook) {
@@ -143,7 +154,11 @@ export function createDemoModel(sources: CitationSource[]): LanguageModelV4 {
             controller.enqueue({ type: "tool-input-delta", id: toolCallId, delta: input });
             controller.enqueue({ type: "tool-input-end", id: toolCallId });
             controller.enqueue({ type: "tool-call", toolCallId, toolName: "create_lead", input });
-            controller.enqueue({ type: "finish", finishReason: finish("tool-calls"), usage: usageFor(question, input) });
+            controller.enqueue({
+              type: "finish",
+              finishReason: finish("tool-calls"),
+              usage: usageFor(question, input),
+            });
             controller.close();
             return;
           }

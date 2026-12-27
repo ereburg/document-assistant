@@ -1,7 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { isClientReady, llmSettingsSchema, officialEndpointFromSettings, type LlmSettings, type ServerProviderId } from "./settings";
+import {
+  isClientReady,
+  llmSettingsSchema,
+  officialEndpointFromSettings,
+  type LlmSettings,
+  type ServerProviderId,
+} from "./settings";
 
 const storageKey = "da-llm-settings";
 const eventName = "da-llm-settings";

@@ -5,7 +5,13 @@ import { authClient, sessionIsDemo } from "@/shared/api/auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 
 function initialOf(name: string, email: string) {
   const source = name.trim() || email.trim();
@@ -26,7 +32,12 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-2 px-1 py-1.5" aria-label="Меню пользователя">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto w-full justify-start gap-2 px-1 py-1.5"
+            aria-label="Меню пользователя"
+          >
             <Avatar size="sm">
               {user.image ? <AvatarImage src={user.image} alt="" /> : null}
               <AvatarFallback>{initialOf(user.name, user.email)}</AvatarFallback>

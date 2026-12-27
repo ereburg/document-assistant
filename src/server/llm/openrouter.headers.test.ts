@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { byokOpenRouterFetch, openRouterChatFetch } from "./openrouter";
 
 const originalFetch = globalThis.fetch;
 
 function captureFetch() {
-  const fetchSpy = vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } }));
+  const fetchSpy = vi.fn(
+    async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
+  );
   globalThis.fetch = fetchSpy as typeof fetch;
   return fetchSpy;
 }

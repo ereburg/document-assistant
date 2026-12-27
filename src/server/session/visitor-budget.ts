@@ -26,7 +26,8 @@ function moscowDay(now: Date) {
 function bucketFor(key: string, now: Date) {
   const day = moscowDay(now);
   const current = buckets.get(key);
-  const bucket = current && current.day === day ? current : { day, chat: 0, upload: 0, lead: 0, probe: 0, spent: 0 };
+  const bucket =
+    current && current.day === day ? current : { day, chat: 0, upload: 0, lead: 0, probe: 0, spent: 0 };
   buckets.set(key, bucket);
   return bucket;
 }

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { DELETE, GET, PUT } from "./providers";
 import { POST as demoLogin } from "../auth/demo-login";
 import { ensureDatabase } from "@/server/db/bootstrap";
@@ -29,7 +29,7 @@ describe("encrypted BYOK settings", () => {
     delete process.env.DATABASE_URL;
     process.env.DA_PGLITE_DIR = "memory://";
     process.env.EMBEDDING_PROVIDER = "local";
-    process.env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    process.env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     process.env.ENCRYPTION_KEY = "c".repeat(32);
     process.env.BETTER_AUTH_URL = "http://local";
     resetEnvCache();
@@ -42,7 +42,11 @@ describe("encrypted BYOK settings", () => {
       new Request("http://local/api/settings/providers", {
         method: "PUT",
         headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ providerId: "openai", apiKey: "sk-live-plain-secret", defaultModel: "gpt-4o-mini" }),
+        body: JSON.stringify({
+          providerId: "openai",
+          apiKey: "sk-live-plain-secret",
+          defaultModel: "gpt-4o-mini",
+        }),
       }),
     );
     expect(saved.status).toBe(200);
@@ -60,23 +64,36 @@ describe("encrypted BYOK settings", () => {
   });
 
   it("blocks BYOK writes for the demo account and hides stored keys", async () => {
-    const login = await demoLogin(new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.91" } }));
+    const login = await demoLogin(
+      new Request("http://local/api/auth/demo", { method: "POST", headers: { "x-real-ip": "203.0.113.91" } }),
+    );
     const cookie = cookieHeader(login.headers);
     const saved = await PUT(
       new Request("http://local/api/settings/providers", {
         method: "PUT",
         headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ providerId: "openai", apiKey: "sk-demo-should-fail", defaultModel: "gpt-4o-mini" }),
+        body: JSON.stringify({
+          providerId: "openai",
+          apiKey: "sk-demo-should-fail",
+          defaultModel: "gpt-4o-mini",
+        }),
       }),
     );
     expect(saved.status).toBe(403);
     expect(await saved.json()).toMatchObject({ error: { code: "demo_readonly" } });
 
     const listed = await GET(new Request("http://local/api/settings/providers", { headers: { cookie } }));
-    const body = (await listed.json()) as { providers: Array<{ isConfigured: boolean; keyHint: string | null }> };
+    const body = (await listed.json()) as {
+      providers: Array<{ isConfigured: boolean; keyHint: string | null }>;
+    };
     expect(body.providers.every((row) => !row.isConfigured && row.keyHint === null)).toBe(true);
 
-    const removed = await DELETE(new Request("http://local/api/settings/providers?providerId=openai", { method: "DELETE", headers: { cookie } }));
+    const removed = await DELETE(
+      new Request("http://local/api/settings/providers?providerId=openai", {
+        method: "DELETE",
+        headers: { cookie },
+      }),
+    );
     expect(removed.status).toBe(403);
   });
 });

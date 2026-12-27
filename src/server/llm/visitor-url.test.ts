@@ -1,6 +1,6 @@
 import http from "node:http";
 import { generateText } from "ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { resetEnvCache } from "@/server/config/env";
 import { probeProvider } from "./probe";
 import { resolveChatModel } from "./providers";

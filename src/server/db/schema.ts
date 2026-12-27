@@ -15,6 +15,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import type { ChatUIMessage } from "@/entities/chat-message/model/types";
 import { user } from "./auth-schema";
 import { EMBEDDING_DIMENSIONS } from "./constants";
 
@@ -40,12 +41,29 @@ export const documents = pgTable(
     status: text("status").notNull(),
     error: text("error"),
     pageCount: integer("page_count"),
+    attempts: integer("attempts").notNull().default(0),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+    claimId: uuid("claim_id"),
+    processedChunks: integer("processed_chunks").notNull().default(0),
+    totalChunks: integer("total_chunks"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("documents_user_created_idx").on(table.userId, table.createdAt),
     index("documents_demo_corpus_idx").on(table.isDemoCorpus),
   ],
+);
+
+export const ocrPages = pgTable(
+  "ocr_pages",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    page: integer("page").notNull(),
+    layer: jsonb("layer").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.documentId, table.page] })],
 );
 
 export const chunks = pgTable(
@@ -85,6 +103,7 @@ export const chats = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -104,7 +123,11 @@ export const messages = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
-    parts: jsonb("parts").notNull(),
+    parts: jsonb("parts").$type<ChatUIMessage["parts"]>().notNull(),
+    position: integer("position"),
+    clientId: text("client_id"),
+    metadata: jsonb("metadata").$type<NonNullable<ChatUIMessage["metadata"]>>(),
+    citedRanks: jsonb("cited_ranks").$type<number[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -136,6 +159,7 @@ export const leads = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     chatId: uuid("chat_id").references(() => chats.id, { onDelete: "set null" }),
+    operationKey: text("operation_key").unique(),
     name: text("name").notNull(),
     contact: text("contact").notNull(),
     summary: text("summary").notNull(),

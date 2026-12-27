@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { GET } from "./get-health";
 import { ensureDatabase } from "@/server/db/bootstrap";
 import { resetEnvCache } from "@/server/config/env";
@@ -10,7 +10,7 @@ describe("health engine", () => {
     delete env.DATABASE_URL;
     env.DA_PGLITE_DIR = "memory://";
     env.EMBEDDING_PROVIDER = "local";
-    env.BETTER_AUTH_SECRET = "vitest-better-auth-secret-32chars";
+    env.BETTER_AUTH_SECRET = "buntest-better-auth-secret-32chars";
     resetEnvCache();
     await ensureDatabase();
   }, 60_000);

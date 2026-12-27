@@ -11,10 +11,12 @@ export function textPdf(text: string): Uint8Array {
   for (const line of lines) {
     for (const char of line) used.add(char.codePointAt(0) ?? 0);
   }
-  const mappings = [...used].sort((left, right) => left - right).map((code) => {
-    const hex = code.toString(16).toUpperCase().padStart(4, "0");
-    return `<${hex}> <${hex}>`;
-  });
+  const mappings = [...used]
+    .sort((left, right) => left - right)
+    .map((code) => {
+      const hex = code.toString(16).toUpperCase().padStart(4, "0");
+      return `<${hex}> <${hex}>`;
+    });
   const groups: string[] = [];
   for (let offset = 0; offset < mappings.length; offset += 100) {
     const part = mappings.slice(offset, offset + 100);
@@ -37,7 +39,9 @@ end`;
   const commands = ["BT", "/F1 11 Tf", "48 760 Td", "16 TL"];
   lines.forEach((line, index) => {
     if (line.length > 0) {
-      const hex = [...line].map((char) => (char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")).join("");
+      const hex = [...line]
+        .map((char) => (char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0"))
+        .join("");
       commands.push(`<${hex}> Tj`);
     }
     if (index < lines.length - 1) commands.push("T*");

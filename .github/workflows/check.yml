@@ -12,10 +12,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: npm run audit:bundle
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
+      - run: bun run audit:bundle
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify production image, PostgreSQL and uploads after replacement
+        run: |
+          set -eu
+          umask 077
+          {
+            echo POSTGRES_USER=assistant
+            echo POSTGRES_DB=assistant
+            echo POSTGRES_PASSWORD=$(openssl rand -hex 24)
+            echo BETTER_AUTH_URL=http://localhost:3000
+            echo BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+            echo ENCRYPTION_KEY=$(openssl rand -hex 32)
+            echo EMBEDDING_PROVIDER=local
+          } > .env
+          docker compose up --wait --build db app
+          curl -fsS http://localhost:3000/api/health | jq -e '.ok and .vector and .engine == "postgres"'
+          curl -fsS http://localhost:3000/pdfjs/pdf.worker.min.mjs -o /dev/null
+          curl -fsS -X POST -H 'Origin: http://localhost:3000' -c "$RUNNER_TEMP/session" http://localhost:3000/api/auth/demo -o /dev/null
+          printf '# Test\nDocument persistence after container replacement.\n' > "$RUNNER_TEMP/sample.md"
+          id=$(curl -fsS -b "$RUNNER_TEMP/session" -F "file=@$RUNNER_TEMP/sample.md;type=text/markdown" http://localhost:3000/api/documents | jq -er .id)
+          docker compose up --wait --force-recreate --no-deps app
+          curl -fsS -b "$RUNNER_TEMP/session" http://localhost:3000/api/documents | jq -e --arg id "$id" 'any(.documents[]; .id == $id)'
+          docker compose exec -T app cat "/app/data/uploads/$id" | cmp - "$RUNNER_TEMP/sample.md"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/documents)" = 401

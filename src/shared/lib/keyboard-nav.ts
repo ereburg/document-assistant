@@ -36,5 +36,9 @@ export function installKeyboardNav() {
 }
 
 export function useKeyboardNav() {
-  return useSyncExternalStore(subscribe, () => keyboard, () => false);
+  return useSyncExternalStore(
+    subscribe,
+    () => keyboard,
+    () => false,
+  );
 }

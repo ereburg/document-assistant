@@ -1,21 +1,22 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { openRouterChatFetch, openRouterEmbeddings } from "./openrouter";
 
 const originalFetch = globalThis.fetch;
 
 function hangUntilAbort() {
-  const fetchSpy = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-    new Promise<Response>((_resolve, reject) => {
-      const signal = init?.signal;
-      if (!signal) return;
-      if (signal.aborted) {
-        reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-        return;
-      }
-      signal.addEventListener("abort", () => {
-        reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-      });
-    }),
+  const fetchSpy = vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) return;
+        if (signal.aborted) {
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+      }),
   );
   globalThis.fetch = fetchSpy as typeof fetch;
   return fetchSpy;

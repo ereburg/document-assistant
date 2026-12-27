@@ -5,7 +5,13 @@ import { Progress } from "@/shared/ui/progress";
 import { Spinner } from "@/shared/ui/spinner";
 import { useUploadSession } from "../model/upload-session";
 
-export function UploadBusy({ className, showProgress = false }: { className?: string; showProgress?: boolean }) {
+export function UploadBusy({
+  className,
+  showProgress = false,
+}: {
+  className?: string;
+  showProgress?: boolean;
+}) {
   const session = useUploadSession();
   if (!session.active) return null;
 
@@ -19,7 +25,13 @@ export function UploadBusy({ className, showProgress = false }: { className?: st
       <Spinner aria-hidden className="text-foreground" />
       <span className="shrink-0 font-medium text-foreground">Загрузка файла…</span>
       {session.fileName ? <span className="min-w-0 truncate">{session.fileName}</span> : null}
-      {showProgress ? <Progress value={(session.progress ?? 0) * 100} className="ml-auto w-28" aria-label="Ход загрузки файла" /> : null}
+      {showProgress ? (
+        <Progress
+          value={(session.progress ?? 0) * 100}
+          className="ml-auto w-28"
+          aria-label="Ход загрузки файла"
+        />
+      ) : null}
     </div>
   );
 }

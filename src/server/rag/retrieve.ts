@@ -9,7 +9,13 @@ import { getEnv } from "@/server/config/env";
 import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { tokenize } from "@/server/llm/extractive";
 import { reciprocalRankFusion } from "./rrf";
-import { buildRetrievalQuery, isFollowUpQuestion, isOverviewQuestion, previousCitationChunkIds, userTexts } from "./query-context";
+import {
+  buildRetrievalQuery,
+  isFollowUpQuestion,
+  isOverviewQuestion,
+  previousCitationChunkIds,
+  userTexts,
+} from "./query-context";
 import type { CitationSource } from "./types";
 
 export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview";
@@ -34,9 +40,11 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(userId: string, documentId?: string | null) {
+function readyFilter(userId: string, documentId?: string | string[] | null) {
   const owner = and(visibleDocumentsFilter(userId), eq(documents.status, "ready"));
-  return documentId ? and(owner, eq(documents.id, documentId)) : owner;
+  return documentId
+    ? and(owner, inArray(documents.id, Array.isArray(documentId) ? documentId : [documentId]))
+    : owner;
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -53,7 +61,12 @@ function toSource(hit: Hit, index: number): CitationSource {
   };
 }
 
-async function textSearch(userId: string, question: string, documentId: string | null | undefined, limit: number) {
+async function textSearch(
+  userId: string,
+  question: string,
+  documentId: string | string[] | null | undefined,
+  limit: number,
+) {
   const tokens = tokenize(question).slice(0, 12);
   const tsQuery = tokens.length
     ? sql.join(
@@ -86,12 +99,15 @@ export async function retrieve(
   question: string,
   userId: string,
   mode: RetrieveMode = "hybrid",
-  documentId?: string | null,
+  documentId?: string | string[] | null,
 ): Promise<RetrievalResult> {
   const env = getEnv();
   const embedder = getEmbeddingProvider();
   const started = Date.now();
-  const embedded = mode === "fts-fallback" ? { embedding: null, tokens: 0, degraded: true } : await embedder.embedQuery(question);
+  const embedded =
+    mode === "fts-fallback"
+      ? { embedding: null, tokens: 0, degraded: true }
+      : await embedder.embedQuery(question);
   const db = getDb();
   let vectorHits: Hit[] = [];
   if (embedded.embedding) {
@@ -109,14 +125,26 @@ export async function retrieve(
       })
       .from(chunks)
       .innerJoin(documents, eq(chunks.documentId, documents.id))
-      .where(and(readyFilter(userId, documentId), isNotNull(chunks.embedding), gt(similarity, env.RETRIEVAL_MIN_SIMILARITY)))
+      .where(
+        and(
+          readyFilter(userId, documentId),
+          isNotNull(chunks.embedding),
+          eq(chunks.embeddingModel, embedder.model),
+          gt(similarity, env.RETRIEVAL_MIN_SIMILARITY),
+        ),
+      )
       .orderBy(desc(similarity))
       .limit(env.RETRIEVAL_TOP_K);
     vectorHits = vectorRows.map((row) => ({ ...row, score: Number(row.score) }));
   }
 
   const useHybrid = mode !== "vector";
-  const textHits = useHybrid || !embedded.embedding ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K) : [];
+  const textHits =
+    useHybrid || !embedded.embedding
+      ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K)
+      : [];
+  // Local hash vectors are lexical. Do not ground an answer in a random hash collision.
+  if (useHybrid && embedder.id === "local" && !textHits.length) vectorHits = [];
   let hits = vectorHits;
   let resolvedMode: RetrieveMode = embedded.embedding ? mode : "fts-fallback";
 
@@ -143,7 +171,7 @@ export async function retrieve(
   };
 }
 
-async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | null) {
+async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | string[] | null) {
   if (chunkIds.length === 0) return [] as CitationSource[];
   const db = getDb();
   const rows = await db
@@ -167,7 +195,7 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
   });
 }
 
-async function overviewSources(userId: string, documentId?: string | null) {
+async function overviewSources(userId: string, documentId?: string | string[] | null) {
   const db = getDb();
   const rows = await db
     .select({
@@ -198,7 +226,7 @@ async function overviewSources(userId: string, documentId?: string | null) {
 export async function retrieveForChat(
   messages: UIMessage[],
   userId: string,
-  documentId?: string | null,
+  documentId?: string | string[] | null,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";
   if (isOverviewQuestion(latest)) {

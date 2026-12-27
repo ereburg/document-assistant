@@ -19,7 +19,14 @@ export async function testProvider(
 export async function fetchByokSettings() {
   const response = await fetch("/api/settings/providers", { cache: "no-store" });
   if (!response.ok) throw new Error(await readApiError(response, "Не удалось загрузить настройки"));
-  return (await response.json()) as { providers: Array<{ providerId: ByokProviderId; isConfigured: boolean; keyHint: string | null; defaultModel: string | null }> };
+  return (await response.json()) as {
+    providers: Array<{
+      providerId: ByokProviderId;
+      isConfigured: boolean;
+      keyHint: string | null;
+      defaultModel: string | null;
+    }>;
+  };
 }
 
 export async function saveByokSettings(payload: {
@@ -38,6 +45,8 @@ export async function saveByokSettings(payload: {
 }
 
 export async function deleteByokSettings(providerId: ByokProviderId) {
-  const response = await fetch(`/api/settings/providers?providerId=${encodeURIComponent(providerId)}`, { method: "DELETE" });
+  const response = await fetch(`/api/settings/providers?providerId=${encodeURIComponent(providerId)}`, {
+    method: "DELETE",
+  });
   if (!response.ok) throw new Error(await readApiError(response, "Не удалось удалить ключ"));
 }

@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient } from "@/shared/api/auth-client";
@@ -13,6 +14,7 @@ import { toast } from "@/shared/ui/toast";
 import { registerSchema, type RegisterValues } from "../model/schemas";
 
 export function RegisterForm() {
+  const [visible, reveal] = useState(false);
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const form = useForm<RegisterValues>({
@@ -29,7 +31,11 @@ export function RegisterForm() {
     });
     setPending(false);
     if (error) {
-      toast.add({ type: "error", title: "Не удалось зарегистрироваться", description: "Проверьте данные и попробуйте ещё раз." });
+      toast.add({
+        type: "error",
+        title: "Не удалось зарегистрироваться",
+        description: "Проверьте данные и попробуйте ещё раз.",
+      });
       return;
     }
     router.push(routes.chat);
@@ -41,17 +47,45 @@ export function RegisterForm() {
       <div className="grid gap-2">
         <Label htmlFor="register-name">Имя</Label>
         <Input id="register-name" autoComplete="name" disabled={pending} {...form.register("name")} />
-        {form.formState.errors.name ? <p className="text-xs text-destructive">{form.formState.errors.name.message}</p> : null}
+        {form.formState.errors.name ? (
+          <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+        ) : null}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="register-email">Email</Label>
-        <Input id="register-email" type="email" autoComplete="email" disabled={pending} {...form.register("email")} />
-        {form.formState.errors.email ? <p className="text-xs text-destructive">{form.formState.errors.email.message}</p> : null}
+        <Input
+          id="register-email"
+          placeholder="name@example.com"
+          type="email"
+          autoComplete="email"
+          disabled={pending}
+          {...form.register("email")}
+        />
+        {form.formState.errors.email ? (
+          <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+        ) : null}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="register-password">Пароль</Label>
-        <Input id="register-password" type="password" autoComplete="new-password" disabled={pending} {...form.register("password")} />
-        {form.formState.errors.password ? <p className="text-xs text-destructive">{form.formState.errors.password.message}</p> : null}
+        <Input
+          id="register-password"
+          placeholder="Не менее 8 символов"
+          type={visible ? "text" : "password"}
+          autoComplete="new-password"
+          disabled={pending}
+          {...form.register("password")}
+        />
+        <button
+          type="button"
+          className="reveal"
+          aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+          onClick={() => reveal(!visible)}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </button>
+        {form.formState.errors.password ? (
+          <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+        ) : null}
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? "Создаём аккаунт…" : "Зарегистрироваться"}

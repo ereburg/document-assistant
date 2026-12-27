@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { demoDocuments } from "./demo-sources";
 import { assertZipUncompressedSize, docxToText } from "./docx-text";
 import { textDocx } from "./text-document";
