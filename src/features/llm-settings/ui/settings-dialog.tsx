@@ -150,7 +150,9 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
                   Модель
                   <Input
                     value={model}
-                    placeholder="По умолчанию"
+                    placeholder={
+                      provider === "openrouter" ? "Автоматически · только бесплатные" : "По умолчанию"
+                    }
                     onChange={(e) => setModel(e.target.value)}
                   />
                 </label>

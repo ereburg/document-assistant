@@ -1,5 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "bun:test";
-import { byokOpenRouterFetch, openRouterChatFetch } from "./openrouter";
+import { beforeAll, afterEach, describe, expect, it, vi } from "bun:test";
+import { openRouterChatFetch } from "./openrouter";
+
+import { ensureDatabase } from "@/server/db/bootstrap";
+
+beforeAll(async () => {
+  await ensureDatabase();
+}, 30000);
 
 const originalFetch = globalThis.fetch;
 
@@ -23,14 +29,14 @@ describe("openrouter request headers", () => {
 
   it("sends one bearer token and one content type from the platform chat fetch", async () => {
     const fetchSpy = captureFetch();
-    const fetcher = await openRouterChatFetch(["model-a"], "platform-key");
-    await fetcher("https://example.test/chat", {
+    const fetcher = await openRouterChatFetch(["google/gemma-4-31b-it:free"], "platform-key");
+    await fetcher("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         authorization: "Bearer stale-key",
         "content-type": "application/json",
       },
-      body: "{}",
+      body: JSON.stringify({ messages: [] }),
     });
     const headers = outgoingHeaders(fetchSpy);
     expect(headers.get("authorization")).toBe("Bearer platform-key");
@@ -40,14 +46,14 @@ describe("openrouter request headers", () => {
 
   it("sends one bearer token and one content type from the BYOK fetch", async () => {
     const fetchSpy = captureFetch();
-    const fetcher = byokOpenRouterFetch("byok-key");
-    await fetcher("https://example.test/chat", {
+    const fetcher = await openRouterChatFetch(["openrouter/free"], "byok-key");
+    await fetcher("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: "Bearer stale-key",
         "Content-Type": "application/json",
       },
-      body: "{}",
+      body: JSON.stringify({ messages: [] }),
     });
     const headers = outgoingHeaders(fetchSpy);
     expect(headers.get("authorization")).toBe("Bearer byok-key");

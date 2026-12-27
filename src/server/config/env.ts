@@ -63,6 +63,8 @@ const envSchema = z.object({
   ENCRYPTION_KEY: optionalText,
   PREVIOUS_ENCRYPTION_KEY: optionalText,
   PREVIOUS_ENCRYPTION_SECRET: optionalText,
+  OPENROUTER_RPM_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(20).default(10)),
+  OPENROUTER_RPD_LIMIT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(50).default(50)),
   OPENROUTER_API_KEY: optionalText,
   OPENROUTER_PRIMARY_MODEL: optionalText,
   OPENROUTER_FALLBACK_MODELS: optionalText,

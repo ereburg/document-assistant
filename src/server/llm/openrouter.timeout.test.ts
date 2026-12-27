@@ -1,5 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "bun:test";
+import { beforeAll, afterEach, describe, expect, it, vi } from "bun:test";
 import { openRouterChatFetch, openRouterEmbeddings } from "./openrouter";
+
+import { ensureDatabase } from "@/server/db/bootstrap";
+import { freeEmbeddingModel } from "./profiles";
+beforeAll(async () => {
+  await ensureDatabase();
+}, 30000);
 
 const originalFetch = globalThis.fetch;
 
@@ -30,15 +36,28 @@ describe("openrouter timeouts", () => {
   it("falls back from embeddings within four seconds", async () => {
     hangUntilAbort();
     const started = Date.now();
-    await expect(openRouterEmbeddings(["вопрос"], "embed-model", "test-key")).rejects.toThrow();
+    await expect(openRouterEmbeddings(["вопрос"], freeEmbeddingModel, "test-key")).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(6_000);
   });
 
   it("keeps the chat fallback chain inside the total budget", async () => {
     const fetchSpy = hangUntilAbort();
-    const fetcher = await openRouterChatFetch(["model-a", "model-b", "model-c", "model-d"], "test-key");
+    const fetcher = await openRouterChatFetch(
+      [
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "z-ai/glm-5.3:free",
+        "openrouter/free",
+      ],
+      "test-key",
+    );
     const started = Date.now();
-    await expect(fetcher("https://example.test/chat", { method: "POST", body: "{}" })).rejects.toThrow();
+    await expect(
+      fetcher("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify({ messages: [] }),
+      }),
+    ).rejects.toThrow();
     const elapsed = Date.now() - started;
     expect(fetchSpy.mock.calls.length).toBeGreaterThan(1);
     expect(elapsed).toBeGreaterThan(8_000);
@@ -51,9 +70,22 @@ describe("openrouter timeouts", () => {
       models.push(JSON.parse(String(init.body)).model);
       return new Response("ok", { status: [429, 503, 200][models.length - 1] });
     }) as typeof fetch;
-    const fetcher = await openRouterChatFetch(["a", "b", "c"], "fake");
-    expect(await (await fetcher("https://example.test", { body: "{}" })).text()).toBe("ok");
-    expect(models).toEqual(["a", "b", "c"]);
+    const fetcher = await openRouterChatFetch(
+      ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "z-ai/glm-5.3:free"],
+      "fake",
+    );
+    expect(
+      await (
+        await fetcher("https://openrouter.ai/api/v1/chat/completions", {
+          body: JSON.stringify({ messages: [] }),
+        })
+      ).text(),
+    ).toBe("ok");
+    expect(models).toEqual([
+      "google/gemma-4-31b-it:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "z-ai/glm-5.3:free",
+    ]);
   });
   for (const partial of [false, true])
     it(
@@ -74,8 +106,16 @@ describe("openrouter timeouts", () => {
             }),
           );
         }) as typeof fetch;
-        const fetcher = await openRouterChatFetch(["a", "b"], "fake", 50);
-        const reader = (await fetcher("https://example.test")).body!.getReader();
+        const fetcher = await openRouterChatFetch(
+          ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"],
+          "fake",
+          50,
+        );
+        const reader = (
+          await fetcher("https://openrouter.ai/api/v1/chat/completions", {
+            body: JSON.stringify({ messages: [] }),
+          })
+        ).body!.getReader();
         if (partial) expect((await reader.read()).value?.[0]).toBe(65);
         await expect(reader.read()).rejects.toThrow();
         expect(cancelled).toBe(true);
@@ -95,8 +135,11 @@ describe("openrouter timeouts", () => {
         }),
       )) as typeof fetch;
     const abort = new AbortController();
-    const fetcher = await openRouterChatFetch(["a"], "fake");
-    const response = await fetcher("https://example.test", { signal: abort.signal });
+    const fetcher = await openRouterChatFetch(["google/gemma-4-31b-it:free"], "fake");
+    const response = await fetcher("https://openrouter.ai/api/v1/chat/completions", {
+      signal: abort.signal,
+      body: JSON.stringify({ messages: [] }),
+    });
     const pending = response.text();
     abort.abort();
     await expect(pending).rejects.toThrow();

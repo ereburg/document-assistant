@@ -1,4 +1,5 @@
 import "server-only";
+import { isFreeChatModel } from "./profiles";
 
 import {
   configuredOllamaBaseUrl,
@@ -58,8 +59,10 @@ export async function probeProvider(provider: string, input: ProbeInput = {}): P
     }
     if (provider === "openai" || provider === "openrouter" || provider === "openai-compatible") {
       if (!input.apiKey) return { ok: false, message: "Укажите ключ в настройках" };
+      if (provider !== "openai" && input.defaultModel && !isFreeChatModel(input.defaultModel))
+        return { ok: false, message: "Выберите бесплатную модель или оставьте поле пустым." };
       const base = (provider === "openai" ? OPENAI_BASE_URL : OPENROUTER_BASE_URL).replace(/\/$/, "");
-      const response = await fetchOfficial(`${base}/models`, {
+      const response = await fetchOfficial(`${base}/${provider === "openai" ? "models" : "key"}`, {
         headers: { Authorization: `Bearer ${input.apiKey}` },
       });
       if (!response.ok) return { ok: false, message: failure(response.status) };

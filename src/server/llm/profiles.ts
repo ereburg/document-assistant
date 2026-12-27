@@ -22,19 +22,21 @@ const labels: Record<PlatformProfileId, string> = {
 };
 
 const defaultChains: Record<PlatformProfileId, string[]> = {
-  "assistant-default": [
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "z-ai/glm-5.3:free",
-    "openrouter/free",
-  ],
+  "assistant-default": ["nvidia/nemotron-3.5-lightning:free", "openrouter/free"],
   "assistant-fast": [
     "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
     "openrouter/free",
   ],
-  "assistant-deep": ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"],
+  "assistant-deep": ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "openrouter/free"],
 };
+
+const freeChatModels = new Set(Object.values(defaultChains).flat());
+export function isFreeChatModel(model: string) {
+  return freeChatModels.has(model);
+}
+
+export const freeEmbeddingModel = "nvidia/nemotron-3.5-embed-8b:free";
 
 function splitModels(value: string | undefined) {
   return (value ?? "")
@@ -58,7 +60,7 @@ export function modelChainFor(profileId: PlatformProfileId) {
 }
 
 export function embeddingModelId() {
-  return getEnv().OPENROUTER_EMBEDDING_MODEL?.trim() || "nvidia/nemotron-3.5-embed-1b:free";
+  return getEnv().OPENROUTER_EMBEDDING_MODEL?.trim() || freeEmbeddingModel;
 }
 
 export function isPlatformProfile(value: string): value is PlatformProfileId {

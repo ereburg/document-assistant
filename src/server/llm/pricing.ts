@@ -18,7 +18,7 @@ const chatRates: Record<string, TokenRates> = {
   "assistant-fast": { inputPer1k: 0, outputPer1k: 0 },
   "assistant-deep": { inputPer1k: 0, outputPer1k: 0 },
   "byok:openai": { inputPer1k: 0.15, outputPer1k: 0.6 },
-  "byok:openrouter": { inputPer1k: 0.15, outputPer1k: 0.6 },
+  "byok:openrouter": { inputPer1k: 0, outputPer1k: 0 },
   "byok:yandex": { inputPer1k: 0.4, outputPer1k: 1.2 },
   "byok:gigachat": { inputPer1k: 0.2, outputPer1k: 0.6 },
   // Illustrative rate so the demo ledger is visible. Not an invoice.

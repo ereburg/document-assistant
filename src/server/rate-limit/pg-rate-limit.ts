@@ -62,7 +62,7 @@ async function cleanupExpired(now: Date) {
 
 async function increment(
   subjectKey: string,
-  bucket: RateLimitBucket,
+  bucket: RateLimitBucket | "openrouter",
   windowKind: "minute" | "day",
   start: Date,
   limit: number,
@@ -77,6 +77,20 @@ async function increment(
     returning count
   `);
   return rowsOf(result).length > 0;
+}
+
+// During demo seeding the database is already migrated, but ensureDatabase is
+// still pending. Awaiting it here would deadlock startup with remote embeddings.
+export async function reserveOpenRouterRequest(apiKey: string, now = new Date()) {
+  const subject = hashSubject("openrouter:" + apiKey);
+  const { OPENROUTER_RPM_LIMIT: rpm, OPENROUTER_RPD_LIMIT: rpd } = getEnv();
+  if (!rpm || !rpd) return false;
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  return (
+    (await increment(subject, "openrouter", "minute", windowStart("minute", now), rpm)) &&
+    (await increment(subject, "openrouter", "day", day, rpd))
+  );
 }
 
 function limitsFor(bucket: RateLimitBucket) {

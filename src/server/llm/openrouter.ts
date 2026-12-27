@@ -1,5 +1,8 @@
 import "server-only";
 
+import { reserveOpenRouterRequest } from "@/server/rate-limit/pg-rate-limit";
+import { freeEmbeddingModel, isFreeChatModel } from "./profiles";
+import { EMBEDDING_DIMENSIONS } from "@/server/db/constants";
 import { getEnv } from "@/server/config/env";
 import { betterAuthUrl } from "@/server/auth/secret";
 import { OPENROUTER_BASE_URL } from "./provider-endpoints";
@@ -28,12 +31,6 @@ function platformHeaders(apiKey: string) {
     "HTTP-Referer": betterAuthUrl(),
     "X-Title": "Document Assistant",
   };
-}
-
-function mergeHeaders(initHeaders: HeadersInit | undefined, extra: Record<string, string>) {
-  const headers = new Headers(initHeaders);
-  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
-  return headers;
 }
 
 const CHAT_ATTEMPT_TIMEOUT_MS = 9_000;
@@ -89,35 +86,72 @@ function watchBody(response: Response, signal: AbortSignal, idleMs: number) {
     headers: response.headers,
   });
 }
+const freeProvider = { max_price: { prompt: 0, completion: 0, request: 0, image: 0 } };
+
+async function reserveAttempt(apiKey: string) {
+  if (!(await reserveOpenRouterRequest(apiKey))) throw new UpstreamHttpError(429);
+}
+
+// Only forward text chat fields used by the SDK. No paid plugins, presets,
+// service tiers or alternative model lists can override the server's route.
+function freeChatBody(raw: BodyInit | null | undefined) {
+  if (typeof raw !== "string") throw new UpstreamHttpError(400);
+  const { messages, stream, stream_options, max_tokens, temperature, top_p, stop, tools, tool_choice } =
+    JSON.parse(raw);
+  if (
+    !Array.isArray(messages) ||
+    (tools !== undefined && (!Array.isArray(tools) || tools.some((tool) => tool?.type !== "function")))
+  )
+    throw new UpstreamHttpError(400);
+  return {
+    messages,
+    stream,
+    stream_options,
+    max_tokens,
+    temperature,
+    top_p,
+    stop,
+    tools,
+    tool_choice,
+    provider: freeProvider,
+  };
+}
+
 export async function openRouterChatFetch(
   models: string[],
   apiKey = platformKey(),
   idleMs = 30_000,
 ): Promise<typeof fetch> {
+  if (!models.length || !models.every(isFreeChatModel)) throw new UpstreamHttpError(400);
+  const chain = [...models];
   return (async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const originalBody = typeof init?.body === "string" ? init.body : undefined;
+    if (url !== OPENROUTER_BASE_URL + "/chat/completions") throw new UpstreamHttpError(400);
+    const payload = freeChatBody(init?.body);
     const deadline = Date.now() + CHAT_CHAIN_BUDGET_MS;
     let lastError: unknown;
-    for (const model of models) {
+    for (const model of chain) {
+      init?.signal?.throwIfAborted();
+      await reserveAttempt(apiKey);
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), Math.min(CHAT_ATTEMPT_TIMEOUT_MS, remaining));
       try {
-        const body = originalBody ? rewriteModel(originalBody, model) : originalBody;
+        const body = JSON.stringify({ ...payload, model });
         const signal = init?.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
         const response = await fetch(url, {
-          ...init,
+          method: "POST",
+          redirect: "error",
           body,
           signal,
-          headers: mergeHeaders(init?.headers, platformHeaders(apiKey)),
+          headers: platformHeaders(apiKey),
         });
         clearTimeout(timer);
         if (response.ok) return watchBody(response, signal, idleMs);
         await response.body?.cancel().catch(() => undefined);
         const error = new UpstreamHttpError(response.status);
-        if (!isRetryableUpstream(error) || model === models.at(-1)) {
+        if (!isRetryableUpstream(error) || model === chain.at(-1)) {
           throw error;
         }
         lastError = error;
@@ -126,7 +160,7 @@ export async function openRouterChatFetch(
         if (init?.signal?.aborted) throw error;
         lastError = error;
         const timedOut = controller.signal.aborted;
-        if ((!timedOut && !isRetryableUpstream(error)) || model === models.at(-1) || Date.now() >= deadline)
+        if ((!timedOut && !isRetryableUpstream(error)) || model === chain.at(-1) || Date.now() >= deadline)
           throw error;
       }
     }
@@ -134,21 +168,14 @@ export async function openRouterChatFetch(
   }) as typeof fetch;
 }
 
-function rewriteModel(raw: string, model: string) {
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    parsed.model = model;
-    return JSON.stringify(parsed);
-  } catch {
-    return raw;
-  }
-}
-
 export async function openRouterEmbeddings(texts: string[], model: string, apiKey = platformKey()) {
+  if (model !== freeEmbeddingModel) throw new UpstreamHttpError(400);
+  await reserveAttempt(apiKey);
   const response = await fetch(`${OPENROUTER_BASE_URL}/embeddings`, {
+    redirect: "error",
     method: "POST",
     headers: platformHeaders(apiKey),
-    body: JSON.stringify({ model, input: texts }),
+    body: JSON.stringify({ model, input: texts, dimensions: EMBEDDING_DIMENSIONS, provider: freeProvider }),
     signal: AbortSignal.timeout(4_000),
   });
   if (!response.ok) {
@@ -167,14 +194,4 @@ export async function openRouterEmbeddings(texts: string[], model: string, apiKe
     embeddings,
     tokens: payload.usage?.total_tokens ?? payload.usage?.prompt_tokens ?? 0,
   };
-}
-
-export function byokOpenRouterFetch(apiKey: string): typeof fetch {
-  return (async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    return fetch(url, {
-      ...init,
-      headers: mergeHeaders(init?.headers, { Authorization: `Bearer ${apiKey}` }),
-    });
-  }) as typeof fetch;
 }
