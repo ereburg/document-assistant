@@ -8,6 +8,23 @@ export function parseCitations(text: string, candidates: CitationSource[]) {
     .trim()
     .toLowerCase();
   const refused = cleaned === NO_ANSWER;
+  // Some local models return a title and page instead of the numeric marker.
+  // Recover only an unambiguous verbatim sentence on that exact page.
+  if (!refused && candidates.length && !text.includes("[") && text.length < 1000) {
+    const footer = /^([^\n]+[.!?])\s+\*?Источник: ([^,\n]+), страница (\d+)\*?\s*$/iu.exec(text);
+    if (footer) {
+      const [, sentence, title, page] = footer;
+      const matches = candidates.filter(
+        (s) =>
+          !s.flagged &&
+          s.page === Number(page) &&
+          (s.documentTitle === title || s.documentTitle.replace(/\.pdf$/i, "") === title) &&
+          sentence.length >= 15 &&
+          s.content.split(/(?<=[.!?])\s+|\n+/u).some((line) => line.trim() === sentence),
+      );
+      if (matches.length === 1) text = sentence.slice(0, -1) + " [" + matches[0].n + "]" + sentence.slice(-1);
+    }
+  }
   const byNumber = new Map(candidates.map((source) => [source.n, source]));
   const used = new Map<number, CitationSource>();
   const parts: (string | CitationSource)[] = [];

@@ -26,6 +26,19 @@ describe("inline citations", () => {
     const text = "[1] [0] [02] [99]";
     expect(parseCitations(text, sources.slice(1)).parts).toEqual([text]);
   });
+  it("recovers a named PDF citation only for a unique exact sentence on the declared page", () => {
+    const source = {
+      ...sources[1],
+      documentTitle: "Памятка.pdf",
+      content: "Правила\nПервичный приём длится 30 минут.\nДругой текст",
+    };
+    const text = "Первичный приём длится 30 минут.\n\n*Источник: Памятка, страница 2*";
+    expect(parseCitations(text, [source]).parts).toEqual(["Первичный приём длится 30 минут ", source, "."]);
+    for (const invalid of [text.replace("30", "40"), text.replace("2", "1"), text.replace("Памятка", "Цены")])
+      expect(parseCitations(invalid, [source]).used).toEqual([]);
+    expect(parseCitations(text, [source, { ...source, n: 3 }]).used).toEqual([]);
+    expect(parseCitations(text, [{ ...source, flagged: true }]).used).toEqual([]);
+  });
   it("does not endorse a refusal with citations", () => {
     expect(parseCitations(NO_ANSWER + ". [1]", sources).used).toEqual([]);
   });
