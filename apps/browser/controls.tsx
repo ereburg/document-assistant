@@ -109,6 +109,9 @@ export function Message({
       </div>
       {sources.length > 0 && (
         <>
+          {sources.some(({ doc, hit }) => doc.pages[hit.page - 1]?.layer) && (
+            <p className="hint">Текст распознан со скана. Сверьте числа с оригиналом.</p>
+          )}
           {sources.map(({ doc, hit }, i) => (
             <button key={i} className="quote" onClick={() => open({ doc, hit })}>
               <span className="row">

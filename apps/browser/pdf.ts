@@ -1,4 +1,5 @@
 import { bounded, checkSize, openLimit, pageQueue, PdfIssue, rasterScale } from "./processing";
+import { clearGrid, hasGrid, tableScale } from "./table-scan";
 import { OPS, getDocument, GlobalWorkerOptions, TextLayer, type PDFPageProxy } from "pdfjs-dist";
 import { createWorker, OEM, type Worker } from "tesseract.js";
 import { recognizedPage } from "@context/core/recognized-page";
@@ -32,9 +33,9 @@ async function open<T>(
   }
 }
 
-async function raster(page: PDFPageProxy) {
+async function raster(page: PDFPageProxy, fit = rasterScale) {
   const base = page.getViewport({ scale: 1 });
-  const scale = rasterScale(base.width, base.height);
+  const scale = fit(base.width, base.height);
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
@@ -46,6 +47,15 @@ async function raster(page: PDFPageProxy) {
     throw error;
   }
   return { canvas, viewport };
+}
+
+function scanGrid(canvas: HTMLCanvasElement, clear: boolean) {
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  if (!clear) return hasGrid(image);
+  if (!clearGrid(image)) return false;
+  ctx.putImageData(image, 0, 0);
+  return true;
 }
 
 async function needsOcr(page: PDFPageProxy, text: string) {
@@ -116,12 +126,19 @@ export async function ingest(
               stage = "Распознавание · " + position;
               progress(stage);
               const engine = worker ?? (await start());
-              const { canvas } = await raster(page);
+              let { canvas } = await raster(page);
               try {
                 if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                let table = false;
+                if (scanGrid(canvas, false)) {
+                  canvas.width = canvas.height = 0;
+                  ({ canvas } = await raster(page, tableScale));
+                  if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                  table = scanGrid(canvas, true);
+                }
                 activeCanvas = canvas;
                 const { data } = await engine.recognize(canvas, {}, { blocks: true });
-                const sheet = recognizedPage(data.blocks ?? [], canvas.width, canvas.height);
+                const sheet = recognizedPage(data.blocks ?? [], canvas.width, canvas.height, table);
                 return sheet.text ? sheet : { text };
               } finally {
                 canvas.width = canvas.height = 0;
