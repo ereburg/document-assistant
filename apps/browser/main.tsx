@@ -278,21 +278,8 @@ function App() {
       const turn = chat.turns[0];
       // The quick tour starts on the scan and leaves subsequent questions unscoped.
       if (!scenario) chat.scope = undefined;
-      await save({
-        ...data,
-        documents,
-        chats: [
-          chat,
-          ...data.chats.filter(
-            (c) =>
-              c.turns.length !== 1 ||
-              c.scope !== chat.scope ||
-              c.turns[0].question !== turn.question ||
-              !turn.source ||
-              c.turns[0].source?.id !== turn.source.id,
-          ),
-        ],
-      });
+      // Earlier chats can share the question and first source but cite different documents.
+      await save({ ...data, documents, chats: [chat, ...data.chats] });
       go("chat", chat.id);
       limit(chat.scope ?? "");
       if (guide) tour(2);
@@ -306,25 +293,21 @@ function App() {
         );
     });
   }
-  function ask(prompt = question) {
+  function ask(prompt = question, target = scope || undefined) {
     const text = prompt.trim();
     if (!text) return;
     void run(async () => {
-      const turn = questionFor(
-        files,
-        text,
-        scope || undefined,
-        chat?.scope === (scope || undefined) ? chat?.turns.at(-1) : undefined,
-      );
+      const turn = questionFor(files, text, target, chat?.scope === target ? chat?.turns.at(-1) : undefined);
       const next = {
         id: chat?.id ?? crypto.randomUUID(),
-        scope: scope || undefined,
+        scope: target,
         turns: [...(chat?.turns ?? []), turn],
         updated: Date.now(),
       };
       await save({ ...data, chats: [next, ...data.chats.filter((c) => c.id !== next.id)] });
       read(undefined);
       select(next.id);
+      limit(target ?? "");
       edit("");
       requestAnimationFrame(() => input.current?.focus());
     });
@@ -523,7 +506,7 @@ function App() {
                   {files
                     .filter((d) => d.prompt && (!current || current === d))
                     .map((d) => (
-                      <button key={d.id} onClick={() => ask(d.prompt)}>
+                      <button key={d.id} onClick={() => ask(d.prompt, d.id)}>
                         <MessageSquare />
                         {d.prompt}
                       </button>

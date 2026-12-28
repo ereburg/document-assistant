@@ -134,3 +134,44 @@ test("обзор примеров изолирован от своих файл�
     page.getByLabel("Область поиска").locator("option").filter({ hasText: "receipt.pdf" }),
   ).toHaveCount(1);
 });
+
+test("быстрый вопрос из примера не подставляет совпадение из личного PDF", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await expect(button("Доступно офлайн")).toBeVisible();
+  await page.getByLabel("PDF · до").setInputFiles("eval/demo/receipt.pdf");
+  await button("Примеры вопросов").click();
+  await page.getByRole("button", { name: /Сумма в квитанции/ }).click();
+  await expect(page.locator(".quote strong")).toHaveText("Квитанция.pdf");
+  await button("Новый диалог").click();
+  await page.locator(".empty").getByRole("button", { name: "Сколько всего к оплате?" }).click();
+  await expect(page.locator(".quote strong")).toHaveText("Квитанция.pdf", { timeout: 4000 });
+  await expect(page.getByLabel("Область поиска")).toHaveValue("receipt");
+});
+
+test("обзор примера сохраняет прежний диалог с другой подборкой цитат", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await expect(button("Доступно офлайн")).toBeVisible();
+  await page.getByLabel("PDF · до").setInputFiles("eval/demo/rental.pdf");
+  await button("Примеры вопросов").click();
+  await page.getByRole("button", { name: /Сумма в квитанции/ }).click();
+  await expect(page.locator(".quote strong")).toHaveText("Квитанция.pdf");
+  await page.getByRole("button", { name: /^Документы/ }).click();
+  await button("Удалить rental.pdf").click();
+  await button("Удалить").click();
+  await expect(button("Удалить rental.pdf")).toHaveCount(0);
+  await button("Новый диалог").click();
+  await page.getByLabel("Вопрос по PDF").fill("Обзор документов");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".quote strong").first()).toHaveText("Квитанция.pdf");
+  const original = await page.locator(".quote").allTextContents();
+  await button("Другие примеры").click();
+  await page.getByRole("button", { name: /Три документа/ }).click();
+  await expect(page.locator(".quote strong").nth(1)).toHaveText("Договор аренды.pdf");
+  await page.reload();
+  const history = page.locator(".recent").filter({ hasText: "Обзор документов" });
+  await expect(history).toHaveCount(2, { timeout: 4000 });
+  await history.last().click();
+  await expect(page.locator(".quote")).toHaveText(original);
+});
