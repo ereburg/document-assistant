@@ -1,4 +1,6 @@
 import { bounded, checkSize, openLimit, pageQueue, PdfIssue, rasterScale } from "./processing";
+import { encodeScan } from "./scan-image";
+import { clearGrid, hasGrid, tableScale } from "./table-scan";
 import { OPS, getDocument, GlobalWorkerOptions, TextLayer, type PDFPageProxy } from "pdfjs-dist";
 import { createWorker, OEM, type Worker } from "tesseract.js";
 import { recognizedPage } from "@context/core/recognized-page";
@@ -32,9 +34,9 @@ async function open<T>(
   }
 }
 
-async function raster(page: PDFPageProxy) {
+async function raster(page: PDFPageProxy, fit = rasterScale) {
   const base = page.getViewport({ scale: 1 });
-  const scale = rasterScale(base.width, base.height);
+  const scale = fit(base.width, base.height);
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
@@ -46,6 +48,20 @@ async function raster(page: PDFPageProxy) {
     throw error;
   }
   return { canvas, viewport };
+}
+
+function scanGrid(canvas: HTMLCanvasElement, clear: boolean) {
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  try {
+    if (!clear) return hasGrid(image);
+    if (!clearGrid(image)) return false;
+    ctx.putImageData(image, 0, 0);
+    return true;
+  } finally {
+    // Drop the temporary RGBA copy before encoding the page on mobile Safari.
+    image.data.buffer.transfer?.(0);
+  }
 }
 
 async function needsOcr(page: PDFPageProxy, text: string) {
@@ -68,7 +84,6 @@ export async function ingest(
 ): Promise<LocalPdf> {
   checkSize(file.size);
   let worker: Worker | undefined;
-  let activeCanvas: HTMLCanvasElement | undefined;
   let stopped = false;
   let stage = "";
   const progress = (value: string) => {
@@ -105,6 +120,7 @@ export async function ingest(
             const position = n + " / " + pdf.numPages;
             progress("Чтение · " + position);
             const page = await pdf.getPage(n);
+            let released = false;
             try {
               const { items } = await page.getTextContent();
               const text = items
@@ -116,19 +132,27 @@ export async function ingest(
               stage = "Распознавание · " + position;
               progress(stage);
               const engine = worker ?? (await start());
-              const { canvas } = await raster(page);
+              let { canvas } = await raster(page);
               try {
                 if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
-                activeCanvas = canvas;
-                const { data } = await engine.recognize(canvas, {}, { blocks: true });
-                const sheet = recognizedPage(data.blocks ?? [], canvas.width, canvas.height);
+                let table = false;
+                if (scanGrid(canvas, false)) {
+                  canvas.width = canvas.height = 0;
+                  ({ canvas } = await raster(page, tableScale));
+                  if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                  table = scanGrid(canvas, true);
+                }
+                released = page.cleanup();
+                const { blob, width, height } = await encodeScan(canvas);
+                if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                const { data } = await engine.recognize(blob, {}, { blocks: true });
+                const sheet = recognizedPage(data.blocks ?? [], width, height, table);
                 return sheet.text ? sheet : { text };
               } finally {
-                canvas.width = canvas.height = 0;
-                activeCanvas = undefined;
+                if (canvas.width) canvas.width = canvas.height = 0;
               }
             } finally {
-              page.cleanup();
+              if (!released) page.cleanup();
             }
           });
           if (!pages.some((page) => page.text))
@@ -136,7 +160,6 @@ export async function ingest(
           return { file, pages };
         } finally {
           stopped = true;
-          if (activeCanvas) activeCanvas.width = activeCanvas.height = 0;
           await worker?.terminate();
         }
       },

@@ -119,3 +119,56 @@ test("мобильный профиль · верхняя граница оче�
     afterMiB: await heap(),
   });
 });
+
+test("мелкая таблица · сумма и название остаются в одной цитате без соседних строк", async ({
+  page,
+  context,
+}) => {
+  await page.setContent(
+    "<style>@page{size:600px 1200px;margin:0}body{margin:0}img{display:block;width:600px}</style><img>",
+  );
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1800;
+    canvas.height = 3600;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 1800, 3600);
+    ctx.fillStyle = "black";
+    ctx.font = "24px Arial";
+    const rows = [
+      ["Услуга", "Объём", "Начислено"],
+      ["Освещение", "18,00", "146,80"],
+      ["Отопление", "21,50", "582,47"],
+      ["Уборка", "10,00", "235,90"],
+      ["Ремонт", "12,00", "332,31"],
+    ];
+    for (const x of [100, 700, 1100, 1600]) ctx.fillRect(x, 300, 3, 303);
+    rows.forEach((row, i) => {
+      ctx.fillRect(100, 300 + 60 * i, 1500, 3);
+      row.forEach((cell, j) => ctx.fillText(cell, [130, 730, 1130][j], 340 + i * 60));
+    });
+    ctx.fillRect(100, 600, 1500, 3);
+    const img = document.querySelector("img")!;
+    img.src = canvas.toDataURL();
+    await img.decode();
+  });
+  const buffer = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Готово к работе без сети" })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByLabel("PDF · до").setInputFiles({ name: "table.pdf", mimeType: "application/pdf", buffer });
+  await expect(page.locator("select option:checked")).toHaveText("table.pdf");
+  await page.getByLabel("Вопрос по PDF").fill("Отопление");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".answer")).toContainText(/Отопление.*582[,.]47/);
+  await expect(page.locator(".answer")).not.toContainText(/Уборка|Освещение/);
+  await expect(page.getByText(/Сверьте числа/)).toBeVisible();
+  await page.getByRole("button", { name: "Цитата 1" }).click();
+  const mark = page.locator(".ocr-layer mark").filter({ hasText: /582[,.]47/ });
+  await expect(mark).toBeVisible();
+  const box = (await page.locator(".sheet canvas").boundingBox())!;
+  const cell = (await mark.boundingBox())!;
+  expect((cell.y + cell.height / 2 - box.y) / box.height).toBeCloseTo(450 / 3600, 2);
+  expect((cell.x - box.x) / box.width).toBeCloseTo(1130 / 1800, 1);
+});
