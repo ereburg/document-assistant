@@ -1,0 +1,40 @@
+name: Prepare static sites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: bun run check:hosting
+        env:
+          OPENROUTER_API_KEY: context-build-only-secret-marker
+      - uses: actions/upload-artifact@v7
+        with:
+          name: context-web-${{ github.sha }}
+          path: .cache/hosting/web/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: context-storybook-${{ github.sha }}
+          path: .cache/hosting/storybook/
+          if-no-files-found: error
+          retention-days: 7

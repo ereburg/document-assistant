@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Plus,
   ArrowUpRight,
-  HelpCircle,
   FileText,
   ShieldCheck,
   Copy,
@@ -16,54 +15,6 @@ import {
 import { Button } from "@context/ui/button";
 import type { DocumentItem, Turn } from "./model";
 import type { Source } from "./reader";
-
-export function Start({
-  upload,
-  example,
-  tour,
-}: {
-  upload: () => void;
-  example: () => void;
-  tour: () => void;
-}) {
-  return (
-    <div className="intro">
-      <div className="art" aria-hidden="true">
-        <div />
-        <div />
-        <div>
-          <FileText />
-          <hr />
-          <hr />
-          <hr />
-        </div>
-        <em>
-          <ShieldCheck />
-        </em>
-      </div>
-      <h1>Спросите свои документы</h1>
-      <p>
-        Откройте PDF и найдите ответ с цитатой.
-        <br />
-        Файлы остаются в этом браузере.
-      </p>
-      <div className="actions">
-        <Button className="primary" onClick={upload}>
-          <Plus />
-          Добавить PDF
-        </Button>
-        <Button variant="outline" className="outline" onClick={example}>
-          Открыть пример
-          <ArrowUpRight />
-        </Button>
-      </div>
-      <button className="hint" onClick={tour}>
-        <HelpCircle />
-        Как работает поиск
-      </button>
-    </div>
-  );
-}
 
 export function Message({
   turn,
@@ -215,7 +166,8 @@ export function Documents({
   );
 }
 
-import { ready } from "./use-offline";
+import { ready, noSpace, type Transfer } from "./use-offline";
+import { Preparation } from "./welcome";
 export { ready };
 export function Availability({ status }: { status: string }) {
   const done = status === ready;
@@ -227,7 +179,9 @@ export function Availability({ status }: { status: string }) {
         <small>
           {done
             ? "Просмотр PDF и распознавание на русском и английском языках доступны офлайн."
-            : "Для загрузки ресурсов требуется подключение к сети."}
+            : status === noSpace
+              ? "Освободите место на устройстве и повторите загрузку."
+              : "Для загрузки ресурсов требуется подключение к сети."}
         </small>
       </div>
     </div>
@@ -235,7 +189,9 @@ export function Availability({ status }: { status: string }) {
 }
 export function Archive({
   status,
+  transfer,
   missing,
+  resourceBytes,
   version,
   update,
   retry,
@@ -245,7 +201,9 @@ export function Archive({
   temporary,
 }: {
   status: string;
+  transfer?: Transfer;
   missing: string[];
+  resourceBytes: number;
   version: string;
   update: string;
   retry?: () => void;
@@ -258,15 +216,7 @@ export function Archive({
     missing.includes("ocr/rus.traineddata.gz") && "русский",
     missing.includes("ocr/eng.traineddata.gz") && "английский",
   ].filter(Boolean);
-  const [storedSize, set] = useState(0);
-  useEffect(() => {
-    if (status === ready)
-      void fetch("./resources.json")
-        .then((r) => r.json())
-        .then((data) => set(data.bytes))
-        .catch(() => {});
-  }, [status]);
-  const resources = status === ready ? storedSize : 0;
+  const resources = status === ready ? resourceBytes : 0;
   const size = (n: number) =>
     new Intl.NumberFormat("ru", { maximumFractionDigits: 1 }).format(n / 1e6) + " МБ";
   return (
@@ -275,7 +225,7 @@ export function Archive({
       <p>
         {temporary ? "Данные доступны только до закрытия вкладки." : "Данные доступны в текущем браузере."}
       </p>
-      <Availability status={status} />
+      {transfer ? <Preparation status={status} transfer={transfer} /> : <Availability status={status} />}
       <div className="offline-tools">
         <div>
           <strong>Распознавание · русский и английский</strong>

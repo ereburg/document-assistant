@@ -29,3 +29,35 @@ test("обзор сохраняет проверяемые цитаты, уда�
   expect(data.chats).toEqual([]);
   expect(questionFor(data.documents, "Сколько стоит первичный приём?").source).toBeUndefined();
 });
+
+test("цена и уточнение относятся к той же услуге, а не к соседней строке", () => {
+  const local = [
+    {
+      id: "costs",
+      file: new File([], "costs.pdf"),
+      pages: [
+        {
+          text: "Первичный приём хирурга — 2 000 ₽. Повторный приём терапевта — 1 800 ₽. Консультация стоматолога длится 40 минут.",
+        },
+      ],
+    },
+  ];
+  const first = questionFor(local, "Стоимость первичного приёма хирурга?");
+  expect(first.source?.hit.quote).toContain("2 000");
+  expect(questionFor(local, "А повторный?", undefined, first).source).toBeUndefined();
+  expect(questionFor(local, "Цена консультации стоматолога?").source).toBeUndefined();
+  expect(questionFor(local, "Сколько стоит первичный приём терапевта?").source).toBeUndefined();
+});
+
+test("дата, цена и адрес должны подтверждаться в самой цитате", () => {
+  const ask = buildSearch([
+    {
+      id: "school",
+      pages: [{ text: "Договор действует до 6 мая 2028 года. Аренда стоит 2 900 ₽. Номер договора 987654." }],
+    },
+  ]);
+  expect(ask("До какого числа действует договор?")[0]?.hit.quote).toContain("6 мая");
+  expect(ask("Телефон по договору?")).toEqual([]);
+  expect(ask("Какая цена договора?")).toEqual([]);
+  expect(ask("Адрес аренды?")).toEqual([]);
+});

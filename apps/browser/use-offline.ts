@@ -1,30 +1,44 @@
 import { useEffect, useState } from "react";
 
 export const ready = "Готово к работе без сети";
-const loading = "Загрузка ресурсов…";
+export const loading = "Загрузка ресурсов…";
 const failed = "Не удалось сохранить ресурсы";
+export const noSpace = "Недостаточно места для офлайн-режима";
 const incomplete = "Офлайн-ресурсы неполны";
-const unavailable = "Автономный режим недоступен";
+export const unavailable = "Автономный режим недоступен";
 
-function verify(controller: ServiceWorker, repair: boolean) {
-  return new Promise<{ ok: boolean; version: string; missing?: string[] }>((resolve, reject) => {
-    const channel = new MessageChannel();
-    const timer = setTimeout(() => {
-      channel.port1.close();
-      reject(Error("Offline check timed out"));
-    }, 90000);
-    channel.port1.onmessage = ({ data }) => {
-      clearTimeout(timer);
-      channel.port1.close();
-      resolve(data);
-    };
-    controller.postMessage(repair ? "repair" : "verify", [channel.port2]);
-  });
+export type Transfer = { loaded: number; total: number; started: number; updated: number };
+
+function verify(controller: ServiceWorker, repair: boolean, report: (progress: Transfer) => void) {
+  return new Promise<{ ok: boolean; version: string; bytes?: number; quota?: boolean; missing?: string[] }>(
+    (resolve, reject) => {
+      const channel = new MessageChannel();
+      function timeout() {
+        channel.port1.close();
+        reject(Error("Offline check timed out"));
+      }
+      let timer = setTimeout(timeout, 90000);
+      channel.port1.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        if (data.progress) {
+          report(data.progress);
+          timer = setTimeout(timeout, 90000);
+          return;
+        }
+        channel.port1.close();
+        resolve(data);
+      };
+      controller.postMessage(repair ? "repair" : "verify", [channel.port2]);
+    },
+  );
 }
 
 export function useOffline() {
   const [status, setStatus] = useState("serviceWorker" in navigator ? loading : unavailable);
+  const [transfer, setTransfer] = useState<Transfer>();
+  const [installation, setInstallation] = useState<Transfer>();
   const [missing, setMissing] = useState<string[]>([]);
+  const [resourceBytes, setResourceBytes] = useState(0);
   const [version, setVersion] = useState("");
   const [update, setUpdate] = useState("");
   const [attempt, retry] = useState(0);
@@ -46,14 +60,20 @@ export function useOffline() {
       }
       checking = true;
       try {
-        const result = await verify(sw.controller, repair);
+        const result = await verify(sw.controller, repair, (progress) => {
+          if (signal.aborted) return;
+          setStatus(loading);
+          setTransfer(progress);
+        });
         if (signal.aborted) return;
         setMissing(result.missing ?? []);
         setVersion(result.version);
-        setStatus(result.ok ? ready : incomplete);
+        setResourceBytes(result.bytes ?? 0);
+        setStatus(result.ok ? ready : result.quota ? noSpace : incomplete);
       } catch {
         if (!signal.aborted) setStatus(incomplete);
       } finally {
+        if (!signal.aborted) setTransfer(undefined);
         checking = false;
         if (pendingRepair) {
           pendingRepair = false;
@@ -61,13 +81,27 @@ export function useOffline() {
         }
       }
     }
+    const watched = new Set<ServiceWorker>();
     function watch(reg: ServiceWorkerRegistration) {
       const worker = reg.installing;
-      if (!worker) return;
+      if (!worker || watched.has(worker)) return;
+      watched.add(worker);
+      const channel = new MessageChannel();
+      let failure = failed;
+      channel.port1.onmessage = ({ data }) => {
+        if (data.quota) failure = noSpace;
+        else if (worker.state === "installing") setInstallation(data);
+      };
+      signal.addEventListener("abort", () => channel.port1.close());
+      worker.postMessage("subscribe", [channel.port2]);
       const changed = () => {
+        if (worker.state !== "installing") {
+          channel.port1.close();
+          setInstallation(undefined);
+        }
         if (worker.state === "redundant") {
           if (sw.controller) setUpdate("Обновление не загрузилось. Текущая версия сохранена.");
-          else setStatus(failed);
+          else setStatus(failure);
         } else if (worker.state === "installed" && sw.controller) {
           setUpdate("Обновление готово. Закройте все вкладки приложения и откройте его снова.");
         }
@@ -79,6 +113,7 @@ export function useOffline() {
       if (registering || signal.aborted) return;
       registering = true;
       try {
+        if (!sw.controller) setStatus(loading);
         const reg = await sw.register("./sw.js", { updateViaCache: "none" });
         if (signal.aborted) return;
         if (reg.waiting && sw.controller)
@@ -121,11 +156,13 @@ export function useOffline() {
   }, [attempt]);
   return {
     status,
+    transfer: transfer ?? installation,
     missing,
+    resourceBytes,
     version,
     update,
     retry:
-      status === unavailable || status === loading
+      status === unavailable || status === loading || installation
         ? undefined
         : () => {
             setStatus(loading);

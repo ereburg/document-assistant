@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 
 export function Overlay({
   trigger,
@@ -16,9 +17,10 @@ export function Overlay({
   source?: boolean;
   initial?: boolean;
 }) {
+  const ready = useHydrated();
   return (
     <Dialog.Root defaultOpen={initial}>
-      <Dialog.Trigger render={trigger} />
+      <Dialog.Trigger render={trigger} disabled={!ready} />
       <Dialog.Portal>
         <Dialog.Backdrop className="entry-shade" />
         <Dialog.Popup className="entry-dialog" data-source={source}>

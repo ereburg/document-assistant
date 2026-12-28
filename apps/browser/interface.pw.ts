@@ -9,12 +9,13 @@ for (const width of [1360, 390]) {
       await page.screenshot({ path: ".cache/screens/" + width + name + ".png", animations: "disabled" });
     };
     await page.goto("/");
-    await expect(btn("Готово к работе без сети")).toBeVisible();
+    await expect(btn("Доступно офлайн")).toBeVisible();
     await context.setOffline(true);
     await snap("start");
     await btn("Сменить тему").click();
     await snap("dark");
-    await btn("Как работает поиск").click();
+    if (width < 900) await btn("История").click();
+    await btn("Как это работает").click();
     for (const target of [".actions", "form", ".quote"]) {
       const tip = page.getByRole("dialog");
       await expect(tip).toBeVisible();
@@ -55,7 +56,7 @@ for (const width of [1360, 390]) {
     await page.locator(".file").click();
     await expect(page.locator(".markdown")).toContainText("Терапевт");
     await btn("К документам").click();
-    await btn("Готово к работе без сети").click();
+    await btn("Доступно офлайн").click();
     await expect(
       page
         .locator(".line")

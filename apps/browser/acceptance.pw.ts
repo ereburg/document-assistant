@@ -10,7 +10,7 @@ const assets = new Set([
     (path) => "/" + path.replaceAll("\\", "/"),
   ),
 ]);
-const ready = "Готово к работе без сети";
+const ready = "Доступно офлайн";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 async function audit(page: Page, view: string) {
   await page.evaluate(async () => {
@@ -56,6 +56,10 @@ for (const width of [1360, 320]) {
     await expect(button(page, "Цитата 1")).toBeVisible();
     for (const theme of ["light", "dark"]) {
       await audit(page, theme + " chat");
+      await button(page, "Другие примеры").click();
+      await audit(page, theme + " examples");
+      await page.keyboard.press("Escape");
+      await expect(button(page, "Другие примеры")).toBeFocused();
       if (theme === "dark") {
         await button(page, "Цитата 1").click();
         await expect(page.locator(".ocr-layer mark").first()).toBeVisible();
@@ -69,6 +73,48 @@ for (const width of [1360, 320]) {
     await button(page, "Сменить тему").click();
     await audit(page, "dark storage");
   });
+}
+
+for (const width of [1360, 390]) {
+  test(
+    "первый визит · от примера к собственному скану без сети · " + width,
+    async ({ page, context, browserName }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
+      const start = Date.now();
+      await page.goto("/");
+      const example = button(page, "Открыть пример");
+      if (width === 390) await example.click();
+      else {
+        // The page is inert while IndexedDB opens. Offline preparation can continue in parallel.
+        await expect(page.locator("main:not([inert])")).toBeVisible();
+        await example.focus();
+        await expect(example).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      const mark = (value: string) => page.locator(".ocr-layer mark").filter({ hasText: value });
+      await expect(mark("214")).toBeInViewport();
+      const first = Date.now() - start;
+      await button(page, "Вернуться к ответу").click();
+      await expect(button(page, ready)).toBeVisible();
+      await context.setOffline(true);
+      const [chooser] = await Promise.all([
+        page.waitForEvent("filechooser"),
+        button(page, "Добавить PDF").click(),
+      ]);
+      // This two-page scan is not one of the files shipped in the PWA.
+      await chooser.setFiles(resolve("docs/sample.pdf"));
+      await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("sample.pdf", {
+        timeout: 45000,
+      });
+      await page.getByLabel("Вопрос по PDF").fill("До скольки открыта запись?");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: /sample\.pdf стр\. 2/ }).click();
+      await expect(mark("20:00")).toBeInViewport();
+      console.log({ browserName, width, exampleMs: first, bothScansMs: Date.now() - start });
+      expect(first).toBeLessThan(30000);
+    },
+  );
 }
 
 test("приватность · новый скан, поиск, офлайн-перезапуск", async ({ page, browser, context, baseURL }) => {

@@ -1,21 +1,15 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { attemptAuth, nextPath } from "@/entities/session";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-
-// The server renders this button before React can handle a click.
-const subscribe = () => () => {};
+import { useHydrated } from "@/shared/lib/use-hydrated";
 
 export function DemoLoginButton({ primary = false }: { primary?: boolean } = {}) {
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  const ready = useHydrated();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);

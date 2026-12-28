@@ -2,6 +2,7 @@
 @import "@context/ui/theme.css";
 @import "@context/ui/workspace.css";
 @import "./workspace.css";
+@import "./welcome.css";
 @source "./";
 .web .logo {
   display: block;

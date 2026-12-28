@@ -1,31 +1,55 @@
-# Context · document chat with citations on scanned pages
+# Context Web · offline PDF search
 
-[Русский](README.md) · [51-second video](docs/context.mp4) · [Gallery](docs/gallery.md) · [Technical case study](docs/portfolio.md) · [Storybook](#verify) · [Sample PDF](eval/demo/results.pdf) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
+[Русский](README.md) · [Web video · 23 s](docs/web.mp4) · [Gallery](docs/gallery.md) · [OCR case study](docs/portfolio.md) · [Architecture](docs/architecture.svg) · [Storybook](#storybook) · [Server](#context-server) · [CI](https://github.com/ereburg/document-assistant/actions/workflows/check.yml)
 
-**Where do I collect my lab results?** The only mention of room 214 is on the scanned second page of a fictional clinic handout. Click the citation in chat to see the sentence highlighted on the original page. On mobile, the source opens in a bottom sheet.
+**Where do I collect my lab results?** The [sample handout](eval/demo/results.pdf) only mentions room **214** on a scanned page. Context highlights the sentence on page two so you can check the answer against the original. Files, extracted text and chat history stay in your browser.
 
-[Context Web](apps/browser/README.md) is a standalone browser prototype. Once cached, it reads PDFs, runs OCR and searches text offline. Run `bun run check:browser` after installing dependencies and Playwright Chromium, WebKit and Firefox. [Acceptance report and edition comparison](eval/browser-acceptance.md) · [Search benchmark](eval/browser-search.md).
+[![Context Web shows the answer next to the highlighted room number on the scanned page](docs/screenshots/web-scan-light.png)](docs/web.mp4)
 
-**Stack** · TypeScript, React, Next.js App Router, Node.js, PostgreSQL, pgvector, Tesseract and PDF.js. No API keys are required for the local demo.
+[Mobile](docs/screenshots/web-scan-dark-mobile.png) · [Dark mode](docs/screenshots/web-scan-dark.png) · [Three-document overview](docs/screenshots/web-overview-light.png) · [Five examples](eval/browser-search.md#пять-сценариев-без-сети)
 
-![The chat answer and its source on page two of the scanned PDF](docs/screenshots/chat-source-light.png)
+## Run Web
 
-[Mobile](docs/screenshots/chat-source-mobile.png) · [Dark mode](docs/screenshots/chat-source-dark.png) · [Document library](docs/screenshots/documents-light.png) · [Usage](docs/screenshots/expenses-light.png)
+Use Bun 1.5.0 and the Node.js version in [.nvmrc](.nvmrc). Run these commands from the repository root.
 
-The video uses a placeholder key to display cloud profiles and the daily quota. The PDF upload, OCR, local search and citation run in **Демо** mode without an external model.
+```sh
+bun install --frozen-lockfile
+bun run build:browser
+bun run preview:browser
+```
 
-**Evidence.** In a local evaluation, hybrid retrieval placed the expected passage in the top three for 90 of 94 answerable questions. It also returned candidates for 11 of 15 questions with no supporting fact. This is why the suite tests retrieval, answer support and abstention separately. [Evaluation data and methodology](eval/results.md)
+1. Open [127.0.0.1:6174](http://127.0.0.1:6174/). Select **Открыть пример** (open example). The first citation works while offline resources are downloading.
+2. Wait for **Доступно офлайн** (ready offline), disconnect and reload. Select **Цитата 1** to reopen the highlighted scan.
+3. Select **Вернуться к ответу → Другие примеры** (back to answer → more examples). Check the total on a [receipt](eval/demo/receipt.pdf) or the date in a [contract](eval/demo/rental.pdf). To run OCR from scratch, import the handout via **Добавить PDF**. The built-in example uses a precomputed OCR layer.
 
-## Run locally
+The interface and examples are in Russian. The first visit needs access to the static files. Browsers can evict cached data. Export a backup from **Хранилище** (storage) to move your library. [Web guide in Russian](apps/browser/README.md) · [Static hosting rehearsal](docs/hosting.md)
 
-Use Bun 1.5.0 and Node.js 22.13 or later in the 22.x series. Start in a clean checkout with no database URL or provider credentials configured.
+## Two editions
+
+| | Web | Server |
+| --- | --- | --- |
+| Runtime | Static Vite build, no accounts or keys | Next.js and Node.js, guest or regular accounts |
+| Documents | PDF up to 15 MiB and 10 pages | PDF, DOCX and Markdown. Defaults of 10 MiB and 40 PDF pages |
+| Storage | IndexedDB in the browser profile, assets in Cache Storage | Server files, PostgreSQL with pgvector or PGlite for development |
+| Answer | MiniSearch, Russian word forms and exact quotations | Full-text and vector retrieval, text extraction or an optional language model |
+| Offline access | Read, import, recognize and search PDFs after setup | Requires a connection to the server |
+
+### Web evaluation
+
+- **First visit.** At 4 Mbit/s the median of three runs was 1.33 s to the first highlight and 23.34 s to offline readiness. These runs used Chromium on a Mac with a mobile viewport. [Method](eval/browser-speed.md) · [Latest measurements](eval/browser-search.md#пять-сценариев-без-сети)
+- **Search.** On a [held-out set](eval/browser-search.md), the first citation matched 19 of 20 facts. The app declined 5 of 8 unanswerable questions. The other three produced related passages that missed a requested condition.
+- **OCR.** On ten pages of small-print tables at 160 dpi, 93.3% of reference numbers matched. In a separate iPhone Air memory test, peak web content memory dropped from 404 to 311 MiB. [OCR trade-offs](docs/portfolio.md#мелкие-таблицы) · [Acceptance report](eval/browser-acceptance.md)
+
+## Context Server
+
+[Server video · 51 seconds](docs/context.mp4) · [Server gallery](docs/gallery.md#контекст-server) · [Architecture decisions](docs/decisions.md) · [Deployment](DEPLOY.md)
+
+The server processes uploaded documents. For a local demo, leave the database URL and provider credentials unset. The server video uses a placeholder key to show cloud profiles and the daily quota. The answer uses local extraction in **Демо** mode.
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 ```
-
-The interface and example corpus are in Russian.
 
 1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) then take the tour or select **Без тура** (skip). Choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
 2. Select **Где получить результаты анализов?** and click the citation. Verify **214** on page 2. Try the phone number question in a new chat. The documents contain no reception phone number.
@@ -89,6 +113,7 @@ bun run test
 bun run build
 bun run audit:bundle
 node node_modules/@playwright/test/cli.js install chromium firefox webkit
+bun run check:browser
 bun run check:storybook
 bun run eval --check --scan
 bun run test:smoke
@@ -98,4 +123,8 @@ bun run test:e2e --workers=1
 
 Bun runs unit and integration tests. Node.js runs the production build and Playwright. The smoke suite tests the standalone build in Chromium, Firefox and WebKit with disposable data. Run the smoke and performance suites sequentially because they share port 3187. The same `bun run check:storybook` command runs on branches and on pushes to `main` without deployment. It builds the static site in `.cache/storybook/`, checks for private files and credential patterns, and tests both themes under a subpath with API and external requests blocked. Use a clean checkout of the verified main commit without local credentials for release preparation. Run `bun run preview:storybook` to inspect the result at [the local static preview](http://127.0.0.1:6106/catalog/).
 
+## Storybook
+
 Open the interactive catalog with `bun run storybook` at [127.0.0.1:6006](http://127.0.0.1:6006).
+
+Under **Сценарии → Контекст Web**, explore the first visit, download progress, OCR, example picker, answers and missing facts. [Story sources](.storybook/stories/12-browser.stories.tsx)

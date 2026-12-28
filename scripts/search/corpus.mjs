@@ -45,3 +45,20 @@ const norm = (s) => s.toLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ");
 export function matches(c, r) {
   return r?.id === c.document && (!c.page || r.page === c.page) && norm(r.quote).includes(norm(c.phrase));
 }
+
+function evaluation(name) {
+  const { documents, cases } = JSON.parse(read(name + ".json"));
+  return {
+    name,
+    docs: corpus(documents),
+    cases: cases.map(([question, document, page, phrase]) => ({
+      question,
+      document,
+      page,
+      phrase,
+      answered: !!document,
+    })),
+  };
+}
+export const transfer = evaluation("transfer");
+export const unseen = evaluation("unseen");

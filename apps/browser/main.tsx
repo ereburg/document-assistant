@@ -1,3 +1,6 @@
+import { demonstration } from "./demo";
+import { scenarios, type Scenario } from "./scenarios";
+import { ScenarioPicker } from "./scenario-picker";
 import { DataTools } from "./data-tools";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -17,15 +20,7 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from "lucide-react";
-import {
-  empty,
-  examples,
-  questionFor,
-  withoutDocument,
-  type Library,
-  type DocumentItem,
-  type Chat,
-} from "./model";
+import { empty, questionFor, withoutDocument, type Library, type DocumentItem } from "./model";
 import {
   readLibrary,
   saveLibrary,
@@ -34,11 +29,12 @@ import {
   message,
   type Preferences,
 } from "./storage";
-import { useOffline } from "./use-offline";
+import { loading, useOffline } from "./use-offline";
 import { PdfIssue } from "./processing";
 import { ingest } from "./pdf";
 import { Reader, type Source } from "./reader";
-import { Start, Message, Archive, Documents, Modal, Coach, ready } from "./controls";
+import { Start, Processing, Preparation, percentOf, type Job } from "./welcome";
+import { Message, Archive, Documents, Modal, Coach, ready } from "./controls";
 import "./style.css";
 
 const mobile = matchMedia("(max-width:900px)");
@@ -46,16 +42,31 @@ function watch(fn: () => void) {
   mobile.addEventListener("change", fn);
   return () => mobile.removeEventListener("change", fn);
 }
-function icon(I: LucideIcon, fn: () => void, label: string, cls = "") {
+function icon(I: LucideIcon, fn: () => void, label: string, cls = "", disabled = false) {
   return (
-    <button type="button" className={"icon " + cls} title={label} aria-label={label} onClick={fn}>
+    <button
+      type="button"
+      className={"icon " + cls}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      onClick={fn}
+    >
       <I />
     </button>
   );
 }
 type Screen = "start" | "chat" | "docs" | "settings";
 function App() {
-  const { status, missing, version, update: offlineUpdate, retry: repair } = useOffline();
+  const {
+    status,
+    transfer,
+    missing,
+    resourceBytes,
+    version,
+    update: offlineUpdate,
+    retry: repair,
+  } = useOffline();
   const small = useSyncExternalStore(watch, () => mobile.matches);
   const [screen, set] = useState<Screen>("start");
   const [dark, theme] = useState(() => {
@@ -75,9 +86,12 @@ function App() {
   const [wide, expand] = useState(false);
   const [drawer, menu] = useState(false);
   const [collapsed, toggle] = useState(false);
+  const [picking, pick] = useState(false);
   const [step, tour] = useState(0);
   const [busy, load] = useState("Открываем хранилище…");
-  const [job, setJob] = useState<AbortController>();
+  const [job, setJob] = useState<Job & { controller: AbortController }>();
+  const [notice, showNotice] = useState<boolean>();
+  const badge = useRef<HTMLButtonElement>(null);
   const [retry, setRetry] = useState<File>();
   const [error, warn] = useState("");
   const [confirmation, confirm] = useState<DocumentItem | "all">();
@@ -85,12 +99,20 @@ function App() {
   const [scope, limit] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const examplesButton = useRef<HTMLButtonElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const chat = data.chats.find((c) => c.id === active);
   const files = data.documents;
   const current = files.find((d) => d.id === scope);
   const start = screen === "start";
+  const preparing = !!transfer || status === loading;
+  const showProgress =
+    !step &&
+    !job &&
+    screen !== "settings" &&
+    (transfer || status !== ready) &&
+    (notice ?? (start && (!!transfer || status !== loading)));
   const rail = !!source || collapsed;
   const modalReader = source && (small || wide);
   useEffect(() => {
@@ -132,7 +154,10 @@ function App() {
       .catch((e) => warn(message(e)));
   }, [mode, dark, collapsed, active, data.revision, data.chats, busy]);
   useEffect(() => {
-    if (thread.current && screen === "chat") thread.current.scrollTop = thread.current.scrollHeight;
+    if (thread.current && screen === "chat") {
+      const overview = chat?.turns.length === 1 && chat.turns[0].additionalSources?.length;
+      thread.current.scrollTop = overview ? 0 : thread.current.scrollHeight;
+    }
   }, [chat, screen]);
   function close() {
     read(undefined);
@@ -158,6 +183,7 @@ function App() {
   }
   function go(s: Screen, id = "") {
     set(s);
+    showNotice(undefined);
     if (s === "chat" || s === "start") select(id);
     read(undefined);
     expand(false);
@@ -214,10 +240,17 @@ function App() {
   function add(pdf: File) {
     void run(async () => {
       const controller = new AbortController();
-      setJob(controller);
+      setJob({ controller, name: pdf.name, started: Date.now() });
       let doc: DocumentItem;
       try {
-        doc = { ...(await ingest(pdf, load, controller.signal)), id: crypto.randomUUID() };
+        const result = await ingest(
+          pdf,
+          (page) => {
+            setJob((current) => current && { ...current, page });
+          },
+          controller.signal,
+        );
+        doc = { ...result, id: crypto.randomUUID() };
         controller.signal.throwIfAborted();
       } catch (error) {
         setRetry(pdf);
@@ -233,16 +266,18 @@ function App() {
       requestAnimationFrame(() => input.current?.focus());
     });
   }
-  function demo(guide = false) {
+  function closeExamples() {
+    pick(false);
+    requestAnimationFrame(() => examplesButton.current?.focus({ preventScroll: true }));
+  }
+  function demo(guide = false, scenario?: Scenario) {
+    pick(false);
     void run(async () => {
-      const samples = await examples();
-      const doc = samples[0];
-      const documents = [...files.filter((d) => !d.prompt), ...samples];
-      const chat: Chat = {
-        id: crypto.randomUUID(),
-        updated: Date.now(),
-        turns: [questionFor([doc], doc.prompt!)],
-      };
+      const sample = scenario ?? scenarios.find((s) => s.id === "scan")!;
+      const { chat, documents } = await demonstration(data, sample);
+      const turn = chat.turns[0];
+      // The quick tour starts on the scan and leaves subsequent questions unscoped.
+      if (!scenario) chat.scope = undefined;
       await save({
         ...data,
         documents,
@@ -250,13 +285,25 @@ function App() {
           chat,
           ...data.chats.filter(
             (c) =>
-              c.turns.length !== 1 || c.turns[0].source?.id !== "scan" || c.turns[0].question !== doc.prompt,
+              c.turns.length !== 1 ||
+              c.scope !== chat.scope ||
+              c.turns[0].question !== turn.question ||
+              !turn.source ||
+              c.turns[0].source?.id !== turn.source.id,
           ),
         ],
       });
       go("chat", chat.id);
+      limit(chat.scope ?? "");
       if (guide) tour(2);
-      else open({ doc, hit: chat.turns[0].source?.hit });
+      else if (!scenario && turn.source)
+        open({ doc: documents.find((d) => d.id === turn.source!.id)!, hit: turn.source.hit });
+      else
+        requestAnimationFrame(() =>
+          thread.current
+            ?.querySelector<HTMLButtonElement>(".cite, .more-examples")
+            ?.focus({ preventScroll: true }),
+        );
     });
   }
   function ask(prompt = question) {
@@ -301,7 +348,7 @@ function App() {
   const light = icon(dark ? Sun : Moon, () => theme(!dark), "Сменить тему");
   const logo = <span aria-hidden="true" className="logo" />;
   const side = (
-    <aside>
+    <aside inert={!!job}>
       <div className="row brand">
         {logo}Контекст{icon(drawer ? X : PanelLeft, () => (drawer ? menu(false) : toggle(true)), "Свернуть")}
       </div>
@@ -311,7 +358,7 @@ function App() {
       </button>
       <button className={screen === "docs" ? "selected" : ""} onClick={() => go("docs")}>
         <Files />
-        Документы<small>{files.length}</small>
+        Документы{files.length > 0 && <small>{files.length}</small>}
       </button>
       <button onClick={() => go(files.length ? "chat" : "start", data.chats[0]?.id)}>
         <MessageSquare />
@@ -375,6 +422,7 @@ function App() {
           if (f) add(f);
         }}
       />
+      {picking && <ScenarioPicker close={closeExamples} choose={(scenario) => demo(false, scenario)} />}
       {drawer && (
         <Modal name="История" close={() => menu(false)} kind="drawer">
           {side}
@@ -383,7 +431,7 @@ function App() {
       {!small &&
         !wide &&
         (rail ? (
-          <nav>
+          <nav inert={!!job}>
             {logo}
             {icon(PanelLeft, () => (source ? menu(true) : toggle(false)), "Диалоги")}
             {icon(Plus, () => go(files.length ? "chat" : "start"), "Новый диалог", "selected")}
@@ -396,13 +444,34 @@ function App() {
         ) : (
           side
         ))}
-      <main hidden={!!modalReader} inert={!!busy}>
+      <main hidden={!!modalReader} inert={!!busy && !job}>
         <header>
-          {small && icon(Menu, () => menu(true), "История")}
-          <b>{{ start: "Новый диалог", docs: "Документы", settings: "Хранилище", chat: "Диалог" }[screen]}</b>
-          <button className="status" title={status} aria-label={status} onClick={() => go("settings")}>
+          {small && icon(Menu, () => menu(true), "История", "", !!job)}
+          {small ? (
+            <div className="mobbrand">{logo}Контекст</div>
+          ) : (
+            <b>
+              {job
+                ? "Добавление PDF"
+                : { start: "Новый диалог", docs: "Документы", settings: "Хранилище", chat: "Диалог" }[screen]}
+            </b>
+          )}
+          <button
+            ref={badge}
+            className="status"
+            title={transfer ? "Загрузка ресурсов" : status}
+            aria-expanded={preparing && !job && screen !== "settings" ? !!showProgress : undefined}
+            disabled={!!job}
+            onClick={() => (preparing && screen !== "settings" ? showNotice(!showProgress) : go("settings"))}
+          >
             <i />
-            {status === ready ? "Без сети" : status.startsWith("Загрузка") ? "Загрузка…" : "Нет кеша"}
+            {transfer
+              ? "Загрузка · " + percentOf(transfer) + "%"
+              : status === ready
+                ? "Доступно офлайн"
+                : preparing
+                  ? "Проверка…"
+                  : "Нет кеша"}
           </button>
           {(!rail || small) && light}
         </header>
@@ -411,14 +480,18 @@ function App() {
             Временный режим. Данные исчезнут при закрытии вкладки.
           </div>
         )}
-        <section key={screen} ref={thread}>
-          {start ? (
-            <Start upload={upload} example={() => demo()} tour={() => tour(1)} />
+        <section key={job ? "processing" : screen} ref={thread}>
+          {job ? (
+            <Processing job={job} cancel={() => job.controller.abort()} />
+          ) : start ? (
+            <Start upload={upload} example={() => demo()} />
           ) : screen === "docs" ? (
             <Documents files={files} upload={upload} open={open} remove={confirm} example={() => demo()} />
           ) : screen === "settings" ? (
             <Archive
               status={status}
+              resourceBytes={resourceBytes}
+              transfer={transfer}
               missing={missing}
               version={version}
               update={offlineUpdate}
@@ -455,18 +528,35 @@ function App() {
                         {d.prompt}
                       </button>
                     ))}
-                  <button className="hint" onClick={() => demo()}>
-                    Открыть пример
+                  <button className="more-examples" ref={examplesButton} onClick={() => pick(true)}>
+                    <Files /> Примеры вопросов
                   </button>
                 </div>
               )}
               {chat?.turns.map((turn, j) => (
                 <Message key={chat.id + "-" + j} turn={turn} documents={files} open={open} />
               ))}
+              {chat &&
+                (current?.prompt || files.some((d) => d.prompt && d.id === chat.turns[0].source?.id)) && (
+                  <button className="more-examples" ref={examplesButton} onClick={() => pick(true)}>
+                    <Files /> Другие примеры
+                  </button>
+                )}
             </div>
           )}
+          {showProgress && (
+            <Preparation
+              status={status}
+              transfer={transfer}
+              retry={repair}
+              close={() => {
+                showNotice(false);
+                badge.current?.focus();
+              }}
+            />
+          )}
         </section>
-        {screen === "chat" && (
+        {!job && screen === "chat" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -511,15 +601,10 @@ function App() {
           close={close}
         />
       )}
-      {busy && (
+      {busy && !job && (
         <div className="toast" role="status">
           <LoaderCircle />
           <span>{busy}</span>
-          {job && (
-            <button className="job-action" onClick={() => job.abort()}>
-              Отменить
-            </button>
-          )}
         </div>
       )}
       {error && (

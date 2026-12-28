@@ -1,3 +1,4 @@
+import { demoIds } from "./scenarios";
 import { maxBytes, maxPages } from "./processing";
 import { z } from "zod";
 import { ocrLayer } from "@context/core/ocr";
@@ -52,7 +53,7 @@ function validate(value: unknown) {
   )
     invalid();
   for (const doc of documents) {
-    if (!!doc.prompt !== ["scan", "tarify", "pravila"].includes(doc.id)) invalid();
+    if (!!doc.prompt !== demoIds.has(doc.id)) invalid();
     for (const page of doc.pages) {
       const layer = page.layer;
       if (
