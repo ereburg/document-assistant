@@ -1,0 +1,20 @@
+@import "tailwindcss" source(none);
+@import "@context/ui/theme.css";
+@import "@context/ui/workspace.css";
+@import "./workspace.css";
+@source "./";
+.web .logo {
+  display: block;
+  width: 30px;
+  aspect-ratio: 1;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.web .author .logo {
+  width: 24px;
+}
+.web nav .logo {
+  margin-bottom: 18px;
+}
+@source "../../packages/ui";
