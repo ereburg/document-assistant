@@ -1,3 +1,6 @@
+[install]
+linker = "hoisted"
+
 [test]
 # Playwright owns e2e, catalog-tests, perf and smoke. It runs in Node.js.
 pathIgnorePatterns = ["catalog-tests/**", "e2e/**", "perf/**", "smoke/**", ".next/**", ".cache/**", "data/**", "test-results/**", "playwright-report/**"]

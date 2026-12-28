@@ -11,7 +11,15 @@ const forbidden = [
 ];
 const internalEndpoint =
   /https?:\/\/(?:api\.openai\.com|llm\.api\.cloud\.yandex\.net|api\.giga\.chat|ngw\.devices\.sberbank\.ru|(?:127\.0\.0\.1|localhost):(?:39117|8000|11434))\b/i;
-const roots = ["src/features", "src/widgets", "src/entities", "src/views", "src/shared", ".next/static"];
+const roots = [
+  "src/features",
+  "src/widgets",
+  "src/entities",
+  "src/views",
+  "src/shared",
+  "packages",
+  ".next/static",
+];
 
 async function walk(dir, files = []) {
   let entries = [];

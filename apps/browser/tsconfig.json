@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {},
+    "plugins": [],
+    "incremental": false,
+    "jsx": "react-jsx",
+    "types": ["vite/client", "bun-types/test", "node"]
+  },
+  "include": ["*.ts", "*.tsx", "../../packages/**/*.ts", "../../packages/**/*.tsx"],
+  "exclude": ["node_modules"]
+}

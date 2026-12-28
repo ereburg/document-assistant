@@ -3,10 +3,11 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspectPages, renderPageAsImage, type getDocumentProxy } from "unpdf";
-import type { Worker, Block } from "tesseract.js";
+import type { Worker } from "tesseract.js";
 import type { OcrLayer } from "@/entities/document";
 import { createOcrCache } from "./ocr-worker";
-import { cleanText } from "./clean";
+import { recognizedPage } from "@context/core/recognized-page";
+export { recognizedPage };
 
 type Pdf = Awaited<ReturnType<typeof getDocumentProxy>>;
 export type OcrProgress = (page: number, count: number, layer?: OcrLayer) => Promise<void>;
@@ -31,27 +32,6 @@ async function startWorker() {
   } finally {
     await rm(langPath, { force: true, recursive: true });
   }
-}
-
-export function recognizedPage(blocks: Block[], width: number, height: number) {
-  const words: OcrLayer["words"] = [];
-  const paragraphs: string[] = [];
-  for (const block of blocks) {
-    for (const paragraph of block.paragraphs) {
-      const tokens: string[] = [];
-      for (const line of paragraph.lines) {
-        for (const word of line.words) {
-          const text = word.text.trim();
-          const { x0, y0, x1, y1 } = word.bbox;
-          if (!text || x1 <= x0 || y1 <= y0) continue;
-          tokens.push(text);
-          words.push([text, x0, y0, x1 - x0, y1 - y0]);
-        }
-      }
-      if (tokens.length) paragraphs.push(tokens.join(" "));
-    }
-  }
-  return { text: cleanText(paragraphs.join("\n\n")), layer: { width, height, words } };
 }
 
 async function recognize(worker: Worker, png: Buffer) {

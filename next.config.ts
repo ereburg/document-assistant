@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["@context/core", "@context/ui", "@context/demo-data"],
   output: "standalone",
   poweredByHeader: false,
   async headers() {
