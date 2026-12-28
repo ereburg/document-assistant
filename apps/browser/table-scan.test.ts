@@ -68,3 +68,22 @@ test("разбиение таблицы на строки сохраняет к�
   expect(table.text).toBe("Свет 25,00\n\nВода 13,80");
   expect(table.layer).toEqual(paragraph.layer);
 });
+
+test("битовая маска не затрагивает соседние пиксели и обрабатывает последний неполный байт", () => {
+  const width = 203,
+    height = 201;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const expected = data.slice();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x);
+      if (y % 50 === 0 || x % 101 === 0) data.fill(0, i, i + 4);
+      else if ((x + y) % 11 === 0) {
+        data[i] = expected[i] = 50;
+        data[i + 1] = expected[i + 1] = 80;
+      }
+    }
+  }
+  expect(clearGrid({ width, height, data } as ImageData)).toBe(true);
+  expect(data).toEqual(expected);
+});
