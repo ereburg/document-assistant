@@ -25,6 +25,10 @@ async function fixture() {
   const state = { broken: false, next: false };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/observer.html") {
+      res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>Observer</title>");
+      return;
+    }
     const path = url.pathname.slice("/demo/".length) || "index.html";
     const file = resolve(root, path);
     if (!url.pathname.startsWith("/demo/") || !file.startsWith(root + sep)) {
@@ -122,11 +126,23 @@ test("неудачное обновление сохраняет старый к
     await update();
     await expect(page.getByText(/Обновление готово/)).toBeVisible();
     expect(await versions(page)).toHaveLength(2);
+    // Observe activation outside /demo/. A new controlled tab can keep the old worker alive.
+    const next = await context.newPage();
+    await next.goto(new URL("/observer.html", app.url).href);
+    expect(await next.evaluate(() => navigator.serviceWorker.controller === null)).toBe(true);
     await context.setOffline(true);
     await page.reload();
     await expect(button(page, "Цитата 1")).toBeVisible();
     await page.close();
-    const next = await context.newPage();
+    await expect
+      .poll(() =>
+        next.evaluate(async (url) => {
+          const registration = await navigator.serviceWorker.getRegistration(url);
+          return !registration?.waiting && registration?.active?.state === "activated";
+        }, app.url),
+      )
+      .toBe(true);
+    await expect.poll(() => versions(next)).toEqual(["context-poc:" + app.url + ":aaaaaaaaaaaaaaaa"]);
     await next.goto(app.url);
     await expect(button(next, ready)).toBeVisible();
     await expect.poll(() => versions(next)).toEqual(["context-poc:" + app.url + ":aaaaaaaaaaaaaaaa"]);

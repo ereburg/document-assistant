@@ -32,9 +32,19 @@ test("отмена, повтор и два скана с текстовой ну
   await expect(page.locator(".intro")).toBeVisible();
   const before = await heap();
   const started = Date.now();
+  // A fast recognition pass can finish between two Playwright visibility polls.
+  const progress = await page.evaluateHandle(() => {
+    const pages = new Set<number>();
+    const observer = new MutationObserver(() => {
+      const status = document.querySelector(".toast[role=status]")?.textContent;
+      const match = status?.match(/Распознавание · (\d+)/);
+      if (match) pages.add(Number(match[1]));
+    });
+    observer.observe(document.body, { subtree: true, characterData: true, childList: true });
+    return { pages, observer };
+  });
   const previous = workers;
   await page.getByRole("button", { name: "Повторить" }).click();
-  await expect(page.getByText(/Распознавание · 3/)).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("Смешанный.pdf", {
     timeout: 60000,
   });
@@ -44,6 +54,13 @@ test("отмена, повтор и два скана с текстовой ну
     beforeMiB: before,
     afterMiB: await heap(),
   });
+  expect(
+    await progress.evaluate(({ pages, observer }) => {
+      observer.disconnect();
+      return [...pages];
+    }),
+  ).toEqual([2, 3]);
+  await progress.dispose();
   expect(workers - previous).toBe(1);
   await page.getByLabel("Вопрос по PDF").fill("Запись открыта?");
   await page.keyboard.press("Enter");
