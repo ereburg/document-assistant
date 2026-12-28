@@ -36,6 +36,41 @@ async function audit(page: Page, view: string) {
     .toEqual([]);
 }
 
+test("явный выбор светлой темы при тёмной системной теме", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(button(page, ready)).toBeVisible();
+  // Safari's Adaptive Dark Mode can change painted colors without changing computed RGB values.
+  await expect(page.locator('head meta[name="color-scheme"]')).toHaveAttribute("content", "light dark");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light dark");
+  const frame = page.locator(".web.frame");
+  await expect(frame).toHaveCSS("background-color", "rgb(21, 23, 22)");
+  await button(page, "Сменить тему").click();
+  await expect(frame).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  // Wait for the preference transaction to commit before interrupting the page.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean | undefined>((resolve, reject) => {
+            const open = indexedDB.open("context-browser-poc");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const read = db.transaction("settings").objectStore("settings").get("preferences");
+              read.onsuccess = () => resolve(read.result?.dark);
+              read.onerror = () => reject(read.error);
+              db.close();
+            };
+          }),
+      ),
+    )
+    .toBe(false);
+  await page.reload();
+  await expect(button(page, ready)).toBeVisible();
+  await expect(frame).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
 for (const width of [1360, 320]) {
   test("темы, доступность и клавиатура · " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
