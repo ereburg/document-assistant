@@ -18,8 +18,15 @@ test("demo entry only accepts clicks when ready and submits once", async ({ page
     const button = page.getByRole("button", { name: "Попробовать демо" });
     await expect(button).toBeVisible();
     expect(await button.isDisabled()).toBe(true);
+    const account = page.getByRole("banner").getByRole("button", { name: "Войти", exact: true });
+    await expect(account).toBeVisible();
+    expect(await account.isDisabled()).toBe(true);
     scripts.resolve();
     await expect(button).toBeEnabled({ timeout: 20000 });
+    await account.click();
+    await expect(page.getByRole("heading", { name: "Войти в Контекст" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(account).toBeFocused();
     await button.press("Enter");
     const pending = page.getByRole("button", { name: /Открываем демо/ });
     await expect(pending).toBeDisabled();

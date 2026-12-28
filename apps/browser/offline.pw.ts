@@ -16,7 +16,7 @@ test("новый скан, поиск, подсветка и восстанов�
   const cdp = await context.newCDPSession(page);
   const heap = async () => Math.round((await cdp.send("Runtime.getHeapUsage")).usedSize / 1024 / 1024);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Готово к работе без сети" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
@@ -106,7 +106,7 @@ test("новый скан, поиск, подсветка и восстанов�
   await page.getByRole("button", { name: /^Документы/ }).click();
   await page.getByRole("button", { name: "Удалить новый.pdf" }).click();
   await page.getByRole("button", { name: "Удалить", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Спросите свои документы" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Найдите ответ в PDF" })).toBeVisible();
   await expect(page.getByLabel("Вопрос по PDF")).toHaveCount(0);
   await page.reload();
   await expect(input).toBeEnabled();

@@ -12,6 +12,8 @@
     "bench:search": "node --experimental-strip-types scripts/search/compare.mjs",
     "check:browser": "bun run typecheck:browser && oxlint --threads=2 apps/browser packages && bun --no-env-file test apps/browser packages scripts/lint.test.ts scripts/search.test.ts && bun run test:browser",
     "build:browser": "bun run --cwd apps/browser build",
+    "build:hosting": "bun run build:browser && bun run build:storybook && bun run audit:storybook && node scripts/package-hosting.mjs",
+    "check:hosting": "bun run build:hosting && node --experimental-strip-types scripts/check-hosting.mjs",
     "preview:browser": "vite preview --outDir .cache/browser --host 127.0.0.1 --port 6174 --strictPort",
     "test:browser": "bun run build:browser && node node_modules/@playwright/test/cli.js test -c apps/browser/playwright.config.ts",
     "dev": "next dev",

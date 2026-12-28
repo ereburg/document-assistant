@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
-import { suites, perf, matches } from "./corpus.mjs";
+import { suites as regression, perf as repeated, matches, transfer, unseen } from "./corpus.mjs";
+const fresh = process.argv.includes("--unseen")
+  ? unseen
+  : process.argv.includes("--transfer")
+    ? transfer
+    : undefined;
+const suites = fresh ? [fresh] : regression;
+const perf = fresh ? fresh.docs : repeated;
 const browser = await chromium.launch();
 try {
   console.log(

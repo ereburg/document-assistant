@@ -22,11 +22,14 @@ test("отмена, повтор и два скана с текстовой ну
   const session = await context.newCDPSession(page);
   const heap = async () => Math.round((await session.send("Runtime.getHeapUsage")).usedSize / 1048576);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Готово к работе без сети" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
+  await page.evaluate(() => Object.defineProperty(navigator, "deviceMemory", { value: 2 }));
   const input = page.getByLabel("PDF · до");
   await input.setInputFiles({ name: "Смешанный.pdf", mimeType: "application/pdf", buffer });
-  await expect(page.getByText(/Распознавание · 2/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Распознаём скан" })).toBeVisible();
+  await expect(page.getByText("Страница 2 из 3")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Обработка PDF" })).toBeVisible();
   await page.getByRole("button", { name: "Отменить" }).click();
   await expect(page.getByRole("alert")).toContainText("не сохранён");
   await expect(page.locator(".intro")).toBeVisible();
@@ -36,8 +39,8 @@ test("отмена, повтор и два скана с текстовой ну
   const progress = await page.evaluateHandle(() => {
     const pages = new Set<number>();
     const observer = new MutationObserver(() => {
-      const status = document.querySelector(".toast[role=status]")?.textContent;
-      const match = status?.match(/Распознавание · (\d+)/);
+      const status = document.querySelector(".intro:has(.laser) [role=status]")?.textContent;
+      const match = status?.match(/Страница (\d+)/);
       if (match) pages.add(Number(match[1]));
     });
     observer.observe(document.body, { subtree: true, characterData: true, childList: true });
@@ -84,7 +87,7 @@ test("мобильный профиль · верхняя граница оче�
   await page.evaluate(() => document.body.append(document.querySelector("section")!.cloneNode(true)));
   const eleven = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Готово к работе без сети" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   const input = page.getByLabel("PDF · до");
   await input.setInputFiles({ name: "11.pdf", mimeType: "application/pdf", buffer: eleven });
@@ -155,7 +158,7 @@ test("мелкая таблица · сумма и название остают
   });
   const buffer = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Готово к работе без сети" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.getByLabel("PDF · до").setInputFiles({ name: "table.pdf", mimeType: "application/pdf", buffer });
   await expect(page.locator("select option:checked")).toHaveText("table.pdf");
@@ -171,4 +174,79 @@ test("мелкая таблица · сумма и название остают
   const cell = (await mark.boundingBox())!;
   expect((cell.y + cell.height / 2 - box.y) / box.height).toBeCloseTo(450 / 3600, 2);
   expect((cell.x - box.x) / box.width).toBeCloseTo(1130 / 1800, 1);
+});
+
+test("ошибка выделения памяти для скана позволяет повторить обработку офлайн", async ({ page, context }) => {
+  const buffer = await makeScan(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args: Parameters<typeof read>) {
+      if (args[2] * args[3] > 2000000) {
+        CanvasRenderingContext2D.prototype.getImageData = read;
+        throw new RangeError("Out of memory");
+      }
+      return read.apply(this, args);
+    };
+  });
+  await page
+    .getByLabel("PDF · до")
+    .setInputFiles({ name: "Повтор.pdf", mimeType: "application/pdf", buffer });
+  await expect(page.getByRole("alert")).toContainText("Не хватает памяти");
+  await page.getByRole("button", { name: "Повторить", exact: true }).click();
+  await expect(page.locator("select option:checked")).toHaveText("Повтор.pdf");
+});
+
+test("похожие сканы с разными номерами и повтором сохраняют порядок и разметку", async ({
+  page,
+  context,
+}) => {
+  await makeScan(page);
+  await page.evaluate(async () => {
+    document.querySelector("section")!.remove();
+    const source = document.querySelector("section")!;
+    const original = source.querySelector("img")!;
+    source.remove();
+    for (const number of [201, 202, 201]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1500;
+      canvas.height = 2000;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(original, 0, 0);
+      ctx.fillStyle = "#162922";
+      ctx.font = "bold 80px Arial";
+      ctx.fillText("Кабинет " + number, 115, 1550);
+      const section = source.cloneNode(true) as HTMLElement;
+      const image = section.querySelector("img")!;
+      image.src = canvas.toDataURL();
+      document.body.append(section);
+      await image.decode();
+    }
+  });
+  const buffer = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "deviceMemory", { value: 8 });
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
+  });
+  await page.getByLabel("PDF · до").setInputFiles({ name: "rooms.pdf", mimeType: "application/pdf", buffer });
+  await expect(page.locator("select option:checked")).toHaveText("rooms.pdf");
+  await page.getByLabel("Вопрос по PDF").fill("Кабинет 202");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Цитата 1" }).click();
+  await expect(page.getByText("2 / 3 · OCR")).toBeVisible();
+  await expect(page.locator(".ocr-layer mark").filter({ hasText: "202" })).toBeVisible();
+  for (const [direction, number, room] of [
+    ["Следующая", 3, "201"],
+    ["Предыдущая", 2, "202"],
+    ["Предыдущая", 1, "201"],
+  ] as const) {
+    await page.getByRole("button", { name: direction + " страница" }).click();
+    await expect(page.getByText(number + " / 3 · OCR")).toBeVisible();
+    await expect(page.locator(".ocr-layer")).toContainText(room);
+  }
 });

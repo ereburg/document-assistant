@@ -1,15 +1,20 @@
 import { bounded, checkSize, openLimit, pageQueue, PdfIssue, rasterScale } from "./processing";
 import { encodeScan } from "./scan-image";
 import { clearGrid, hasGrid, tableScale } from "./table-scan";
-import { OPS, getDocument, GlobalWorkerOptions, TextLayer, type PDFPageProxy } from "pdfjs-dist";
-import { createWorker, OEM, type Worker } from "tesseract.js";
+import type { PDFPageProxy } from "pdfjs-dist";
+import type { Worker } from "tesseract.js";
 import { recognizedPage } from "@context/core/recognized-page";
 import { makeOcrLayer } from "@context/ui/ocr-layer";
 import { pdfMatch } from "@context/core/pdf-match";
-import type { LocalPdf, Sheet, Hit } from "./model";
+import type { LocalPdf, Sheet, Hit, DocumentItem } from "./model";
+
+declare global {
+  interface ImportMetaEnv {
+    readonly DEMO_SHA256: string;
+  }
+}
 
 const resource = (path: string) => new URL(path, document.baseURI).href;
-GlobalWorkerOptions.workerSrc = resource("pdf/build/pdf.worker.min.mjs");
 
 async function open<T>(
   file: File,
@@ -17,8 +22,16 @@ async function open<T>(
   signal = new AbortController().signal,
 ) {
   signal.throwIfAborted();
+  const [{ getDocument, GlobalWorkerOptions }, data] = await bounded(
+    Promise.all([import("pdfjs-dist"), file.arrayBuffer()]),
+    signal,
+    openLimit,
+    "Чтение файла",
+  );
+  signal.throwIfAborted();
+  GlobalWorkerOptions.workerSrc = resource("pdf/build/pdf.worker.min.mjs");
   const task = getDocument({
-    data: await bounded(file.arrayBuffer(), signal, openLimit, "Чтение файла"),
+    data,
     cMapUrl: resource("pdf/cmaps/"),
     cMapPacked: true,
     standardFontDataUrl: resource("pdf/standard_fonts/"),
@@ -51,7 +64,8 @@ async function raster(page: PDFPageProxy, fit = rasterScale) {
 }
 
 function scanGrid(canvas: HTMLCanvasElement, clear: boolean) {
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new PdfIssue("Не хватает памяти для скана. Закройте другие вкладки и повторите.");
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   try {
     if (!clear) return hasGrid(image);
@@ -68,6 +82,7 @@ async function needsOcr(page: PDFPageProxy, text: string) {
   if (!text) return true;
   if (text.length > 100) return false;
   // A short native header or page number can sit on top of a scan.
+  const { OPS } = await import("pdfjs-dist");
   const ops = await page.getOperatorList();
   return ops.fnArray.some((op, i) => {
     const args = ops.argsArray[i];
@@ -77,19 +92,30 @@ async function needsOcr(page: PDFPageProxy, text: string) {
   });
 }
 
+export type PageProgress = {
+  page: number;
+  pages: number;
+  ocr?: number;
+};
+
 export async function ingest(
   file: File,
-  report: (value: string) => void,
+  report: (value: PageProgress) => void,
   signal: AbortSignal,
 ): Promise<LocalPdf> {
   checkSize(file.size);
   let worker: Worker | undefined;
   let stopped = false;
-  let stage = "";
-  const progress = (value: string) => {
+  let stage: PageProgress;
+  // Limit reuse to identical, losslessly encoded pages of this PDF. No pixels
+  // or user data survive the job, and native text fallback remains per page.
+  const scans = new Map<string, Sheet>();
+  const progress = (value: PageProgress) => {
     if (!stopped && !signal.aborted) report(value);
   };
   async function start() {
+    const { createWorker, OEM } = await import("tesseract.js");
+    if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
     const failure = Promise.withResolvers<never>();
     const loading = createWorker("rus+eng", OEM.LSTM_ONLY, {
       workerPath: resource("ocr/worker.min.js"),
@@ -100,7 +126,7 @@ export async function ingest(
       errorHandler: () =>
         failure.reject(new PdfIssue("Не удалось загрузить распознавание. Проверьте офлайн-ресурсы.")),
       logger: ({ status, progress: value }) => {
-        if (status === "recognizing text") progress(stage + " · " + Math.round(value * 100) + "%");
+        if (status === "recognizing text") progress({ ...stage, ocr: value });
       },
     });
     const instance = await Promise.race([loading, failure.promise]);
@@ -116,9 +142,15 @@ export async function ingest(
       file,
       async (pdf) => {
         try {
-          const pages = await pageQueue<Sheet>(pdf.numPages, signal, async (n) => {
-            const position = n + " / " + pdf.numPages;
-            progress("Чтение · " + position);
+          // One worker and at most one prepared PNG. Stay sequential on low-memory
+          // devices and browsers that do not report an approximate memory class.
+          const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+          const prefetch = (memory ?? 0) >= 8 && navigator.hardwareConcurrency >= 4;
+          let engine: Promise<Worker> | undefined;
+          function active() {
+            if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+          }
+          async function prepare(n: number) {
             const page = await pdf.getPage(n);
             let released = false;
             try {
@@ -128,32 +160,66 @@ export async function ingest(
                 .join("")
                 .trim();
               if (!(await needsOcr(page, text))) return { text };
-              if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
-              stage = "Распознавание · " + position;
-              progress(stage);
-              const engine = worker ?? (await start());
+              active();
+              if (stage.page === n) {
+                stage = { ...stage, ocr: 0 };
+                progress(stage);
+              }
+              // Load the engine while rendering the first scan. Observe rejection
+              // immediately in case rendering fails or is cancelled first.
+              if (!engine) {
+                engine = start();
+                void engine.catch(() => {});
+              }
               let { canvas } = await raster(page);
               try {
-                if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                active();
                 let table = false;
                 if (scanGrid(canvas, false)) {
                   canvas.width = canvas.height = 0;
                   ({ canvas } = await raster(page, tableScale));
-                  if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
+                  active();
                   table = scanGrid(canvas, true);
                 }
                 released = page.cleanup();
                 const { blob, width, height } = await encodeScan(canvas);
-                if (stopped || signal.aborted) throw new DOMException("Отменено", "AbortError");
-                const { data } = await engine.recognize(blob, {}, { blocks: true });
-                const sheet = recognizedPage(data.blocks ?? [], width, height, table);
-                return sheet.text ? sheet : { text };
+                active();
+                const key =
+                  scans.size || n < pdf.numPages ? String(table) + ":" + (await fingerprint(blob)) : "";
+                return { text, scan: { blob, width, height, table, key, engine } };
               } finally {
                 if (canvas.width) canvas.width = canvas.height = 0;
               }
             } finally {
               if (!released) page.cleanup();
             }
+          }
+          let next: ReturnType<typeof prepare> | undefined;
+          const pages = await pageQueue<Sheet>(pdf.numPages, signal, async (n) => {
+            stage = { page: n, pages: pdf.numPages };
+            progress(stage);
+            const { text, scan } = await (next ?? prepare(n));
+            next = undefined;
+            active();
+            if (!scan) return { text };
+            if (stage.ocr === undefined) {
+              stage = { ...stage, ocr: 0 };
+              progress(stage);
+            }
+            const { blob, width, height, table, key, engine } = scan;
+            const previous = scans.get(key);
+            if (previous) return previous;
+            const instance = await engine;
+            active();
+            if (prefetch && !table && n < pdf.numPages) {
+              next = prepare(n + 1);
+              // The queue awaits this promise on the next step, unless cancelled.
+              void next.catch(() => {});
+            }
+            const { data } = await instance.recognize(blob, {}, { blocks: true });
+            const sheet = recognizedPage(data.blocks ?? [], width, height, table);
+            if (key && sheet.text) scans.set(key, sheet);
+            return sheet.text ? sheet : { text };
           });
           if (!pages.some((page) => page.text))
             throw new PdfIssue("Не удалось распознать текст в PDF. Проверьте качество скана.");
@@ -168,6 +234,8 @@ export async function ingest(
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof PdfIssue) throw error;
+    if (error instanceof RangeError && /memory|allocation|array buffer/i.test(error.message))
+      throw new PdfIssue("Не хватает памяти для скана. Закройте другие вкладки и повторите.");
     if (error instanceof Error && error.name === "PasswordException")
       throw new PdfIssue("PDF защищён паролем. Выберите файл без защиты.");
     if (error instanceof Error && error.name === "InvalidPDFException")
@@ -176,34 +244,62 @@ export async function ingest(
   }
 }
 
-export async function renderPage(doc: LocalPdf, n: number, hit: Hit | null) {
-  return open(doc.file, async (pdf) => {
-    const page = await pdf.getPage(n);
-    const { canvas, viewport } = await raster(page);
-    const sheet = document.createElement("div");
-    sheet.style.position = "relative";
-    sheet.style.width = canvas.width + "px";
-    sheet.style.transformOrigin = "top left";
-    const overlay = document.createElement("div");
-    overlay.className = "pdf-text";
-    overlay.style.setProperty("--total-scale-factor", String(viewport.scale));
-    sheet.append(canvas, overlay);
-    const { layer } = doc.pages[n - 1];
-    const text = layer
-      ? makeOcrLayer(overlay, layer, 0, canvas.width, canvas.height)
-      : new TextLayer({ container: overlay, viewport, textContentSource: await page.getTextContent() });
-    if (text instanceof TextLayer) await text.render();
-    if (hit?.page === n) {
-      const ranges = pdfMatch(text.textContentItemsStr, hit.quote);
-      if (!ranges.length) throw Error("Не удалось однозначно выделить цитату");
-      for (const { index, from, to } of ranges) {
-        const span = text.textDivs[index];
-        const value = text.textContentItemsStr[index];
-        const mark = document.createElement("mark");
-        mark.textContent = value.slice(from, to);
-        span.replaceChildren(value.slice(0, from), mark, value.slice(to));
-      }
+async function fingerprint(blob: Blob) {
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function preview(doc: DocumentItem, n: number) {
+  if (doc.id !== "scan" || n !== 2 || !doc.pages[n - 1]?.layer) return;
+  // A restored library may contain a different revision of the example.
+  if ((await fingerprint(doc.file)) !== import.meta.env.DEMO_SHA256) return;
+  const image = new Image();
+  image.alt = "";
+  image.src = resource("example.webp");
+  await image.decode();
+  return image;
+}
+
+export async function renderPage(doc: DocumentItem, n: number, hit: Hit | null) {
+  const sheet = document.createElement("div");
+  sheet.style.position = "relative";
+  sheet.style.transformOrigin = "top left";
+  const overlay = document.createElement("div");
+  overlay.className = "pdf-text";
+  const { layer } = doc.pages[n - 1];
+  function mount(media: HTMLCanvasElement | HTMLImageElement) {
+    sheet.style.width = media.width + "px";
+    sheet.append(media, overlay);
+    if (layer) return makeOcrLayer(overlay, layer, 0, media.width, media.height);
+  }
+  const image = await preview(doc, n).catch(() => undefined);
+  const text =
+    (image && mount(image)) ??
+    (await open(doc.file, async (pdf) => {
+      const page = await pdf.getPage(n);
+      const { canvas, viewport } = await raster(page);
+      const ocr = mount(canvas);
+      if (ocr) return ocr;
+      const { TextLayer } = await import("pdfjs-dist");
+      overlay.style.setProperty("--total-scale-factor", String(viewport.scale));
+      const native = new TextLayer({
+        container: overlay,
+        viewport,
+        textContentSource: await page.getTextContent(),
+      });
+      await native.render();
+      return native;
+    }));
+  if (hit?.page === n) {
+    const ranges = pdfMatch(text.textContentItemsStr, hit.quote);
+    if (!ranges.length) throw Error("Не удалось однозначно выделить цитату");
+    for (const { index, from, to } of ranges) {
+      const span = text.textDivs[index];
+      const value = text.textContentItemsStr[index];
+      const mark = document.createElement("mark");
+      mark.textContent = value.slice(from, to);
+      span.replaceChildren(value.slice(0, from), mark, value.slice(to));
     }
-    return sheet;
-  });
+  }
+  return sheet;
 }

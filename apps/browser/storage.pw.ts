@@ -94,7 +94,7 @@ test("Офлайн-копия возвращает диалоги, выбран�
 }) => {
   const btn = controls(page);
   await page.goto("/");
-  await expect(btn("Готово к работе без сети")).toBeVisible();
+  await expect(btn("Доступно офлайн")).toBeVisible();
   await context.setOffline(true);
   await btn("Открыть пример").click();
   await btn("Вернуться к ответу").click();

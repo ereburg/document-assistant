@@ -195,69 +195,10 @@
     animation: web-enter 0.22s ease-out;
   }
 
-  .intro {
-    margin: auto;
-    text-align: center;
-    padding: 35px 16px 10vh;
-  }
-  .art {
-    position: relative;
-    width: 112px;
-    height: 110px;
-    margin: 0 auto 34px;
-  }
-  .art div {
-    background: #a7dca1;
-    border: 1px solid #14261a12;
-    border-radius: 12px;
-    width: 80px;
-    height: 100px;
-    position: absolute;
-    left: 16px;
-    transform: rotate(-18deg) translateX(-10px);
-    box-shadow: 0 6px 15px #12281b10;
-  }
-  .art div:nth-child(2) {
-    transform: rotate(15deg) translateX(10px);
-    background: #d6efbf;
-  }
-  .art div:nth-child(3) {
-    transform: rotate(-3deg);
-    background: linear-gradient(130deg, #fff, #edf6ee);
-    padding: 14px;
-    color: #427453;
-    text-align: left;
-  }
-  .art svg {
-    width: 25px;
-    height: 25px;
-  }
-  .art hr {
-    height: 4px;
-    background: #d4dfd4;
-    margin: 6px 0;
-    border: none;
-    border-radius: 3px;
-  }
-  .art hr:last-child {
-    width: 65%;
-  }
-  em,
   .tile,
   .send {
     display: grid;
     place-items: center;
-  }
-  .art em {
-    position: absolute;
-    background: #214931;
-    color: #c7f5a9;
-    right: -5px;
-    bottom: 0;
-    border-radius: 14px;
-    width: 43px;
-    height: 43px;
-    box-shadow: 0 4px 12px #16301824;
   }
   h1,
   h2,
@@ -307,9 +248,6 @@
   }
   .hint svg {
     width: 16px;
-  }
-  .intro .hint {
-    margin: 16px auto;
   }
   .thread,
   form,
@@ -557,16 +495,6 @@
       min-height: 44px;
       min-width: 44px;
     }
-    .actions {
-      flex-direction: column;
-    }
-    .actions button {
-      width: 100%;
-      max-width: 300px;
-    }
-    .intro {
-      padding-bottom: 6vh;
-    }
     h1 {
       font-size: 30px;
     }
@@ -607,10 +535,6 @@
     }
     .sheet {
       padding: 0 12px 12px;
-    }
-    .paper {
-      min-height: 0;
-      padding: 9% 8% 18%;
     }
     .safe {
       padding: 16px;
@@ -675,9 +599,6 @@
   }
   h3 {
     font-size: 17px;
-  }
-  .art hr {
-    border: 0;
   }
   .empty button {
     overflow-wrap: anywhere;
@@ -751,6 +672,7 @@
     max-width: none;
     color: #162922;
   }
+  .paper img,
   .paper canvas {
     max-width: none;
     display: block;
@@ -866,7 +788,7 @@
     animation: none;
   }
   &.guide .actions {
-    max-width: 390px;
+    width: min(100%, 410px);
     margin: auto;
   }
   &.g1 .actions,
@@ -896,13 +818,8 @@
     button.icon,
     .actions button,
     .drawer button,
-    .send,
-    .status {
+    .send {
       min-height: 44px;
-    }
-    .status {
-      background: none;
-      padding: 0 6px;
     }
     .icon,
     .tools button,
@@ -924,28 +841,14 @@
     article {
       animation: open-reader 190ms ease-out;
     }
-    .intro {
-      padding-bottom: 5vh;
-    }
     .inner .row {
       flex-wrap: wrap;
     }
     .item.row {
       flex-wrap: nowrap;
     }
-    h1 {
-      max-width: 300px;
-      margin: auto;
-      font-size: 30px;
-    }
   }
   @media (max-height: 600px) {
-    .intro {
-      padding-block: 14px;
-    }
-    .art {
-      display: none;
-    }
     .bubble {
       margin-bottom: 10px;
     }
@@ -1055,4 +958,61 @@
 }
 .web .offline-tools button:hover {
   background: var(--mint);
+}
+
+.web {
+  button.more-examples {
+    border: 1px solid var(--line);
+    color: var(--green);
+    min-height: 44px;
+    margin-top: 20px;
+    padding: 10px 15px;
+  }
+  button.more-examples:hover,
+  dialog.examples > div > button:hover {
+    background: var(--tint);
+  }
+  dialog.examples {
+    width: min(460px, 94%);
+    max-height: 92dvh;
+  }
+  dialog.examples .row {
+    justify-content: space-between;
+  }
+  dialog.examples h2 {
+    font-size: 21px;
+    margin: 0;
+  }
+  dialog.examples p {
+    color: var(--sub);
+    margin: 8px 0 16px;
+  }
+  dialog.examples > div > button {
+    width: 100%;
+    padding: 13px 4px;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+  }
+  dialog.examples small {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    margin: 3px 0 0;
+    color: var(--sub);
+  }
+  dialog.examples button > svg:last-child:not(:only-child) {
+    margin-left: auto;
+    color: var(--green);
+  }
+  dialog.examples > div > button:hover > svg {
+    transform: translateX(2px);
+  }
+  @media (max-width: 480px) {
+    dialog.examples > div {
+      padding: 16px;
+    }
+    dialog.examples button {
+      gap: 8px;
+    }
+  }
 }

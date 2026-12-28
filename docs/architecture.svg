@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="660" viewBox="0 0 1160 660" role="img" aria-labelledby="title description" xml:lang="ru">
+  <title id="title">Контекст. Путь от PDF до цитаты</title>
+  <desc id="description">Web хранит PDF и выполняет поиск в браузере. В Server файл обрабатывает фоновая задача на сервере. Обе редакции используют координаты слов, чтобы выделить источник на оригинальной странице.</desc>
+  <style>
+    text { font-family: Arial, sans-serif; fill: #143f36 }
+    .title { font-size: 32px; font-weight: bold }
+    .heading { font-size: 23px; font-weight: bold }
+    .detail { font-size: 19px; fill: #405f58 }
+    .tag { font-size: 16px; font-weight: bold; letter-spacing: 2px }
+    .line { fill: none; stroke: #97b6aa; stroke-width: 2 }
+    .white { fill: white }
+    .mint { fill: #b7f4ce }
+  </style>
+  <rect width="1160" height="660" rx="26" fill="#f3f5ef"/>
+  <rect x="28" y="26" width="540" height="486" rx="20" fill="#ddf3e5"/>
+  <rect x="592" y="26" width="540" height="486" rx="20" fill="#fff"/>
+  <text x="60" y="80" class="title">Web</text>
+  <text x="536" y="78" text-anchor="end" class="tag">В БРАУЗЕРЕ</text>
+  <text x="624" y="80" class="title">Server</text>
+  <text x="1100" y="78" text-anchor="end" class="tag">НА СЕРВЕРЕ</text>
+  <path class="line" d="M60 106H536 M624 106H1100 M72 151V459 Q72 482 95 482H275 Q298 482 298 505V541 M636 151V459 Q636 482 659 482H839 Q862 482 862 505V541"/>
+  <g fill="#21735a">
+    <circle cx="72" cy="151" r="7"/><circle cx="72" cy="239" r="7"/>
+    <circle cx="72" cy="327" r="7"/><circle cx="72" cy="415" r="7"/>
+    <circle cx="636" cy="151" r="7"/><circle cx="636" cy="239" r="7"/>
+    <circle cx="636" cy="327" r="7"/><circle cx="636" cy="415" r="7"/>
+    <path d="M289 533h18l-9 10z M853 533h18l-9 10z"/>
+  </g>
+  <text x="100" y="158" class="heading">Статическая сборка Vite</text>
+  <text x="100" y="187" class="detail">Service Worker кеширует ресурсы для офлайна</text>
+  <text x="100" y="246" class="heading">Чтение локального PDF</text>
+  <text x="100" y="275" class="detail">PDF.js читает текст, Tesseract распознаёт сканы</text>
+  <text x="100" y="334" class="heading">IndexedDB и MiniSearch</text>
+  <text x="100" y="363" class="detail">Библиотека в профиле, индекс в памяти</text>
+  <text x="100" y="422" class="heading">Дословная выдержка</text>
+  <text x="100" y="451" class="detail">Локальный поиск учитывает словоформы</text>
+  <text x="664" y="158" class="heading">Загрузка через API Next.js</text>
+  <text x="664" y="187" class="detail">Проверка сессии, прав доступа и лимитов</text>
+  <text x="664" y="246" class="heading">Фоновая обработка в Node.js</text>
+  <text x="664" y="275" class="detail">Очередь задач, извлечение текста и OCR</text>
+  <text x="664" y="334" class="heading">PostgreSQL и pgvector</text>
+  <text x="664" y="363" class="detail">Полнотекстовый и векторный поиск, RRF</text>
+  <text x="664" y="422" class="heading">Ответ со ссылками</text>
+  <text x="664" y="451" class="detail">Извлечение цитат или подключаемая модель</text>
+  <rect x="28" y="544" width="1104" height="92" rx="18" fill="#143f36"/>
+  <text x="580" y="582" text-anchor="middle" class="heading white">Проверка цитаты на исходной странице</text>
+  <text x="580" y="612" text-anchor="middle" class="detail mint">Просмотрщик PDF.js совмещает выделение с координатами слов при повороте и увеличении</text>
+</svg>
