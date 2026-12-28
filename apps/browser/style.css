@@ -4,6 +4,10 @@
 @import "./workspace.css";
 @import "./welcome.css";
 @source "./";
+/* Declare both themes on the document so Safari leaves the selected frame colors intact. */
+:root {
+  color-scheme: light dark;
+}
 .web .logo {
   display: block;
   width: 30px;
