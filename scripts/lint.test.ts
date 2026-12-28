@@ -84,3 +84,51 @@ it("checks relative, dynamic and aliased FSD imports with real Oxlint", () => {
     rmSync(temp, { recursive: true, force: true });
   }
 }, 20000);
+
+it("isolates browser code and shared packages from the server with real Oxlint", () => {
+  const temp = mkdtempSync(join(tmpdir(), "context-workspaces-"));
+  try {
+    mkdirSync(join(temp, "scripts"));
+    copyFileSync(".oxlintrc.json", join(temp, ".oxlintrc.json"));
+    copyFileSync("scripts/fsd.mjs", join(temp, "scripts/fsd.mjs"));
+    symlinkSync(join(process.cwd(), "node_modules"), join(temp, "node_modules"), "dir");
+    for (const folder of ["apps/browser", "packages/ui"]) {
+      const dir = join(temp, folder);
+      mkdirSync(dir, { recursive: true });
+      copyFileSync(join(folder, "package.json"), join(dir, "package.json"));
+      writeFileSync(
+        join(dir, "probe.ts"),
+        [
+          'export { bad } from "../../src/server/db";',
+          'export { secret } from "@/server/config";',
+          'export const load = import("node:fs");',
+          'export * from "next/navigation";',
+          'export * from "server-only";',
+          'export * from "@context/core/ocr";',
+          'export * from "./local";',
+        ].join("\n"),
+      );
+    }
+    const run = spawnSync(
+      join(process.cwd(), "node_modules/.bin/oxlint"),
+      ["--threads=1", "-f", "json", "apps", "packages"],
+      { cwd: temp, encoding: "utf8" },
+    );
+    expect(run.status, run.stderr).toBe(1);
+    const diagnostics = JSON.parse(run.stdout).diagnostics as {
+      code: string;
+      filename: string;
+      labels: { span: { line: number } }[];
+    }[];
+    for (const folder of ["apps/browser", "packages/ui"]) {
+      expect(
+        diagnostics
+          .filter((d) => d.code === "fsd(workspace)" && d.filename.includes(folder))
+          .map((d) => d.labels[0].span.line)
+          .sort(),
+      ).toEqual([1, 2, 3, 4, 5]);
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

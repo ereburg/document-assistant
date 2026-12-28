@@ -100,6 +100,11 @@
   },
   "overrides": [
     {
+      "files": ["apps/browser/**/*.{ts,tsx,js}", "packages/**/*.{ts,tsx,js}"],
+      "excludeFiles": ["**/*.test.ts", "**/*.pw.ts", "**/playwright.config.ts"],
+      "rules": { "fsd/workspace": "error" }
+    },
+    {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
         "fsd/dependencies": "error"

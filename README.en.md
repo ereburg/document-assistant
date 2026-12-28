@@ -4,6 +4,8 @@
 
 **Where do I collect my lab results?** The only mention of room 214 is on the scanned second page of a fictional clinic handout. Click the citation in chat to see the sentence highlighted on the original page. On mobile, the source opens in a bottom sheet.
 
+[Context Web](apps/browser/README.md) is a standalone browser prototype. Once cached, it reads PDFs, runs OCR and searches text offline. Run `bun run check:browser` after installing dependencies and Playwright Chromium, WebKit and Firefox. [Acceptance report and edition comparison](eval/browser-acceptance.md) · [Search benchmark](eval/browser-search.md).
+
 **Stack** · TypeScript, React, Next.js App Router, Node.js, PostgreSQL, pgvector, Tesseract and PDF.js. No API keys are required for the local demo.
 
 ![The chat answer and its source on page two of the scanned PDF](docs/screenshots/chat-source-light.png)
