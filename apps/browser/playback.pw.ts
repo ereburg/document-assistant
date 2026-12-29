@@ -10,14 +10,20 @@ for (const width of [390, 1360]) {
         path: ".cache/screens/" + width + "demo-" + name + "-" + browserName + ".png",
         animations: "disabled",
       });
+    // Keep screenshots and clicks inside their playback phase even on a busy CI runner.
+    const start = Date.UTC(2026, 0, 1);
+    await page.clock.install({ time: start });
     await page.goto("/?demo=1");
     const click = (name: string) => button(page, name).click();
     await expect(page.locator(".demo-banner")).toBeVisible();
+    await page.clock.pauseAt(start + 60_000);
     await click("Открыть пример");
     await expect(page.locator(".demo-phase")).toContainText("Ищу в документах");
     await expect(page.locator("form .send")).toBeDisabled();
     await shot("wait");
+    await page.clock.runFor(1000);
     await expect(page.locator(".demo-phase")).toContainText("Проверяю источники");
+    await page.clock.runFor(900);
     await expect(page.locator(".streaming")).toContainText("Результаты");
     await expect(page.locator(".quote")).toHaveCount(0);
     await shot("stream");
@@ -31,12 +37,16 @@ for (const width of [390, 1360]) {
     await click("Цитата 1");
     await expect(page.locator(".ocr-layer mark").first()).toBeVisible();
     await click("Вернуться к ответу");
+    await page.clock.runFor(50);
+    await expect(button(page, "Цитата 1")).toBeFocused();
     const input = page.getByLabel("Вопрос по PDF");
     await input.fill("Сколько стоит первичный приём терапевта?");
     await input.press("Enter");
+    await expect(page.locator(".playing")).toBeVisible();
     await click("Отменить");
     await expect(input).toHaveValue("Сколько стоит первичный приём терапевта?");
     await input.press("Enter");
+    await page.clock.resume();
     await expect(page.locator(".quote")).toHaveCount(2);
     await expect(page.locator(".answer").last()).toContainText("2 400");
     await expect(page.locator(".quote .source-index").last()).toHaveText("1");

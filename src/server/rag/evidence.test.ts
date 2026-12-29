@@ -3,6 +3,7 @@ import { evidenceFor } from "./evidence";
 
 test("requires evidence for the requested attribute and the priced item", () => {
   for (const [question, unsupported, supported] of [
+    ["Сколько стоит приём терапевта?", "Приём терапевта. УЗИ — руб. 500.", "Приём терапевта — руб. 500."],
     [
       "Сколько стоит проявление плёнки?",
       "Приём 3000 руб. Проявление по средам.",

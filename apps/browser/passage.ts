@@ -1,9 +1,9 @@
-import { withReportHeadings } from "@context/core/lexical";
+import { sentenceBoundary, withReportHeadings } from "@context/core/lexical";
 import type { Sheet } from "./model";
 
 export function fragments(text: string) {
   return text
-    .split(/\n+|(?<=[.!?])(?!(?<=руб\.)[ \t]+\d)\s+/iu)
+    .split(sentenceBoundary)
     .map((line) => line.trim())
     .filter(Boolean);
 }

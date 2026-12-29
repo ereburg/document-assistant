@@ -1,4 +1,4 @@
-import { reportingPeriod, tokenize } from "@context/core/lexical";
+import { reportingPeriod, rublePrefix, sentenceBoundary, tokenize } from "@context/core/lexical";
 
 // Scores from different embedding providers and RRF are not comparable.
 // Check the requested attribute on the actual passage, before merging ranks.
@@ -104,10 +104,10 @@ export function evidenceFor(question: string) {
     if (
       asksPrice &&
       !body
-        .split(/[!?\n]|\.\s/)
+        .split(sentenceBoundary)
         .some(
           (line) =>
-            money.test(line) &&
+            (money.test(line) || rublePrefix.test(line)) &&
             (!priceTopics.length ||
               priceTopics.some(
                 (word) => line.includes(word) || heading?.toLowerCase().replaceAll("ё", "е").includes(word),
@@ -118,12 +118,12 @@ export function evidenceFor(question: string) {
     if (
       amount &&
       !body
-        .split(/[!?\n]|\.\s/)
+        .split(sentenceBoundary)
         .some(
           (line) =>
             (line.includes(prefix(amount[1])) ||
               (/^(депозита|залога)$/.test(amount[1]) && /депозит|залог/.test(line))) &&
-            (money.test(line) || /\d\s*%/.test(line)),
+            (money.test(line) || rublePrefix.test(line) || /\d\s*%/.test(line)),
         )
     )
       return false;

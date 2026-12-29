@@ -184,6 +184,8 @@ test("два одноимённых отчёта не подменяют дан�
   const headed = buildSearch([{ id: "doc", pages: [{ text }] }]);
   expect(headed(quarterly)[0]?.hit.quote).toBe(text);
   expect(headed(yearly)).toEqual([]);
+  const monthly = "Показатели за квартал. Выручка в январе составила 100 рублей.";
+  expect(buildSearch([{ id: "doc", pages: [{ text: monthly }] }])(quarterly)).toEqual([]);
   const previous = questionFor(reports, quarterly, "0");
   expect(ask("Поясни", "1", previous)).toEqual([]);
 });

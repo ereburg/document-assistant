@@ -71,7 +71,9 @@ export function tokenize(text: string) {
 // A standalone reporting heading can qualify the immediately following figure.
 // Never carry it over an intervening sentence or an explicit period in the fact.
 const reportHeading = /^(?:показатели|итоги|отч[её]т) за (?:год|квартал|месяц|неделю)[.:]?$/i;
-const datedFigure = /квартал|(?:^|[^а-я])год|ежегод|месяц|месячн|недел|\bq[1-4]\b/i;
+// Accept only a bare metric and amount. A date or qualifier can change the period.
+const bareFigure =
+  /^(?:выручка|прибыль|убыток|доходы?|расходы?|оборот|продажи|затраты)\s*(?:составил[аио]?|[—–:-])?\s*\d[\d\s.,]*(?:₽|руб(?:ль|ля|лей)?|%|€|\$)?[.]?$/i;
 export function withReportHeadings(parts: string[], original?: string) {
   if (!parts.some((part) => reportHeading.test(part))) return parts;
   const result: string[] = [];
@@ -81,7 +83,7 @@ export function withReportHeadings(parts: string[], original?: string) {
     const next = parts[i + 1];
     const start = original?.indexOf(part, offset) ?? -1;
     if (start >= 0) offset = start + part.length;
-    if (reportHeading.test(part) && next && /\d/.test(next) && !datedFigure.test(next)) {
+    if (reportHeading.test(part) && next && bareFigure.test(next)) {
       // Browser citations must be verbatim, including line breaks, for backup and highlighting.
       if (original !== undefined) {
         const end = original.indexOf(next, offset);
@@ -98,15 +100,22 @@ export function withReportHeadings(parts: string[], original?: string) {
   return result;
 }
 
+// A currency abbreviation before a number is part of the price.
+export const sentenceBoundary = /\n+|(?<=[.!?])(?!(?<=руб\.)[ \t]+\d)\s+/iu;
+export const rublePrefix = /(?:^|\s)руб(?:\.|лей|ля|ль)?\s*\d/i;
+
 export function splitSentences(content: string) {
   return (
     withReportHeadings(
-      content.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.replace(/\s+/g, " ").trim()),
+      content.split(sentenceBoundary).map((sentence) => sentence.replace(/\s+/g, " ").trim()),
     )
       // A short line can still be a complete tariff or opening-hours fact.
       .filter(
         (sentence) =>
-          sentence.length > 24 || /\d\s*₽/.test(sentence) || /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(sentence),
+          sentence.length > 24 ||
+          rublePrefix.test(sentence) ||
+          /\d\s*₽/.test(sentence) ||
+          /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(sentence),
       )
   );
 }
