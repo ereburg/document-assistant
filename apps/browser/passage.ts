@@ -1,14 +1,21 @@
+import { withReportHeadings } from "@context/core/lexical";
 import type { Sheet } from "./model";
 
 export function fragments(text: string) {
   return text
-    .split(/\n+|(?<=[.!?])\s+/u)
+    .split(/\n+|(?<=[.!?])(?!(?<=руб\.)[ \t]+\d)\s+/iu)
     .map((line) => line.trim())
     .filter(Boolean);
 }
 
+export function pageFragments(sheet: Sheet) {
+  // Older indexes split a price such as "руб. 500" after the abbreviation.
+  const parts = sheet.chunks && !/руб\.[ \t]+\d/i.test(sheet.text) ? sheet.chunks : fragments(sheet.text);
+  return withReportHeadings(parts, sheet.text);
+}
+
 export function neighbors(sheet: Sheet, quote: string) {
-  const parts = sheet.chunks ?? fragments(sheet.text);
+  const parts = pageFragments(sheet);
   const index = parts.indexOf(quote);
   if (index < 0 || parts.lastIndexOf(quote) !== index) return;
   const before = index > 0 ? parts[index - 1].replace(/^#{1,6}\s+/, "") : undefined;

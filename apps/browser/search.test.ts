@@ -49,6 +49,25 @@ test("цена и уточнение относятся к той же услу�
   expect(questionFor(local, "Сколько стоит первичный приём терапевта?").source).toBeUndefined();
 });
 
+test("форматы графика и срока, валюта перед суммой, в том числе в старом индексе", () => {
+  for (const [question, text] of [
+    ["Когда работает касса?", "Касса работает по будням."],
+    ["Когда работает касса?", "Касса работает с 9 до 18."],
+    ["Когда поступает возврат?", "Возврат поступает в течение 14 дней."],
+    ["Сколько стоит приём терапевта?", "Приём терапевта — рублей 500."],
+    ["Сколько стоит приём терапевта?", "Приём терапевта — руб. 500."],
+  ]) {
+    const page = { text, chunks: text.split(/(?<=\.)\s+/) };
+    const search = buildSearch([{ id: "doc", pages: [page] }]);
+    expect(search(question)[0]?.hit.quote, text).toBe(text);
+  }
+  const search = buildSearch([
+    { id: "doc", pages: [{ text: "Касса работает в зале 9. Приём терапевта — кабинет 500." }] },
+  ]);
+  expect(search("Когда работает касса?")).toEqual([]);
+  expect(search("Сколько стоит приём терапевта?")).toEqual([]);
+});
+
 test("дата, цена и адрес должны подтверждаться в самой цитате", () => {
   const ask = buildSearch([
     {
@@ -84,6 +103,18 @@ test("одинаковые имена файлов · выбор без дога
   expect(chosen.turns[0].source?.hit.quote).toContain("4 120");
   expect(selectChoice(chosen, 0).scope).toBeUndefined();
   expect(withoutDocument({ ...empty, documents: bills, chats: [chat] }, "bill0").chats).toEqual([]);
+});
+test("удаление другой квитанции сохраняет выбранную цитату и убирает устаревшие варианты", () => {
+  const turn = questionFor(bills, payment);
+  const source = turn.choices![1];
+  const chosen = selectChoice({ id: "c", turns: [turn], updated: 0 }, 0, source);
+  const data = { ...empty, documents: bills, chats: [chosen] };
+  const kept = withoutDocument(data, "bill0").chats[0];
+  expect(kept.scope).toBe("bill1");
+  expect(kept.turns[0].source).toEqual(source);
+  expect(kept.turns[0].choices).toBeUndefined();
+  expect(withoutDocument(data, "bill1").chats).toEqual([]);
+  expect(chosen.turns[0].choices).toHaveLength(2);
 });
 test("разные страницы одного файла, повтор копии и одинаковое совпадение на одной странице", () => {
   const combined = { ...bills[0], pages: bills.flatMap((b) => b.pages) };
@@ -149,6 +180,10 @@ test("два одноимённых отчёта не подменяют дан�
   expect(ask(yearly).map((c) => c.id)).toEqual(["1"]);
   expect(ask(quarterly, "1")).toEqual([]);
   expect(ask(yearly, "0")).toEqual([]);
+  const text = "Показатели за квартал.\n  Выручка составила 17 431 рубль.";
+  const headed = buildSearch([{ id: "doc", pages: [{ text }] }]);
+  expect(headed(quarterly)[0]?.hit.quote).toBe(text);
+  expect(headed(yearly)).toEqual([]);
   const previous = questionFor(reports, quarterly, "0");
   expect(ask("Поясни", "1", previous)).toEqual([]);
 });

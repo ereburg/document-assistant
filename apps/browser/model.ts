@@ -61,13 +61,19 @@ export function withoutDocument(data: Library, id: string): Library {
     ...data,
     documents: data.documents.filter((d) => d.id !== id),
     chats: data.chats.flatMap((chat) => {
-      const turns = chat.turns.filter(
-        (t) =>
-          t.source?.id !== id &&
-          t.searchedIn !== id &&
-          !t.choices?.some((s) => s.id === id) &&
-          !t.additionalSources?.some((s) => s.id === id),
-      );
+      const turns = chat.turns.flatMap((turn): Turn[] => {
+        if (
+          turn.source?.id === id ||
+          turn.searchedIn === id ||
+          turn.additionalSources?.some((s) => s.id === id)
+        )
+          return [];
+        if (!turn.choices?.some((s) => s.id === id)) return [turn];
+        // Never infer a selection after deletion. Keep an explicit choice from another PDF.
+        if (!turn.source) return [];
+        const choices = turn.choices.filter((s) => s.id !== id);
+        return [{ ...turn, choices: choices.length > 1 ? choices : undefined }];
+      });
       return turns.length ? [{ ...chat, turns, scope: chat.scope === id ? undefined : chat.scope }] : [];
     }),
   };

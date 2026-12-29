@@ -68,11 +68,41 @@ export function tokenize(text: string) {
     .filter((token) => token.length > 2 && !STOP.has(token));
 }
 
+// A standalone reporting heading can qualify the immediately following figure.
+// Never carry it over an intervening sentence or an explicit period in the fact.
+const reportHeading = /^(?:показатели|итоги|отч[её]т) за (?:год|квартал|месяц|неделю)[.:]?$/i;
+const datedFigure = /квартал|(?:^|[^а-я])год|ежегод|месяц|месячн|недел|\bq[1-4]\b/i;
+export function withReportHeadings(parts: string[], original?: string) {
+  if (!parts.some((part) => reportHeading.test(part))) return parts;
+  const result: string[] = [];
+  let offset = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    const next = parts[i + 1];
+    const start = original?.indexOf(part, offset) ?? -1;
+    if (start >= 0) offset = start + part.length;
+    if (reportHeading.test(part) && next && /\d/.test(next) && !datedFigure.test(next)) {
+      // Browser citations must be verbatim, including line breaks, for backup and highlighting.
+      if (original !== undefined) {
+        const end = original.indexOf(next, offset);
+        if (start < 0 || end < 0 || original.slice(offset, end).trim()) {
+          result.push(part);
+          continue;
+        }
+        offset = end + next.length;
+        result.push(original.slice(start, offset));
+      } else result.push(part + " " + next);
+      i++;
+    } else result.push(part);
+  }
+  return result;
+}
+
 export function splitSentences(content: string) {
   return (
-    content
-      .split(/(?<=[.!?])\s+|\n+/)
-      .map((sentence) => sentence.replace(/\s+/g, " ").trim())
+    withReportHeadings(
+      content.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.replace(/\s+/g, " ").trim()),
+    )
       // A short line can still be a complete tariff or opening-hours fact.
       .filter(
         (sentence) =>

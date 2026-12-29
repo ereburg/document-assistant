@@ -12,11 +12,14 @@ export function composeExtractiveAnswer(question: string, sources: CitationSourc
   if (questionTokens.size === 0 || sources.length === 0) return NO_ANSWER;
 
   const period = reportingPeriod(question);
+  const topics = period ? [...questionTokens].filter((word) => !period.test(word)) : [];
   const scored = sources.flatMap((source) =>
     splitSentences(source.content)
       .filter((sentence) => !period || period.test(sentence))
       .map((sentence) => {
         const tokens = [...new Set(tokenize(sentence))];
+        if (topics.length && !topics.some((word) => tokens.includes(word)))
+          return { sentence, n: source.n, overlap: 0 };
         const overlap = tokens.filter((token) => questionTokens.has(token)).length;
         return { sentence, n: source.n, overlap };
       }),

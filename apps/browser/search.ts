@@ -1,4 +1,4 @@
-import { fragments } from "./passage";
+import { pageFragments } from "./passage";
 import MiniSearch from "minisearch";
 import { stemmer } from "@orama/stemmers/russian";
 import { reportingPeriod, tokenize } from "@context/core/lexical";
@@ -89,7 +89,8 @@ function evidence(query: string) {
         ),
       );
   }
-  if (price.test(query)) checks.push(/(?:\d\s*(?:[₽$€]|руб|р\.)|[₽$€]\s*\d|бесплат)/i);
+  if (price.test(query))
+    checks.push(/(?:\d\s*(?:[₽$€]|руб|р\.)|(?:[₽$€]|(?:^|\s)руб(?:\.|лей|ля|ль)?)\s*\d|бесплат)/i);
   if (
     !price.test(query) &&
     /во сколько|(?:какое|какого) врем|до которого часа|до скольки(?=\s|[?.!]|$)/.test(query)
@@ -107,7 +108,7 @@ function evidence(query: string) {
   if (/сколько раз/.test(query)) checks.push(/(?:^|\s)раз(?:а)?(?:\s|[.,]|$)|дважды|трижды|однократно/i);
   if (query.startsWith("когда "))
     checks.push(
-      /\d[:.]\d|утром|вечером|ежеднев|понедельник|вторник|сред[ау]|четверг|пятниц|суббот|воскресен|январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр|\d+[./-]\d+/i,
+      /\d[:.]\d|утром|вечером|ежеднев|будн|выходн(?:ым|ые|ой|ых)|(?:^|\s)с\s+\d{1,2}\s+до\s+\d{1,2}(?!\d)|(?:в течение|через)\s+\d+\s+(?:рабочих\s+)?(?:дн|день|час|минут|недел)|понедельник|вторник|сред[ау]|четверг|пятниц|суббот|воскресен|январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр|\d+[./-]\d+/i,
     );
   if (/телефон|позвонить/.test(query))
     checks.push(/(?:телефон|тел\.|звон|\+\d).*?(?:\d[ ()-]*){5}|(?:\d[ ()-]*){10}/i);
@@ -151,7 +152,7 @@ type Ranked = { row: number; rank: number; matches: number; coverage: number };
 export function buildSearch(documents: DocumentText[]) {
   const rows = documents.flatMap((doc) =>
     doc.pages.flatMap((sheet, i) =>
-      (sheet.chunks ?? fragments(sheet.text)).map((line) => ({
+      pageFragments(sheet).map((line) => ({
         id: doc.id,
         page: i + 1,
         quote: line.trim(),
