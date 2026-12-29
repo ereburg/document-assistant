@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -15,6 +16,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { ChatUIMessage } from "@/entities/chat-message";
 import { user } from "./auth-schema";
 import { EMBEDDING_DIMENSIONS } from "./constants";
@@ -49,6 +51,7 @@ export const documents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    index("documents_queue_idx").on(table.status, table.availableAt),
     index("documents_user_created_idx").on(table.userId, table.createdAt),
     index("documents_demo_corpus_idx").on(table.isDemoCorpus),
   ],
@@ -89,7 +92,9 @@ export const chunks = pgTable(
   (table) => [
     index("chunks_document_idx").on(table.documentId, table.idx),
     index("chunks_user_idx").on(table.userId),
-    index("chunks_embedding_hnsw").using("hnsw", table.embedding.op("vector_cosine_ops")),
+    index("chunks_embedding_hnsw")
+      .using("hnsw", table.embedding.op("vector_cosine_ops"))
+      .where(sql`"embedding" IS NOT NULL`),
     index("chunks_tsv_gin").using("gin", table.tsv),
   ],
 );
@@ -107,6 +112,8 @@ export const chats = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    index("chats_recent").on(table.userId, table.updatedAt),
+    uniqueIndex("chats_owner_key").on(table.userId, table.externalId),
     index("chats_user_created_idx").on(table.userId, table.createdAt),
     index("chats_user_external_idx").on(table.userId, table.externalId),
   ],
@@ -131,6 +138,8 @@ export const messages = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("messages_chat_position").on(table.chatId, table.position),
+    uniqueIndex("messages_chat_client_id").on(table.chatId, table.clientId),
     index("messages_chat_created_idx").on(table.chatId, table.createdAt),
     index("messages_user_idx").on(table.userId),
   ],
@@ -230,13 +239,18 @@ export const rateLimitCounters = pgTable(
 export const questionQuota = pgTable(
   "question_quota",
   {
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
     slot: integer("slot").notNull(),
     dayStart: timestamp("day_start", { withTimezone: true }).notNull(),
     reservation: uuid("reservation").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.slot] })],
+  (table) => [
+    primaryKey({ name: "question_quota_pkey", columns: [table.userId, table.slot] }),
+    foreignKey({
+      name: "question_quota_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [user.id],
+    }).onDelete("cascade"),
+  ],
 );

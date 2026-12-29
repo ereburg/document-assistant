@@ -9,12 +9,7 @@ import type {
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
 import type { CitationSource } from "@/entities/source";
-import {
-  isFollowUpQuestion,
-  isOverviewQuestion,
-  previousSubstantiveQuestion,
-  userTexts,
-} from "@/server/rag/query-context";
+import { chatIntent, previousSubstantiveQuestion, userTexts } from "@/server/rag/query-context";
 import { composeExtractiveAnswer, parseLeadRequest } from "./extractive";
 
 function usageFor(inputText: string, outputText: string): LanguageModelV4Usage {
@@ -51,7 +46,10 @@ function demoAnswer(
   prompt: LanguageModelV4CallOptions["prompt"],
   sources: CitationSource[],
 ) {
-  if (isOverviewQuestion(question) && sources.length > 0) {
+  const messages = promptMessages(prompt);
+  const intent = chatIntent(messages);
+  const previous = previousSubstantiveQuestion(messages);
+  if ((intent === "overview" || (intent === "context" && !previous)) && sources.length > 0) {
     return sources
       .map((source) => {
         const sentence = source.content.replace(/\s+/g, " ").trim().slice(0, 180);
@@ -59,8 +57,7 @@ function demoAnswer(
       })
       .join("\n");
   }
-  const previous = previousSubstantiveQuestion(promptMessages(prompt));
-  const query = isFollowUpQuestion(question) && previous ? `${previous} ${question}` : question;
+  const query = intent === "context" && previous ? `${previous} ${question}` : question;
   return composeExtractiveAnswer(query, sources);
 }
 

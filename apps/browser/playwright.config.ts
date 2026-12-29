@@ -1,3 +1,4 @@
+import { firefoxLaunchOptions } from "../../scripts/firefox-profile";
 import { defineConfig } from "@playwright/test";
 const baseURL = "http://127.0.0.1:6174";
 export default defineConfig({
@@ -8,8 +9,16 @@ export default defineConfig({
   use: { baseURL },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "firefox", testMatch: "**/acceptance.pw.ts", use: { browserName: "firefox" } },
-    { name: "webkit", testMatch: "**/acceptance.pw.ts", use: { browserName: "webkit" } },
+    {
+      name: "firefox",
+      testMatch: ["**/acceptance.pw.ts", "**/playback.pw.ts"],
+      use: { browserName: "firefox", launchOptions: firefoxLaunchOptions("browser") },
+    },
+    {
+      name: "webkit",
+      testMatch: ["**/acceptance.pw.ts", "**/playback.pw.ts"],
+      use: { browserName: "webkit" },
+    },
   ],
   workers: 1,
   outputDir: "../../.cache/browser-results",

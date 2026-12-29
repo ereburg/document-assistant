@@ -1,3 +1,4 @@
+import { highlight, highlightScan, scanThumbnail } from "./thumbnail";
 import { bounded, checkSize, openLimit, pageQueue, PdfIssue, rasterScale } from "./processing";
 import { encodeScan } from "./scan-image";
 import { clearGrid, hasGrid, tableScale } from "./table-scan";
@@ -15,6 +16,8 @@ declare global {
 }
 
 const resource = (path: string) => new URL(path, document.baseURI).href;
+
+const opened = new WeakSet<File>();
 
 async function open<T>(
   file: File,
@@ -41,6 +44,7 @@ async function open<T>(
   });
   try {
     const pdf = await bounded(task.promise, signal, openLimit, "Открытие PDF");
+    opened.add(file);
     return await run(pdf);
   } finally {
     await task.destroy();
@@ -219,7 +223,7 @@ export async function ingest(
             const { data } = await instance.recognize(blob, {}, { blocks: true });
             const sheet = recognizedPage(data.blocks ?? [], width, height, table);
             if (key && sheet.text) scans.set(key, sheet);
-            return sheet.text ? sheet : { text };
+            return sheet.text || !text ? sheet : { text };
           });
           if (!pages.some((page) => page.text))
             throw new PdfIssue("Не удалось распознать текст в PDF. Проверьте качество скана.");
@@ -258,6 +262,69 @@ async function preview(doc: DocumentItem, n: number) {
   image.src = resource("example.webp");
   await image.decode();
   return image;
+}
+
+// Opening a saved chat must not start a PDF worker download.
+export function localThumbnail(doc: DocumentItem, hit: Hit, signal: AbortSignal) {
+  return opened.has(doc.file) ? thumbnail(doc, hit, signal) : exampleThumbnail(doc, hit, signal);
+}
+
+async function exampleThumbnail(doc: DocumentItem, hit: Hit, signal: AbortSignal) {
+  const image = await preview(doc, hit.page);
+  signal.throwIfAborted();
+  if (image) return scanThumbnail(image, doc.pages[hit.page - 1].layer!, hit.quote);
+}
+
+async function renderThumbnail(doc: DocumentItem, hit: Hit, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const example = await exampleThumbnail(doc, hit, signal).catch(() => undefined);
+  if (example) return example;
+  return open(
+    doc.file,
+    async (pdf) => {
+      const page = await pdf.getPage(hit.page);
+      signal.throwIfAborted();
+      const { canvas, viewport } = await raster(page, (w, h) =>
+        Math.min(rasterScale(w, h), 216 / w, 288 / h),
+      );
+      const ctx = canvas.getContext("2d")!;
+      highlight(ctx);
+      const layer = doc.pages[hit.page - 1].layer;
+      if (layer) {
+        ctx.scale(canvas.width / layer.width, canvas.height / layer.height);
+        highlightScan(ctx, layer, hit.quote);
+      } else {
+        const { items } = await page.getTextContent();
+        const runs = items.filter((item) => "str" in item);
+        // Paint only unambiguous horizontal runs. The reader handles full text geometry.
+        for (const { index, from, to } of pdfMatch(
+          runs.map((item) => item.str),
+          hit.quote,
+        )) {
+          const { transform, width, height, str, dir } = runs[index];
+          const [a, b, c, d, x, y] = transform;
+          if (b || c || a <= 0 || d <= 0 || dir !== "ltr") continue;
+          const unit = width / str.length;
+          const [left, top] = viewport.convertToViewportPoint(x + unit * from, y + height);
+          const [right, bottom] = viewport.convertToViewportPoint(x + unit * to, y - height * 0.2);
+          ctx.fillRect(left, top, right - left, bottom - top);
+        }
+      }
+      return canvas;
+    },
+    signal,
+  );
+}
+
+// Keep only one PDF worker busy for previews, even when restoring a long thread.
+let pending = Promise.resolve();
+export function thumbnail(doc: DocumentItem, hit: Hit, signal: AbortSignal) {
+  const task = pending.then(() => renderThumbnail(doc, hit, signal));
+  pending = task.then(
+    () => {},
+    () => {},
+  );
+  return task;
 }
 
 export async function renderPage(doc: DocumentItem, n: number, hit: Hit | null) {

@@ -73,3 +73,21 @@ test("проверяет каждую ссылку в обзоре", async () =>
   overview.chats[0].turns[0].additionalSources[0].id = "unknown";
   await expect(exportCopy(overview, prefs)).rejects.toThrow();
 });
+
+test("варианты сохраняются вместе с выбором, проверяются все страницы", async () => {
+  const choice = data.chats[0].turns[0].source;
+  const alternative = { ...choice, hit: { ...choice.hit, page: 2, quote: "Другая строка." } };
+  const chat = {
+    ...data.chats[0],
+    turns: [{ question: "Запись?", choices: [choice, alternative], source: choice, searchedIn: "pdf" }],
+  };
+  const backup = { ...data, chats: [chat] };
+  await expect(exportCopy(backup, prefs)).rejects.toThrow();
+  const valid = {
+    ...backup,
+    documents: [
+      { ...data.documents[0], pages: [...data.documents[0].pages, { text: alternative.hit.quote }] },
+    ],
+  };
+  expect((await importCopy(await exportCopy(valid, prefs))).data.chats).toEqual([chat]);
+});

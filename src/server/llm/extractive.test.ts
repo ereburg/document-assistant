@@ -55,3 +55,13 @@ it("prefers an exact tariff to unrelated visits and avoids duplicated evidence",
   const tariff = { ...source, content: "Терапевт, первичный приём — 2 400 ₽.\n" + price };
   expect(composeExtractiveAnswer("Сколько стоит приём невролога?", [tariff, tariff])).toBe(price + " [1]");
 });
+
+it("keeps the requested interval when a passage contains figures for different periods", () => {
+  const report = {
+    ...source,
+    content: "Выручка за год составила 8 841 рубль. Выручка за квартал составила 17 431 рубль.",
+  };
+  const answer = composeExtractiveAnswer("Какая выручка за квартал?", [report]);
+  expect(answer).toContain("17 431");
+  expect(answer).not.toContain("8 841");
+});

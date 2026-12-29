@@ -287,3 +287,88 @@ test("mobile tour and quota reset work with local sample data", async ({ page })
   }
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("показ ответа · пропуск, отмена, ошибка и повтор", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await open(page, find("SlowAnswer"));
+  await button("Отменить").click();
+  await expect(page.getByRole("status")).toContainText("отменён");
+  await button("Показать ещё раз").click();
+  await button("Показать сразу").click();
+  await expect(page.locator(".answer")).toContainText("214");
+  await open(page, find("RetryAnswer"), "dark");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button("Повторить").click();
+  await expect(page.locator(".demo-phase")).toBeVisible();
+  await expect(page.locator(".quote")).toHaveCount(1, { timeout: 5500 });
+  await open(page, find("MultipleAnswers"));
+  await button("Показать сразу").click();
+  await expect(page.locator(".quote")).toHaveCount(2);
+  await open(page, find("EmptyAnswer"));
+  await expect(page.locator(".answer")).toContainText("Совпадений не найдено");
+});
+
+test("карточки источников · раскрытие, оригинал и несколько файлов", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const name of ["ContextSource", "CombinedSource"]) {
+    await open(page, find(name), "dark");
+    const toggle = page.locator(".source-toggle");
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".neighbor").last()).toBeVisible();
+    await expect(page.locator(".neighbor").last()).toContainText("бумажной копии");
+    await toggle.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.locator(".quote").press("Enter");
+    await expect(page.getByRole("dialog")).toContainText("Страница 2");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await open(page, find("PreviewSource"));
+  await expect(page.locator(".source-thumb canvas")).toBeVisible();
+  await expect(page.locator(".source-toggle")).toHaveCount(0);
+  await open(page, find("MultipleLinks"));
+  await page.locator(".quote").nth(1).click();
+  await expect(page.getByRole("dialog")).toContainText("Договор аренды.pdf");
+});
+
+test("выбор между источниками и возврат к вариантам", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await open(page, find("ChooseReceipt"), "dark");
+  await page.locator(".pick").filter({ hasText: "4 120" }).press("Enter");
+  await expect(page.locator(".answer")).toContainText("4 120");
+  await expect(page.locator(".source-combined")).toBeFocused();
+  await page.getByRole("button", { name: /Все варианты/ }).click();
+  await expect(page.locator(".pick")).toHaveCount(2);
+  await open(page, find("MissingFact"));
+  await page.getByRole("button", { name: "Изменить вопрос" }).click();
+  await expect(page.getByRole("textbox")).toHaveValue("Какой телефон у коворкинга?");
+});
+
+test("раздельные списки, текст страницы и совместный просмотр", async ({ page }) => {
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await open(page, find("PersonalFiles"));
+  await expect(page.locator(".file")).toContainText("Мой договор");
+  await click("Примеры");
+  await expect(page.locator(".file")).toContainText("Памятка");
+  await click("Сбросить примеры");
+  await click("Отмена");
+  await expect(page.locator(".file")).toContainText("Памятка");
+  await click("Сбросить примеры");
+  await click("Сбросить");
+  await expect(page.locator(".file")).toContainText("Мой договор");
+  await click("Примеры");
+  await expect(page.locator(".file")).toHaveCount(0);
+  await click("Свои PDF");
+  await expect(page.locator(".file")).toHaveCount(1);
+  await open(page, find("ScanComparison"), "dark");
+  await expect(page.locator(".transcript mark")).toContainText("214");
+  await expect(page.locator(".sheet img")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(page.locator(".sheet")).toBeHidden();
+  await click("Предыдущая страница");
+  await expect(page.locator(".transcript")).toContainText("Справочник");
+  await click("Оригинал");
+  await expect(page.locator(".transcript")).toHaveCount(0);
+});

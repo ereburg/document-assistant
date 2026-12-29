@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { UIMessage } from "ai";
 import {
-  buildRetrievalQuery,
   isFollowUpQuestion,
   isOverviewQuestion,
   previousCitationChunkIds,
@@ -27,13 +26,9 @@ describe("chat retrieval context", () => {
     expect(isOverviewQuestion("Что есть в Токио интересного?")).toBe(false);
   });
 
-  it("adds the previous user question only for a follow-up", () => {
+  it("finds the previous subject across a sequence of clarification requests", () => {
     const followUp = [user("Какой телефон у регистратуры?"), user("А что там есть?"), user("Не понял")];
-    expect(buildRetrievalQuery(followUp)).toContain("телефон");
-    expect(buildRetrievalQuery(followUp)).toContain("Не понял");
-
-    const offTopic = [user("Какой телефон у регистратуры?"), user("Какая погода в Токио?")];
-    expect(buildRetrievalQuery(offTopic)).toBe("Какая погода в Токио?");
+    expect(previousSubstantiveQuestion(followUp)).toBe("Какой телефон у регистратуры?");
   });
 
   it("returns null when every earlier user turn is a follow-up", () => {
@@ -62,4 +57,45 @@ describe("chat retrieval context", () => {
     ];
     expect(previousCitationChunkIds(messages)).toEqual(ids.slice(0, 8));
   });
+});
+
+it("recognizes polite clarifications without treating new subjects as follow-ups", () => {
+  for (const q of [
+    "Не совсем понял",
+    "Я не до конца поняла",
+    "Поясни, пожалуйста",
+    "Объясните простыми словами",
+    "Можно подробнее?",
+    "Что это значит?",
+  ])
+    expect(isFollowUpQuestion(q)).toBe(true);
+  for (const q of [
+    "Поясни условия возврата",
+    "Не понял, какой адрес?",
+    "Сколько стоит обзор документов?",
+    "Что в документах про парковку?",
+  ]) {
+    expect(isFollowUpQuestion(q)).toBe(false);
+    expect(isOverviewQuestion(q)).toBe(false);
+  }
+  for (const q of [
+    "Дай краткий обзор всех документов",
+    "Покажи список файлов",
+    "Что в этом документе?",
+    "О чём эти файлы?",
+    "Какие файлы я загрузил?",
+  ])
+    expect(isOverviewQuestion(q)).toBe(true);
+});
+it("does not resurrect citations from before an unanswered turn", () => {
+  expect(
+    previousCitationChunkIds([
+      {
+        id: "a",
+        role: "assistant",
+        parts: [{ type: "data-citations", data: [{ chunkId: crypto.randomUUID() }] }],
+      },
+      { id: "b", role: "assistant", parts: [{ type: "text", text: "Нет ответа" }] },
+    ]),
+  ).toEqual([]);
 });

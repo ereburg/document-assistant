@@ -17,19 +17,21 @@ export async function inspectIndex(documentId: string) {
 
 // Maintenance is scoped to one explicitly chosen document. Do not mix
 // incompatible spaces or keep a transaction open during external inference.
-export async function repairIndex(documentId: string, expectedModel: string) {
+export async function repairIndex(documentId: string, expectedModel: string, allowDemoUpgrade = false) {
   const provider = getEmbeddingProvider();
   if (provider.model !== expectedModel) throw Error("Configured embedding model changed");
   const state = await inspectIndex(documentId);
-  if (!state.total || state.incompatible) throw Error("Expected a ready document with a compatible index");
+  if (!state.total || (state.incompatible && !allowDemoUpgrade))
+    throw Error("Expected a ready document with a compatible index");
   let repaired = 0;
-  while (repaired < state.missing) {
+  while (repaired < state.missing + state.incompatible) {
     const pool = getPool();
     const { rows } = await pool.query<{ id: string; content: string; user_id: string }>(
       `
  select c.id,c.content,c.user_id from chunks c join documents d on d.id=c.document_id and d.user_id=c.user_id
- where d.id=$1 and d.status='ready' and c.embedding is null order by c.idx limit 16`,
-      [documentId],
+ where d.id=$1 and d.status='ready' and (c.embedding is null or
+     ($2 and d.is_demo_corpus and c.embedding_model is distinct from $3)) order by c.idx limit 16`,
+      [documentId, allowDemoUpgrade, expectedModel],
     );
     if (!rows.length) break;
     const result = await embedBatch(
@@ -45,7 +47,8 @@ export async function repairIndex(documentId: string, expectedModel: string) {
  update chunks c set embedding=r.embedding::vector,embedding_model=$3
  from documents d,jsonb_to_recordset($4::jsonb) as r(id uuid,content text,embedding text)
  where d.id=$1 and d.user_id=$2 and d.status='ready' and c.document_id=d.id and c.user_id=d.user_id
- and c.id=r.id and c.content=r.content and c.embedding is null`,
+ and c.id=r.id and c.content=r.content and (c.embedding is null or
+     ($5 and d.is_demo_corpus and c.embedding_model is distinct from $3))`,
       [
         documentId,
         rows[0].user_id,
@@ -57,10 +60,11 @@ export async function repairIndex(documentId: string, expectedModel: string) {
             embedding: JSON.stringify(result.embeddings[i]),
           })),
         ),
+        allowDemoUpgrade,
       ],
     );
     repaired += update.rowCount ?? 0;
-    if (update.rowCount !== rows.length) break;
+    if (!update.rowCount) break;
   }
   return repaired;
 }

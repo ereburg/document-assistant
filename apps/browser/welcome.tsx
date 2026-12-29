@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { PageProgress } from "./pdf";
-import { loading, ready, unavailable, type Transfer } from "./use-offline";
+import { idle, loading, ready, unavailable, type Transfer } from "./use-offline";
 
 function Illustration({ example, page }: { example?: () => void; page?: PageProgress }) {
   const paper = (
@@ -58,10 +58,18 @@ function Illustration({ example, page }: { example?: () => void; page?: PageProg
   );
 }
 
-export function Start({ upload, example }: { upload: () => void; example: () => void }) {
+export function Start({
+  upload,
+  example,
+  quote = example,
+}: {
+  upload: () => void;
+  example: () => void;
+  quote?: () => void;
+}) {
   return (
     <div className="intro">
-      <Illustration example={example} />
+      <Illustration example={quote} />
       <h1>Найдите ответ в PDF</h1>
       <p>
         Задайте вопрос и перейдите к&nbsp;точной цитате
@@ -161,32 +169,75 @@ export function Preparation({
   transfer,
   close,
   retry,
+  pending,
+  continueOnline,
 }: {
   status: string;
   transfer?: Transfer;
   close?: () => void;
   retry?: () => void;
+  pending?: boolean;
+  continueOnline?: () => void;
 }) {
-  const failed = !transfer && status !== loading;
-  const title = failed ? status : status === ready ? "Обновление ресурсов" : "Подготовка к работе без сети";
+  const prompt = status === idle && !transfer;
+  const failed = !prompt && !transfer && status !== loading;
+  const title = prompt
+    ? pending
+      ? "Подготовить чтение PDF?"
+      : "Работать без интернета?"
+    : failed
+      ? status
+      : status === ready
+        ? "Обновление ресурсов"
+        : "Подготовка к работе без сети";
   return (
     <div className="prepare" role="region" aria-label={title}>
       <div>
         {failed ? <CircleAlert /> : <Download />}
-        <strong role="status">{title}</strong>
-        {close && (
-          <button aria-label="Свернуть уведомление" onClick={close}>
+        <strong role="status" tabIndex={close ? -1 : undefined}>
+          {title}
+        </strong>
+        {close && !(pending && !failed && !prompt) && (
+          <button aria-label={prompt || failed ? "Закрыть" : "Свернуть уведомление"} onClick={close}>
             <X />
           </button>
         )}
       </div>
-      {failed ? (
+      {prompt ? (
+        <>
+          <p>
+            Браузер скачает около 16 МБ для чтения PDF и распознавания сканов на русском и английском. Файлы
+            сохранятся на устройстве для работы без сети.
+          </p>
+          <p>
+            {pending
+              ? "После загрузки начнём обработку. Ваш PDF останется на устройстве."
+              : "Встроенный пример можно открыть без этого пакета."}
+          </p>
+          <div className="actions">
+            <button onClick={close}>{pending ? "Отмена" : "Позже"}</button>
+            <button className="primary" onClick={retry}>
+              Скачать · ≈16 МБ
+            </button>
+          </div>
+        </>
+      ) : failed ? (
         <>
           <p>
             {status === unavailable
-              ? "Откройте приложение в браузере с поддержкой офлайн-режима."
+              ? "Для работы без сети нужен браузер с поддержкой офлайн-режима."
               : "Проверьте интернет и свободное место в браузере. Для работы без сети нужны все файлы."}
           </p>
+          {continueOnline && (
+            <p>
+              Можно скачать только нужные для обработки файлы (до 16 МБ). Ваш PDF останется на устройстве.
+            </p>
+          )}
+          {continueOnline && (
+            <button className="outline" onClick={continueOnline}>
+              Обработать без офлайн-режима
+            </button>
+          )}
           {retry && (
             <button className="outline" onClick={retry}>
               Повторить загрузку
@@ -196,13 +247,14 @@ export function Preparation({
       ) : transfer ? (
         <>
           <p>
-            Скачиваем файлы для чтения PDF и распознавания сканов на русском и английском. Не закрывайте
-            вкладку. Уже можно открыть пример.
+            Скачиваем файлы для чтения PDF и распознавания сканов на русском и английском. Оставьте вкладку
+            открытой.{" "}
+            {pending ? "Затем обработаем ваш PDF." : close && "Можно свернуть окно и открыть пример."}
           </p>
           <Bar percent={percentOf(transfer)} label="Загрузка ресурсов" />
           <div className="labels">
             <span>
-              {size(transfer.loaded)} из {size(transfer.total)}
+              {percentOf(transfer)}% · {size(transfer.loaded)} из {size(transfer.total)}
             </span>
             <TimeLeft
               updated={transfer.updated}
@@ -213,6 +265,11 @@ export function Preparation({
         </>
       ) : (
         <p>Проверяем файлы для чтения PDF и распознавания сканов. Пожалуйста, не закрывайте вкладку.</p>
+      )}
+      {pending && !prompt && !failed && (
+        <button className="outline" onClick={close}>
+          Отменить добавление PDF
+        </button>
       )}
     </div>
   );

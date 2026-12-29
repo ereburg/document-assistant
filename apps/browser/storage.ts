@@ -4,7 +4,12 @@ import type { OcrLayer } from "@context/core/ocr";
 const name = "context-browser-poc";
 const stores = ["documents", "files", "pages", "layers", "chunks", "chats", "settings"];
 type Catalog = { documents: string[]; chats: string[]; revision: number };
-export type Preferences = { dark: boolean; collapsed: boolean; active: string };
+export type Preferences = {
+  space?: import("./spaces").Space;
+  dark: boolean;
+  collapsed: boolean;
+  active: string;
+};
 export class StorageIssue extends Error {}
 export function message(e: unknown) {
   if (e instanceof StorageIssue) return e.message;

@@ -1,3 +1,4 @@
+import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 import { makeScan } from "../../e2e/scan";
 
@@ -16,6 +17,7 @@ test("новый скан, поиск, подсветка и восстанов�
   const cdp = await context.newCDPSession(page);
   const heap = async () => Math.round((await cdp.send("Runtime.getHeapUsage")).usedSize / 1024 / 1024);
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
@@ -35,7 +37,7 @@ test("новый скан, поиск, подсветка и восстанов�
     await page.getByRole("button", { name: "Найти ответ" }).click();
   };
   await ask("Памятка пациента");
-  await page.getByRole("button", { name: /новый.pdf стр. 1/ }).click();
+  await page.getByRole("button", { name: /новый.pdf Страница 1 из/ }).click();
   await expect(page.locator(".pdf-text mark").first()).toBeInViewport();
   await ask("Какой телефон?");
   await expect(page.getByText(/Совпадений не найдено/)).toBeVisible();
@@ -45,7 +47,7 @@ test("новый скан, поиск, подсветка и восстанов�
     // makeScan draws the time on a 1500 × 2000 bitmap at baseline y=750.
     const position = await mark.evaluate((el) => {
       const box = el.getBoundingClientRect();
-      const canvas = document.querySelector("canvas")!.getBoundingClientRect();
+      const canvas = el.closest(".paper")!.querySelector("canvas")!.getBoundingClientRect();
       return { x: (box.left - canvas.left) / canvas.width, y: (box.bottom - canvas.top) / canvas.height };
     });
     expect(position.y).toBeCloseTo(750 / 2000, 2);
@@ -55,7 +57,7 @@ test("новый скан, поиск, подсветка и восстанов�
   await ask("До скольки открыта запись?");
   await expect(page.locator(".answer").last()).toContainText("20:00");
   await page
-    .getByRole("button", { name: /новый.pdf стр. 2/ })
+    .getByRole("button", { name: /новый.pdf Страница 2 из/ })
     .last()
     .click();
   await checkPosition();
@@ -64,7 +66,7 @@ test("новый скан, поиск, подсветка и восстанов�
   await page.reload();
   await ask("Запись открыта?");
   await page
-    .getByRole("button", { name: /новый.pdf стр. 2/ })
+    .getByRole("button", { name: /новый.pdf Страница 2 из/ })
     .last()
     .click();
   await checkPosition();
@@ -102,7 +104,7 @@ test("новый скан, поиск, подсветка и восстанов�
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("новый.pdf");
   await page.getByRole("button", { name: "Скрыть ошибку" }).click();
-  await page.getByRole("button", { name: "История" }).click();
+  await page.getByRole("button", { name: "Меню" }).click();
   await page.getByRole("button", { name: /^Документы/ }).click();
   await page.getByRole("button", { name: "Удалить новый.pdf" }).click();
   await page.getByRole("button", { name: "Удалить", exact: true }).click();

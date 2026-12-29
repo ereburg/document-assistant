@@ -6,7 +6,7 @@
 
 [![Context Web shows the answer next to the highlighted room number on the scanned page](docs/screenshots/web-scan-light.png)](docs/web.mp4)
 
-[Mobile](docs/screenshots/web-scan-dark-mobile.png) · [Dark mode](docs/screenshots/web-scan-dark.png) · [Three-document overview](docs/screenshots/web-overview-light.png) · [Five examples](eval/browser-search.md#пять-сценариев-без-сети)
+[Mobile](docs/screenshots/web-scan-dark-mobile.png) · [Dark mode](docs/screenshots/web-scan-dark.png) · [Three-document overview](docs/screenshots/web-overview-light.png) · [Choosing between sources](eval/browser-search.md#выбор-между-источниками)
 
 ## Run Web
 
@@ -18,9 +18,11 @@ bun run build:browser
 bun run preview:browser
 ```
 
-1. Open [127.0.0.1:6174](http://127.0.0.1:6174/). Select **Открыть пример** (open example). The first citation works while offline resources are downloading.
-2. Wait for **Доступно офлайн** (ready offline), disconnect and reload. Select **Цитата 1** to reopen the highlighted scan.
+1. Open [127.0.0.1:6174](http://127.0.0.1:6174/). Select **Открыть пример** (open example). The chat opens with an answer. Select the citation to see the highlighted scan, then return to the answer.
+2. Select **Офлайн-режим → Скачать** to download the offline package. Wait for **Доступно офлайн** (ready offline), disconnect and reload. Select **Цитата 1** to reopen the highlighted scan.
 3. Select **Вернуться к ответу → Другие примеры** (back to answer → more examples). Check the total on a [receipt](eval/demo/receipt.pdf) or the date in a [contract](eval/demo/rental.pdf). To run OCR from scratch, import the handout via **Добавить PDF**. The built-in example uses a precomputed OCR layer.
+
+Open the [local demo](http://127.0.0.1:6174/?demo=1) or enable **Настройки → Демонстрационный режим** to replay the answer in stages. The browser searches the documents locally. Only the delay and progressive display are simulated. By default, answers appear immediately.
 
 The interface and examples are in Russian. The first visit needs access to the static files. Browsers can evict cached data. Export a backup from **Хранилище** (storage) to move your library. [Web guide in Russian](apps/browser/README.md) · [Static hosting rehearsal](docs/hosting.md)
 
@@ -37,7 +39,7 @@ The interface and examples are in Russian. The first visit needs access to the s
 ### Web evaluation
 
 - **First visit.** At 4 Mbit/s the median of three runs was 1.33 s to the first highlight and 23.34 s to offline readiness. These runs used Chromium on a Mac with a mobile viewport. [Method](eval/browser-speed.md) · [Latest measurements](eval/browser-search.md#пять-сценариев-без-сети)
-- **Search.** On a [held-out set](eval/browser-search.md), the first citation matched 19 of 20 facts. The app declined 5 of 8 unanswerable questions. The other three produced related passages that missed a requested condition.
+- **Search.** The local version passed 212 of 213 [regression cases](eval/browser-search.md), including 11 of 12 cases requiring two distinct answers. These examples informed tuning. Check important details against the source.
 - **OCR.** On ten pages of small-print tables at 160 dpi, 93.3% of reference numbers matched. In a separate iPhone Air memory test, peak web content memory dropped from 404 to 311 MiB. [OCR trade-offs](docs/portfolio.md#мелкие-таблицы) · [Acceptance report](eval/browser-acceptance.md)
 
 ## Context Server

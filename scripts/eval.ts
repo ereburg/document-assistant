@@ -32,7 +32,7 @@ const item = z.discriminatedUnion("answered", [
   z.object({ question: z.string().min(1), answered: z.literal(false) }),
 ]);
 
-const sets = { questions: 27, paraphrases: 44, holdout: 32, scan: 6 };
+const sets = { questions: 27, paraphrases: 44, holdout: 32, scan: 6, club: 12 };
 async function load(name: keyof typeof sets) {
   const cases = (await readFile("eval/" + name + ".jsonl", "utf8"))
     .trim()
@@ -80,7 +80,7 @@ async function generate(question: string, sources: CitationSource[]) {
 }
 async function score(name: keyof typeof sets, scope?: string[]) {
   const questions = await load(name);
-  const expected = { questions: 22, paraphrases: 44, holdout: 24, scan: 4 };
+  const expected = { questions: 22, paraphrases: 44, holdout: 24, scan: 4, club: 6 };
   if (questions.filter((q) => q.answered).length !== expected[name])
     throw Error("Invalid answer count: " + name);
   const db = getPool();
@@ -164,10 +164,11 @@ async function score(name: keyof typeof sets, scope?: string[]) {
       );
     if (check && mode === "hybrid") {
       const floors = {
-        questions: [16, 22, 0.863, 4],
-        paraphrases: [33, 41, 0.829, 0],
-        holdout: [19, 23, 0.861, 0],
-        scan: [4, 4, 1, 0],
+        questions: [19, 22, 0.93, 5],
+        paraphrases: [39, 44, 0.93, 0],
+        holdout: [21, 24, 0.93, 8],
+        scan: [4, 4, 1, 2],
+        club: [6, 6, 1, 6],
       };
       const [top1, top3, mrr, minHeld] = floors[name];
       if (
@@ -208,6 +209,7 @@ async function run() {
     for (const name of ["archive.md", "library.md", "workshop.md"])
       ids.push(await ingest(name, await readFile("eval/holdout/" + name)));
     await score("holdout", ids);
+    await score("club", [await ingest("club.md", await readFile("eval/club.md"))]);
     if (scan) {
       const { chromium } = await import("playwright");
       const { makeScan } = await import("../e2e/scan");

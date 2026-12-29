@@ -32,7 +32,7 @@ cleanup() {
   compose recovery down -v || true
   compose source down -v || true
   docker image rm "$name:local" >/dev/null 2>&1 || true
-  rm -f "$work"/{env,test.yaml,session,answer,sample.md,db.dump,files.tar}
+  rm -f "$work"/{env,test.yaml,session,answer,sample.md,db.dump,files.tar,snapshot}
   if [ -d "$work/backups" ]; then
     for d in "$work"/backups/context-*; do
       test -d "$d" || continue
@@ -87,12 +87,32 @@ compose source exec -T app node --input-type=module < scripts/acceptance-load.mj
 backup(){
   BACKUP_DIR="$work/backups" BACKUP_KEEP=1 bash scripts/backup.sh -p "$name-source" --env-file "$work/env" -f docker-compose.yml -f "$work/test.yaml"
 }
-first=$(backup)
+# Preserve the original container process and keep serving reads during the dump.
+started(){
+ docker inspect --format '{{.State.StartedAt}}' "$(compose source ps -q app)"
+}
+before=$(started)
+backup > "$work/snapshot" &
+job=$!
+curl -fsS -b "$work/session" -F "file=@$work/sample.md;type=text/markdown" "$origin/api/documents" | jq -e '.id' >/dev/null
+while kill -0 "$job" 2>/dev/null; do
+  curl -fsS --max-time 5 "$origin/api/health" | jq -e '.ok' >/dev/null
+  sleep 0.1
+done
+wait "$job"
+first=$(cat "$work/snapshot")
+test "$before" = "$(started)"
+echo "Online backup OK"
 test -s "$first/SHA256SUMS"
+# In-flight operations have no committed original. Restore must drain them.
+compose source exec -T db psql -v ON_ERROR_STOP=1 -U assistant -d assistant -c "
+  insert into documents(user_id,title,mime,size_bytes,status,available_at)
+  select user_id, 'pending-' || s, mime, size_bytes, s, now()+interval '1 hour'
+  from documents cross join unnest(array['uploading','deleting']) as s where id='$id'"
 snapshot=$(backup)
 test ! -e "$first"
 (cd "$snapshot" && shasum -a 256 -c SHA256SUMS)
-compose source up --wait --no-build app
+test "$before" = "$(started)"
 verify source
 verify_scans source
 compose source stop app
@@ -103,8 +123,26 @@ compose recovery exec -T db sh -ec '
   test "$(psql -XAt -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "show transaction_read_only")" = off
 '
 compose recovery exec -T db pg_restore --exit-on-error -U assistant -d assistant < "$snapshot/db.dump"
+test "$(compose recovery exec -T db psql -XAt -U assistant -d assistant -c "
+  select count(distinct status) from documents
+  where status in ('uploading','deleting') and title='pending-' || status")" = 2
+echo "Pending operations restored"
 compose recovery run --rm -T --no-deps app tar -C /app/data/uploads -xf - < "$snapshot/files.tar"
+# Simulate a missing demo vector on the restored DB before starting the new instance.
+compose recovery exec -T db psql -v ON_ERROR_STOP=1 -U assistant -d assistant -c "
+  update documents set available_at=now() where title in ('pending-uploading','pending-deleting');
+  update chunks set embedding=null,embedding_model=null where id=(
+    select c.id from chunks c join documents d on d.id=c.document_id where d.is_demo_corpus limit 1
+  )"
 compose recovery up --wait --no-build app
+curl -fsS --retry 5 --retry-delay 2 "$origin/api/ready" | jq -e '.ok and .demo == "ready"'
 verify recovery
 verify_scans recovery
+for i in {1..15}; do
+  pending=$(compose recovery exec -T db psql -XAt -U assistant -d assistant -c "select count(*) from documents where title in ('pending-uploading','pending-deleting')")
+  if [ "$pending" = 0 ]; then break; fi
+  sleep 1
+done
+test "$pending" = 0
+echo "Pending operations cleaned up"
 echo "Restore OK"

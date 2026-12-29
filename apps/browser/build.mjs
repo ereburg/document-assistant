@@ -58,7 +58,7 @@ for (const lang of ["rus", "eng"]) {
   await copy("@tesseract.js-data/" + lang + "/4.0.0_best_int/" + name, "ocr/" + name);
 }
 await cp(resolve(root, "src/app/icon.svg"), outDir + "/logo.svg");
-for (const name of ["receipt.pdf", "rental.pdf"]) {
+for (const name of ["receipt.pdf", "rental.pdf", "september.pdf", "october.pdf"]) {
   await cp(resolve(root, "eval/demo", name), outDir + "/" + name);
 }
 await writeFile(outDir + "/example.pdf", pdf);

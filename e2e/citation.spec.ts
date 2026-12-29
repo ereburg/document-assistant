@@ -45,13 +45,21 @@ test("a failed save leaves the answer readable and offers recovery", async ({ pa
           { type: "text-start", id: "a" },
           { type: "text-delta", id: "a", delta: "Сохраните этот ответ" },
           { type: "text-end", id: "a" },
-          { type: "error", errorText: "Не удалось сохранить диалог. Скопируйте ответ перед обновлением." },
+          {
+            type: "error",
+            errorText: JSON.stringify({
+              error: { code: "chat_save_failed", message: "Сохранение прервано. Скопируйте ответ." },
+            }),
+          },
         ]
           .map((c) => "data: " + JSON.stringify(c) + "\n\n")
           .join("") + "data: [DONE]\n\n",
     }),
   );
   await page.getByRole("button", { name: "Где получить результаты анализов?" }).click();
+  await expect(
+    page.getByText("Сохранение прервано. Скопируйте ответ.", { exact: false }).first(),
+  ).toBeVisible();
   await expect(page.getByText("Ответ не сохранён", { exact: true })).toBeVisible();
   await expect(page.getByText("Сохраните этот ответ", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Восстановить сохранённый диалог" })).toBeVisible();

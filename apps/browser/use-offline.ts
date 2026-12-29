@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 export const ready = "Готово к работе без сети";
+export const idle = "Подготовить офлайн-режим";
 export const loading = "Загрузка ресурсов…";
 const failed = "Не удалось сохранить ресурсы";
 export const noSpace = "Недостаточно места для офлайн-режима";
@@ -33,8 +34,12 @@ function verify(controller: ServiceWorker, repair: boolean, report: (progress: T
   );
 }
 
-export function useOffline() {
-  const [status, setStatus] = useState("serviceWorker" in navigator ? loading : unavailable);
+export function useOffline(onReady: () => void) {
+  const notifyReady = useEffectEvent(onReady);
+  const [status, setStatus] = useState(() => {
+    if (!("serviceWorker" in navigator)) return unavailable;
+    return navigator.serviceWorker.controller ? loading : idle;
+  });
   const [transfer, setTransfer] = useState<Transfer>();
   const [installation, setInstallation] = useState<Transfer>();
   const [missing, setMissing] = useState<string[]>([]);
@@ -70,6 +75,7 @@ export function useOffline() {
         setVersion(result.version);
         setResourceBytes(result.bytes ?? 0);
         setStatus(result.ok ? ready : result.quota ? noSpace : incomplete);
+        if (result.ok) notifyReady();
       } catch {
         if (!signal.aborted) setStatus(incomplete);
       } finally {
@@ -136,12 +142,13 @@ export function useOffline() {
       { signal },
     );
     if (sw.controller) void check(attempt > 0);
-    void connect();
+    // Installing the worker downloads the PDF engine and both language packs.
+    if (sw.controller || attempt > 0) void connect();
     window.addEventListener(
       "online",
       () => {
         if (sw.controller) void check(true);
-        else void connect();
+        else if (attempt > 0) void connect();
       },
       { signal },
     );

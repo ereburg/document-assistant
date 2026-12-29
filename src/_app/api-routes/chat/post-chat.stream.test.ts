@@ -114,12 +114,43 @@ describe("chat stream start", () => {
     );
     try {
       const text = await ask("save-error");
+      expect(text).toContain("chat_save_failed");
       expect(text).toContain("Не удалось сохранить диалог");
       expect(text.indexOf("Не удалось сохранить")).toBeLessThan(text.indexOf("[DONE]"));
       expect(text).not.toContain("test_save_failure");
     } finally {
       await db.execute(sql`alter table chats drop constraint test_save_failure`);
     }
+  }, 15000);
+
+  it("asks for the full question when the previous citation is outside the selection", async () => {
+    const cookie = await visitorCookie();
+    const id = "changed-selection";
+    expect(await ask(id, cookie)).toContain("20:00");
+    const [reply] = await getDb()
+      .select({ clientId: messages.clientId, id: messages.id })
+      .from(chats)
+      .innerJoin(messages, eq(messages.chatId, chats.id))
+      .where(eq(chats.externalId, id))
+      .orderBy(sql`${messages.position} desc`)
+      .limit(1);
+    const response = await postChat(
+      new Request("http://local/api/chat", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          id,
+          provider: "demo",
+          previousId: reply.clientId ?? reply.id,
+          turn: { type: "question", id: "follow", text: "Поясни", documentIds: [crypto.randomUUID()] },
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const stream = await response.text();
+    expect(stream).toContain("Задайте вопрос целиком");
+    expect(stream).not.toContain("20:00");
+    expect(stream).not.toContain("chat_save_failed");
   }, 15000);
 
   it("reports a competing tab without overwriting the first committed turn", async () => {

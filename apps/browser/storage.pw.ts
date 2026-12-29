@@ -1,3 +1,4 @@
+import { startDownload } from "./download-test";
 import { test, expect, type Page } from "@playwright/test";
 const database = "context-browser-poc";
 async function seed(page: Page, legacy: boolean) {
@@ -47,7 +48,7 @@ for (const legacy of [true, false]) {
   test(legacy ? "Перенос одиночного PDF" : "Перенос библиотеки, истории и ссылок из v1", async ({ page }) => {
     await seed(page, legacy);
     await expect(page.getByLabel("Вопрос по PDF")).toBeVisible();
-    if (!legacy) await expect(page.locator(".quote")).toContainText("20:00");
+    if (!legacy) await expect(page.locator(".answer")).toContainText("20:00");
     const result = await page.evaluate(async (name) => {
       const db = await new Promise<IDBDatabase>((resolve) => {
         const r = indexedDB.open(name);
@@ -94,10 +95,11 @@ test("Офлайн-копия возвращает диалоги, выбран�
 }) => {
   const btn = controls(page);
   await page.goto("/");
+  await startDownload(page);
   await expect(btn("Доступно офлайн")).toBeVisible();
   await context.setOffline(true);
   await btn("Открыть пример").click();
-  await btn("Вернуться к ответу").click();
+  await expect(page.locator(".answer")).toContainText("214");
   await btn("Сменить тему").click();
   await btn("Новый диалог").click();
   await page.getByLabel("Область поиска").selectOption("tarify");
@@ -123,7 +125,7 @@ test("Офлайн-копия возвращает диалоги, выбран�
   await picker.setInputFiles(archive);
   await btn("Заменить").click();
   await expect(page.locator(".web")).toHaveClass(/dark/);
-  await expect(page.locator(".quote")).toContainText("214");
+  await expect(page.locator(".answer")).toContainText("214");
   await page.reload();
   await page.locator(".quote").click();
   await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" })).toBeInViewport();
@@ -136,7 +138,7 @@ test("Офлайн-копия возвращает диалоги, выбран�
   });
   await expect(page.getByRole("alert")).toContainText("Копия повреждена");
   await page.reload();
-  await expect(page.locator(".quote")).toContainText("214");
+  await expect(page.locator(".answer")).toContainText("214");
 });
 test("Без IndexedDB приложение работает в памяти и разрешает скачать копию", async ({ page }) => {
   await page.addInitScript(() => {
@@ -151,7 +153,7 @@ test("Без IndexedDB приложение работает в памяти и 
   await expect(page.getByText(/Временный режим/)).toBeVisible();
   await btn("Скрыть ошибку").click();
   await btn("Открыть пример").click();
-  await btn("Вернуться к ответу").click();
+  await expect(page.locator(".answer")).toContainText("214");
   await btn("Хранилище").click();
   const download = page.waitForEvent("download", { timeout: 5000 });
   await btn("Скачать копию").click();
@@ -163,7 +165,7 @@ test("Старая вкладка не может вернуть удалённ�
   const btn = controls(page);
   await page.goto("/");
   await btn("Открыть пример").click();
-  await btn("Вернуться к ответу").click();
+  await expect(page.locator(".answer")).toContainText("214");
   const other = await context.newPage();
   await other.goto("/");
   await expect(other.locator(".quote")).toBeVisible();
@@ -228,7 +230,7 @@ test("На телефоне предупреждаем о малом остат�
     navigator.storage.estimate = async () => ({ quota: 32 * 1024 * 1024, usage: 31 * 1024 * 1024 });
   });
   await page.goto("/");
-  await controls(page)("История").click();
+  await controls(page)("Меню").click();
   await controls(page)("Хранилище").click();
   await expect(page.getByText(/Мало места/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "На этом устройстве" })).toBeInViewport();
@@ -285,4 +287,129 @@ test("обновление v2 сохраняет каталог и оригин�
   await expect(page.locator(".answer")).toContainText("среду");
   await page.reload();
   await expect(page.locator(".answer")).toContainText("среду");
+});
+
+test("старый смешанный обзор · одинаковые имена, переходы и сброс примеров", async ({ page }) => {
+  const btn = controls(page);
+  await page.goto("/");
+  await btn("Открыть пример").click();
+  await expect(page.locator(".answer")).toContainText("214");
+  await page.goto("/resources.json");
+  // Recreate a pre-separation overview with the same filename and quote in both spaces.
+  await page.evaluate(async (database) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(database);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction([...db.objectStoreNames], "readwrite");
+    const settings = tx.objectStore("settings");
+    const request = settings.get("catalog");
+    request.onsuccess = () => {
+      const catalog = request.result;
+      catalog.documents.unshift("personal-copy");
+      settings.put(catalog, "catalog");
+      tx.objectStore("documents").put({ id: "personal-copy" }, "personal-copy");
+      for (const key of ["files", "pages", "chunks", "layers"]) {
+        const store = tx.objectStore(key);
+        const original = store.get("scan");
+        original.onsuccess = () => store.put(original.result, "personal-copy");
+      }
+      const store = tx.objectStore("chats");
+      const chat = store.get(catalog.chats[0]);
+      chat.onsuccess = () => {
+        const item = chat.result;
+        delete item.space;
+        item.turns[0].additionalSources = [{ ...item.turns[0].source, id: "personal-copy" }];
+        store.put(item, item.id);
+      };
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, database);
+  await page.goto("/");
+  await expect(page.locator(".quote strong")).toHaveText([
+    "Пример · Памятка пациента.pdf",
+    "Памятка пациента.pdf",
+  ]);
+  await btn("Цитата 1").click();
+  await expect(page.locator(".ocr-layer mark").first()).toBeInViewport();
+  await expect(page.locator(".filename")).toContainText("Пример");
+  await btn("Вернуться к ответу").click();
+  await btn("Примеры").click();
+  await expect(page.locator(".history button")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Документы/ }).click();
+  await btn("Сбросить примеры").click();
+  await btn("Сбросить").click();
+  await expect(page.locator(".legacy-note")).toContainText("остались только совпадения");
+  await expect(page.locator(".quote strong")).toHaveText(["Памятка пациента.pdf"]);
+  await btn("Цитата 1").click();
+  await expect(page.locator(".filename")).not.toContainText("Пример");
+  await btn("Распознанный текст").click();
+  await expect(page.locator(".transcript mark")).toContainText("214");
+  await btn("Вернуться к ответу").click();
+  await page.reload();
+  await expect(page.locator("select option")).toHaveCount(2);
+  await expect(page.locator(".quote strong")).toHaveCount(1);
+});
+
+test("после сброса примеров и отказа по размеру три своих PDF доступны в копии и новой вкладке офлайн", async ({
+  page,
+  context,
+}) => {
+  const btn = controls(page);
+  await page.goto("/");
+  await startDownload(page);
+  await expect(btn("Доступно офлайн")).toBeVisible();
+  await context.setOffline(true);
+  await btn("Открыть пример").click();
+  await expect(page.locator(".answer")).toContainText("214");
+  const input = page.getByLabel("PDF · до");
+  const filenames = ["receipt.pdf", "rental.pdf", "results.pdf"];
+  for (const name of filenames) {
+    await input.setInputFiles("eval/demo/" + name);
+    await expect(page.getByRole("combobox").locator("option:checked")).toHaveText(name);
+  }
+  await page.getByLabel("Вопрос по PDF").fill("Где получить результаты анализов?");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".quote strong")).toHaveText("results.pdf");
+  await btn("Примеры").click();
+  await page.getByRole("button", { name: /^Документы/ }).click();
+  await btn("Сбросить примеры").click();
+  await btn("Сбросить").click();
+  await expect(page.locator(".answer")).toContainText("214");
+  await input.setInputFiles({
+    name: "Лишний.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(15 * 1024 * 1024 + 1),
+  });
+  await expect(page.getByRole("alert")).toContainText("15 МБ");
+  await btn("Хранилище").click();
+  const download = page.waitForEvent("download");
+  await btn("Скачать копию").click();
+  const archive = await (await download).path();
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto("/");
+  const click = (name: string) => controls(reopened)(name).click();
+  const verify = async () => {
+    await expect(reopened.getByRole("combobox").locator("option")).toHaveText([
+      "Все документы",
+      ...filenames.slice().reverse(),
+    ]);
+    await expect(reopened.locator(".quote strong")).toHaveText("results.pdf");
+    await click("Цитата 1");
+    await expect(reopened.locator(".ocr-layer mark").filter({ hasText: "214" })).toBeVisible();
+    await click("Распознанный текст");
+    await expect(reopened.locator(".transcript mark")).toContainText("214");
+    await click("Вернуться к ответу");
+  };
+  await verify();
+  await click("Хранилище");
+  await reopened.getByLabel("Резервная копия").setInputFiles(archive);
+  await click("Заменить");
+  await verify();
 });

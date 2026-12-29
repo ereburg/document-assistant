@@ -1,3 +1,4 @@
+import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 import { makeScan } from "../../e2e/scan";
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
@@ -22,6 +23,7 @@ test("отмена, повтор и два скана с текстовой ну
   const session = await context.newCDPSession(page);
   const heap = async () => Math.round((await session.send("Runtime.getHeapUsage")).usedSize / 1048576);
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.evaluate(() => Object.defineProperty(navigator, "deviceMemory", { value: 2 }));
@@ -87,6 +89,7 @@ test("мобильный профиль · верхняя граница оче�
   await page.evaluate(() => document.body.append(document.querySelector("section")!.cloneNode(true)));
   const eleven = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   const input = page.getByLabel("PDF · до");
@@ -158,6 +161,7 @@ test("мелкая таблица · сумма и название остают
   });
   const buffer = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.getByLabel("PDF · до").setInputFiles({ name: "table.pdf", mimeType: "application/pdf", buffer });
@@ -179,6 +183,7 @@ test("мелкая таблица · сумма и название остают
 test("ошибка выделения памяти для скана позволяет повторить обработку офлайн", async ({ page, context }) => {
   const buffer = await makeScan(page);
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.evaluate(() => {
@@ -227,6 +232,7 @@ test("похожие сканы с разными номерами и повто
   });
   const buffer = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   await page.goto("/");
+  await startDownload(page);
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.evaluate(() => {

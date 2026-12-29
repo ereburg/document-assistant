@@ -1,3 +1,4 @@
+import { references } from "./spaces";
 import { demoIds } from "./scenarios";
 import { maxBytes, maxPages } from "./processing";
 import { z } from "zod";
@@ -14,13 +15,19 @@ const integer = z.number().int().nonnegative();
 const hit = z.object({ quote: z.string().min(1), page: integer.positive(), score: integer.positive() });
 const citation = z.object({ id, hit });
 const turn = z.object({
+  examplesRemoved: z.boolean().optional(),
   question: z.string().min(1),
   source: citation.optional(),
+  choices: z.array(citation).min(2).optional(),
+  searchedIn: id.optional(),
   additionalSources: z.array(citation).max(2).optional(),
 });
+const space = z.enum(["personal", "examples"]).optional();
 const metadata = z.object({
-  preferences: z.object({ active: z.string(), dark: z.boolean(), collapsed: z.boolean() }),
-  chats: z.array(z.object({ id, scope: id.optional(), updated: integer, turns: z.array(turn).min(1) })),
+  preferences: z.object({ space, active: z.string(), dark: z.boolean(), collapsed: z.boolean() }),
+  chats: z.array(
+    z.object({ id, space, scope: id.optional(), updated: integer, turns: z.array(turn).min(1) }),
+  ),
   documents: z.array(
     z.object({
       id,
@@ -67,13 +74,27 @@ function validate(value: unknown) {
     }
   }
   for (const chat of chats) {
+    if (chat.space && [...references(chat)].some((group) => group !== chat.space)) invalid();
     if (chat.scope && !byId.has(chat.scope)) invalid();
-    for (const { source, additionalSources } of chat.turns) {
-      if (additionalSources?.length && !source) invalid();
-      for (const source of additionalSources ?? [])
-        if (!byId.get(source.id)?.pages[source.hit.page - 1]?.text.includes(source.hit.quote)) invalid();
-      if (source && !byId.get(source.id)?.pages[source.hit.page - 1]?.text.includes(source.hit.quote))
+    for (const { source, additionalSources, choices, searchedIn } of chat.turns) {
+      if (searchedIn && !byId.has(searchedIn)) invalid();
+      if (additionalSources?.length && (!source || choices)) invalid();
+      if (
+        choices &&
+        source &&
+        !choices.some(
+          (c) => c.id === source.id && c.hit.page === source.hit.page && c.hit.quote === source.hit.quote,
+        )
+      )
         invalid();
+      for (const ref of [source, ...(additionalSources ?? []), ...(choices ?? [])]) {
+        if (!ref) continue;
+        if (
+          (searchedIn && ref.id !== searchedIn) ||
+          !byId.get(ref.id)?.pages[ref.hit.page - 1]?.text.includes(ref.hit.quote)
+        )
+          invalid();
+      }
     }
   }
   return checked.data;

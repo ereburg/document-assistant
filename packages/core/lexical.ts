@@ -80,3 +80,21 @@ export function splitSentences(content: string) {
       )
   );
 }
+
+// A reporting interval is part of the fact. Check it on each candidate,
+// including the final sentence selected from a longer server chunk.
+export function reportingPeriod(question: string) {
+  const period = question
+    .match(/(?:^|\s)за\s+(квартал|год|месяц|неделю)(?=$|[\s?!.,;:])/i)?.[1]
+    ?.toLowerCase();
+  switch (period) {
+    case "квартал":
+      return /(?:^|[^а-я])(?:квартал|ежеквартал)|\bq[1-4]\b/i;
+    case "год":
+      return /(?:^|[^а-я])(?:год(?:а|у|ом|ов[а-я]*)?|ежегод[а-я]*)(?![а-я])/i;
+    case "месяц":
+      return /месяц|месячн/i;
+    case "неделю":
+      return /недел/i;
+  }
+}

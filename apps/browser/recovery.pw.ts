@@ -1,3 +1,4 @@
+import { startDownload } from "./download-test";
 import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
@@ -101,8 +102,8 @@ test("обрыв установки, повтор и восстановлени�
   try {
     app.state.broken = true;
     await page.goto(app.url);
-    await expect(button(page, "Нет кеша")).toHaveAttribute("title", "Не удалось сохранить ресурсы");
-    await button(page, "Нет кеша").click();
+    await startDownload(page);
+    await expect(page.getByRole("dialog")).toContainText("Не удалось сохранить ресурсы");
     expect(await versions(page)).toEqual([]);
     app.state.broken = false;
     await button(page, "Повторить загрузку").click();
@@ -141,9 +142,10 @@ test("неудачное обновление сохраняет старый к
   const app = await fixture();
   try {
     await page.goto(app.url);
+    await startDownload(page);
     await expect(button(page, ready)).toBeVisible();
     await button(page, "Открыть пример").click();
-    await button(page, "Вернуться к ответу").click();
+    await expect(page.locator(".answer")).toContainText("214");
     const old = await versions(page);
     await page.evaluate(async () => {
       await caches.open("other-app");
@@ -192,9 +194,10 @@ test("неудачное обновление сохраняет старый к
 });
 test("после очистки кеша приложение восстанавливает оболочку и библиотеку", async ({ page, context }) => {
   await page.goto("/");
+  await startDownload(page);
   await expect(button(page, ready)).toBeVisible();
   await button(page, "Открыть пример").click();
-  await button(page, "Вернуться к ответу").click();
+  await expect(page.locator(".answer")).toContainText("214");
   const [name] = await versions(page);
   await page.evaluate((key) => caches.delete(key), name);
   await page.reload();
@@ -213,7 +216,13 @@ test("первый запуск показывает объём, время и �
   app.state.pause = gate.promise;
   try {
     await page.goto(app.url);
-    const notice = page.getByRole("region", { name: "Подготовка к работе без сети" });
+    await button(page, "Офлайн-режим").click();
+    await expect(page.getByRole("dialog")).toContainText("16 МБ");
+    await button(page, "Позже").click();
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(() => versions(page)).toEqual([]);
+    await startDownload(page);
+    const notice = page.getByRole("dialog", { name: "Подготовка к работе без сети" });
     const progress = notice.getByRole("progressbar");
     await expect(notice).toContainText("распознавания сканов");
     await expect(notice).toContainText(/МБ из \d+.*МБ/);
@@ -237,7 +246,13 @@ test("первый запуск показывает объём, время и �
       await page.setViewportSize({ width, height });
       for (const theme of ["light", "dark"]) {
         await expect(progress).toBeInViewport();
-        await expect(button(page, "Открыть пример")).toBeInViewport();
+        await expect
+          .poll(async () => {
+            const box = await notice.boundingBox();
+            return box && Math.round(box.y + box.height / (width <= 900 ? 1 : 2));
+          })
+          .toEqual(width <= 900 ? height : height / 2);
+        expect(await notice.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
         expect(await page.locator("main section").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
           true,
         );
@@ -245,7 +260,9 @@ test("первый запуск показывает объём, время и �
           path: ".cache/screens/" + width + "download-" + theme + ".png",
           animations: "disabled",
         });
+        await button(page, "Свернуть уведомление").click();
         await button(page, "Сменить тему").click();
+        await page.locator(".status").click();
       }
     }
     await button(page, "Свернуть уведомление").click();
@@ -270,8 +287,12 @@ test("цитата открывается до PDF.js и OCR, кеш содер�
   try {
     await page.goto(app.url);
     await button(page, "Открыть пример").click();
+    await button(page, "Цитата 1").click();
     await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" })).toBeInViewport();
     await expect(page.locator(".paper img")).toBeVisible();
+    expect(app.state.requests.some((path) => path === "sw.js" || path.startsWith("ocr/"))).toBe(false);
+    await button(page, "Вернуться к ответу").click();
+    await startDownload(page);
     await expect.poll(() => app.state.requests).toContain("pdf/build/pdf.worker.min.mjs");
     expect(app.state.requests.some((path) => path.startsWith("ocr/"))).toBe(false);
     expect(
@@ -309,6 +330,7 @@ test("цитата открывается до PDF.js и OCR, кеш содер�
         }, path),
       ).toBe(expected);
     }
+    await button(page, "Цитата 1").click();
     await button(page, "Предыдущая страница").click();
     await expect(page.locator(".pdf-text:not(.ocr-layer)")).toBeVisible();
   } finally {
@@ -322,9 +344,12 @@ test("нехватка места в кеше не блокирует приме
   try {
     app.state.quota = true;
     await page.goto(app.url);
-    await expect(button(page, "Нет кеша")).toHaveAttribute("title", "Недостаточно места для офлайн-режима");
+    await startDownload(page);
+    await expect(page.getByRole("dialog")).toContainText("Недостаточно места для офлайн-режима");
+    await button(page, "Закрыть").click();
     expect(await versions(page)).toEqual([]);
     await button(page, "Открыть пример").click();
+    await button(page, "Цитата 1").click();
     await expect(page.locator(".ocr-layer mark").first()).toBeVisible();
     await button(page, "Вернуться к ответу").click();
     app.state.quota = false;

@@ -152,3 +152,9 @@
     font-size: 14px;
   }
 }
+
+.catalog .web .author .logo {
+  width: 24px;
+  height: 24px;
+  background: url("../src/app/icon.svg") center/contain no-repeat;
+}

@@ -163,8 +163,12 @@ async function rehearse(context, site) {
   const next = alternate(original);
   let page = await context.newPage();
   const scan = await makeScan(page);
-  const ready = async () => {
+  const ready = async (install = false) => {
     await page.goto(site.url);
+    if (install) {
+      await page.getByRole("button", { name: "Офлайн-режим", exact: true }).click();
+      await page.getByRole("button", { name: /^Скачать ·/ }).click();
+    }
     await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible({ timeout: 30000 });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     const revision = site.files
@@ -175,7 +179,7 @@ async function rehearse(context, site) {
       .poll(() => page.evaluate(() => caches.keys()))
       .toEqual(["context-poc:" + site.url + ":" + revision]);
   };
-  await ready();
+  await ready(true);
   await context.setOffline(true);
   await page.reload();
   await page
@@ -188,7 +192,7 @@ async function rehearse(context, site) {
     await page.getByLabel("Вопрос по PDF").fill("До скольки открыта запись?");
     await page.getByRole("button", { name: "Найти ответ" }).click();
     await page
-      .getByRole("button", { name: /offline.pdf стр. 2/ })
+      .getByRole("button", { name: /offline.pdf Страница 2 из/ })
       .last()
       .click();
     await expect(page.locator(".ocr-layer mark").filter({ hasText: "20:00" })).toBeInViewport({
@@ -249,6 +253,8 @@ try {
     "example.pdf",
     "rental.pdf",
     "receipt.pdf",
+    "september.pdf",
+    "october.pdf",
     ...[...web.files.keys()]
       .filter((k) => k.endsWith(".gz") || k.endsWith(".wasm") || k.startsWith("/assets/"))
       .map((k) => k.slice(1)),

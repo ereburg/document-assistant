@@ -75,8 +75,8 @@ export function DataTools({ data, preferences, temporary, run, restore }: Props)
       <hr />
       <h3>Резервная копия</h3>
       <p>
-        Файл .context содержит оригиналы, распознанный текст, диалоги и настройки. Копия не зашифрована.
-        Храните её в безопасном месте.
+        Файл .context включает свои PDF и примеры, распознанный текст, диалоги обоих разделов и настройки.
+        Копия не зашифрована. Храните её в безопасном месте.
       </p>
       <div className="backup-actions">
         <Button
@@ -109,8 +109,8 @@ export function DataTools({ data, preferences, temporary, run, restore }: Props)
         <Modal name="Восстановление" close={() => set(undefined)}>
           <h3>Заменить библиотеку?</h3>
           <p>
-            В копии документов — {copy.data.documents.length}, диалогов — {copy.data.chats.length}. Текущие
-            файлы, история и настройки будут заменены.{" "}
+            В копии документов — {copy.data.documents.length}, диалогов — {copy.data.chats.length}. Файлы и
+            диалоги обоих разделов, а также настройки будут заменены.{" "}
             {temporary ? "Копия откроется только в этой вкладке." : ""}
           </p>
           <div className="row">
