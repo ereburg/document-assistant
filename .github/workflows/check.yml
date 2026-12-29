@@ -37,6 +37,11 @@ jobs:
       - run: bun run format:check
       - run: bun run lint
       - run: bun run typecheck
+      - name: Verify the migration journal and schema snapshots
+        run: |
+          node_modules/.bin/drizzle-kit check
+          bun run db:generate
+          test -z "$(git status --porcelain -- drizzle)"
       - run: bun run test
       - run: bun run build
         env:

@@ -178,6 +178,20 @@ it("restricts multi-document queries and restores citations after competing turn
   const hits = await retrieveForChat([userMessage("m", "А что там есть?")], "demo", ids);
   expect(hits.sources.length).toBe(2);
   expect(hits.sources.every((s) => ids.includes(s.documentId))).toBe(true);
+  for (const question of ["Что там?", "Объясните простыми словами, пожалуйста"]) {
+    const second = hits.sources[1];
+    const followUp = await retrieveForChat(
+      [
+        userMessage("before", "Где забрать результаты?"),
+        { id: "reply", role: "assistant", parts: [{ type: "data-citations", data: hits.sources }] },
+        userMessage("after", question),
+      ],
+      "demo",
+      second.documentId,
+    );
+    expect(followUp.mode).toBe("context");
+    expect(followUp.sources).toEqual([{ ...second, n: 1 }]);
+  }
   const { loadChat, persistChat } = await import("./persist");
   const externalId = crypto.randomUUID();
   const input = {
@@ -197,4 +211,71 @@ it("restricts multi-document queries and restores citations after competing turn
   const stored = await loadChat("demo", externalId);
   expect(stored?.messages.map((m) => m.id)).toEqual(["q", "a"]);
   expect(stored?.messages[1].parts.at(-1)).toMatchObject({ type: "data-citations", data: [hits.sources[0]] });
+});
+
+it("does not substitute an identically named report when a clarification loses its source", async () => {
+  const db = getDb();
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const owner = "reports-reader";
+  await db
+    .insert(user)
+    .values({ id: owner, name: "Reader", email: "reports@example.test", emailVerified: true });
+  try {
+    for (const [i, content] of [
+      "Выручка за квартал составила 17 431 рубль.",
+      "Выручка за год составила 8 841 рубль.",
+    ].entries()) {
+      await db.insert(documents).values({
+        id: ids[i],
+        userId: owner,
+        title: "Отчёт.pdf",
+        mime: "application/pdf",
+        sizeBytes: 100,
+        status: "ready",
+      });
+      await db.insert(chunks).values({
+        documentId: ids[i],
+        userId: owner,
+        idx: 0,
+        content,
+        tokenCount: 10,
+        embedding: localEmbedding(content),
+        embeddingModel: "local-hash",
+      });
+    }
+    const question = userMessage("reports", "Какая выручка за квартал?");
+    const first = await retrieveForChat([question], owner, [ids[0]]);
+    expect(first.sources.map((s) => s.documentId)).toEqual([ids[0]]);
+    expect(first.sources[0].content).toContain("17 431");
+    const messages: UIMessage[] = [
+      userMessage("general", "Какая выручка?"),
+      { role: "assistant", id: "a", parts: [{ type: "data-citations", data: first.sources }] },
+      userMessage("more", "Поясни"),
+    ];
+    const same = await retrieveForChat(messages, owner, [ids[0]]);
+    expect(same.sources.map((s) => s.chunkId)).toEqual([first.sources[0].chunkId]);
+    const switched = await retrieveForChat(messages, owner, [ids[1]]);
+    expect(switched.sources).toEqual([]);
+    const repeated = await retrieveForChat(
+      [question, messages[1], userMessage("again", "Какая выручка за квартал?")],
+      owner,
+      [ids[1]],
+    );
+    expect(repeated.sources).toEqual([]);
+    const noCitation: UIMessage = {
+      role: "assistant",
+      id: "missing",
+      parts: [{ type: "text", text: "в документах этого нет" }],
+    };
+    expect(
+      (await retrieveForChat([...messages, noCitation, userMessage("again", "Поясни")], owner, ids)).sources,
+    ).toEqual([]);
+    const year = await retrieveForChat([userMessage("year", "Какая выручка за год?")], owner, [ids[1]]);
+    expect(year.sources.map((s) => s.documentId)).toEqual([ids[1]]);
+    expect(year.sources[0].content).toContain("8 841");
+    const overview = await retrieveForChat([userMessage("list", "Обзор документов")], owner, [ids[1]]);
+    expect(overview.sources.map((s) => s.documentId)).toEqual([ids[1]]);
+  } finally {
+    await db.delete(user).where(eq(user.id, owner));
+  }
 });

@@ -1,12 +1,7 @@
 // Local TLS only. Keep the ephemeral certificate and key in memory.
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:https";
-import { mkdir } from "node:fs/promises";
 import { request } from "node:http";
-if (process.platform === "darwin") {
-  for (const root of ["Application Support", "Caches"])
-    await mkdir(".cache/smoke-home/Library/" + root + "/Firefox/Profiles", { recursive: true });
-}
 const pem = execFileSync(
   "openssl",
   [

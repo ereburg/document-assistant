@@ -1,3 +1,4 @@
+import { saveFailure } from "@/entities/chat-message";
 import { demoPolicy } from "@/server/config/demo-mode";
 import { createHash } from "node:crypto";
 import {
@@ -176,6 +177,7 @@ export const POST = withApiUser(async (request, user) => {
   let completed = false;
   let sources: RetrievalResult["sources"] = [];
   let retrievalMs = 0;
+  let retrievalMode: RetrievalResult["mode"];
   let modelForLog: Awaited<ReturnType<typeof resolveChatModel>> | null = null;
   const started = Date.now();
   const messages = payload.messages as ChatUIMessage[];
@@ -195,6 +197,7 @@ export const POST = withApiUser(async (request, user) => {
         const found = await retrieveForChat(payload.messages as UIMessage[], userId, documentId, requestId);
         sources = found.sources;
         retrievalMs = found.latencyMs;
+        retrievalMode = found.mode;
         try {
           if (!found.accounted)
             await recordUsage({
@@ -227,7 +230,7 @@ export const POST = withApiUser(async (request, user) => {
           chunks: sources.length,
           chunkIds: sources.map((source) => source.chunkId),
           retrievalMs,
-          mode: "hybrid",
+          mode: retrievalMode,
         },
         "chat retrieval",
       );
@@ -245,7 +248,11 @@ export const POST = withApiUser(async (request, user) => {
         };
         writer.write({ type: "start", messageMetadata: metadata });
         writer.write({ type: "text-start", id: "answer" });
-        writer.write({ type: "text-delta", id: "answer", delta: NO_ANSWER });
+        const delta =
+          retrievalMode === "context" && !sources.length
+            ? "Не нашёл предыдущую цитату в выбранных документах. Задайте вопрос целиком или выберите исходный документ."
+            : NO_ANSWER;
+        writer.write({ type: "text-delta", id: "answer", delta });
         writer.write({ type: "text-end", id: "answer" });
         writer.write({ type: "finish", messageMetadata: metadata });
         return;
@@ -404,7 +411,7 @@ export const POST = withApiUser(async (request, user) => {
         if (saveFailed)
           controller.enqueue({
             type: "error",
-            errorText: "Не удалось сохранить диалог. Скопируйте ответ перед обновлением.",
+            errorText: saveFailure("Не удалось сохранить диалог. Скопируйте ответ перед обновлением."),
           });
       },
     }),

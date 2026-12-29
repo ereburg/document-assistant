@@ -86,6 +86,7 @@ async function run() {
       .waitForFunction(() => document.querySelector(".status")?.textContent.includes("Доступно офлайн"))
       .then(clock);
     await page.getByRole("button", { name: "Открыть пример", exact: true }).click();
+    await page.getByRole("button", { name: "Цитата 1" }).click();
     const citation = () =>
       page.waitForFunction(() =>
         [...document.querySelectorAll(".ocr-layer mark")].some(
@@ -94,6 +95,9 @@ async function run() {
       );
     await citation();
     const exampleMs = clock();
+    await page.getByRole("button", { name: "Вернуться к ответу" }).click();
+    await page.getByRole("button", { name: "Офлайн-режим", exact: true }).click();
+    await page.getByRole("button", { name: /^Скачать ·/ }).click();
     const offlineMs = await ready;
     const coldBytes = transferred;
     const counts = {};

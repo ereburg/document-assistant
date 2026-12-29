@@ -2,14 +2,26 @@ import { examples, questionFor, type DocumentItem, type Library, type Chat } fro
 import { ingest } from "./pdf";
 import { scenarios, type Scenario } from "./scenarios";
 
-async function samplePdf(id: "receipt" | "rental"): Promise<DocumentItem> {
+const samples = {
+  receipt: "Квитанция.pdf",
+  rental: "Договор аренды.pdf",
+  september: "Квитанция за сентябрь.pdf",
+  october: "Квитанция за октябрь.pdf",
+};
+async function samplePdf(id: keyof typeof samples): Promise<DocumentItem> {
   const response = await fetch("./" + id + ".pdf");
   if (!response.ok) throw Error("Пример недоступен. Проверьте офлайн-ресурсы.");
-  const name = id === "receipt" ? "Квитанция.pdf" : "Договор аренды.pdf";
+  const name = samples[id];
   const file = new File([await response.blob()], name, { type: "application/pdf" });
   // Use the ordinary PDF reader. No answers or pre-selected coordinates are stored.
   const doc = await ingest(file, () => {}, new AbortController().signal);
-  return { ...doc, id, prompt: scenarios.find((s) => s.id === id)!.question };
+  const prompt =
+    id === "september"
+      ? "Сколько к оплате за сентябрь?"
+      : id === "october"
+        ? "Сколько к оплате за октябрь?"
+        : scenarios.find((s) => s.id === id)!.question;
+  return { ...doc, id, prompt };
 }
 
 export async function demonstration(data: Library, scenario: Scenario) {
@@ -19,12 +31,14 @@ export async function demonstration(data: Library, scenario: Scenario) {
   if ((id === "scan" || id === "overview") && !find("scan")) {
     for (const sample of await examples()) if (!find(sample.id)) documents.push(sample);
   }
-  // Request the two additional files only on demand. A personal document
+  // Request additional files only on demand. A personal document
   // with similar wording must never appear in a synthetic example.
   const keys =
-    id === "overview"
-      ? (["receipt", "rental", "scan"] as const)
-      : ([id === "missing" ? "rental" : id] as const);
+    id === "compare"
+      ? (["september", "october"] as const)
+      : id === "overview"
+        ? (["receipt", "rental", "scan"] as const)
+        : ([id === "missing" ? "rental" : id] as const);
   const selected: DocumentItem[] = [];
   for (const key of keys) {
     let doc = find(key);
@@ -38,6 +52,7 @@ export async function demonstration(data: Library, scenario: Scenario) {
   const scope = selected.length === 1 ? selected[0].id : undefined;
   const turn = questionFor(selected, question, scope);
   const chat: Chat = {
+    space: "examples",
     id: crypto.randomUUID(),
     scope,
     updated: Date.now(),

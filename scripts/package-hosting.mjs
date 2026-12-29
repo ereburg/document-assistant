@@ -9,10 +9,12 @@ rmSync(root, { force: true, recursive: true });
 for (const name of ["web", "storybook"]) {
   const source = name === "web" ? ".cache/browser" : ".cache/storybook";
   const target = join(root, name);
-  // Only the three bundled examples may be included in the static release.
+  // Only the bundled examples may be included in the static release.
   const examples = new Map([
     ["example.pdf", "results.pdf"],
     ["receipt.pdf", "receipt.pdf"],
+    ["september.pdf", "september.pdf"],
+    ["october.pdf", "october.pdf"],
     ["rental.pdf", "rental.pdf"],
   ]);
   const sums = [];

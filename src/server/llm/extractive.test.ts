@@ -54,4 +54,28 @@ it("prefers an exact tariff to unrelated visits and avoids duplicated evidence",
   const price = "Приём невролога — 3 100 ₽.";
   const tariff = { ...source, content: "Терапевт, первичный приём — 2 400 ₽.\n" + price };
   expect(composeExtractiveAnswer("Сколько стоит приём невролога?", [tariff, tariff])).toBe(price + " [1]");
+  const content = "Приём терапевта — руб. 500.";
+  expect(composeExtractiveAnswer("Сколько стоит приём терапевта?", [{ ...source, content }])).toBe(
+    content + " [1]",
+  );
+});
+
+it("keeps the reporting heading with its figure without borrowing an annual figure", () => {
+  const ask = (content: string) =>
+    composeExtractiveAnswer("Какая выручка за квартал?", [{ ...source, content }]);
+  const fact = "Показатели за квартал. Выручка составила 17 431 рубль.";
+  expect(ask(fact)).toBe(fact + " [1]");
+  expect(ask("Показатели за квартал. Выручка за год составила 8 841 рубль.")).toBe(NO_ANSWER);
+  expect(ask("Показатели за квартал. Выручка в январе составила 100 рублей.")).toBe(NO_ANSWER);
+  expect(ask("Показатели за квартал. Расходы составили 17 431 рубль.")).toBe(NO_ANSWER);
+});
+
+it("keeps the requested interval when a passage contains figures for different periods", () => {
+  const report = {
+    ...source,
+    content: "Выручка за год составила 8 841 рубль. Выручка за квартал составила 17 431 рубль.",
+  };
+  const answer = composeExtractiveAnswer("Какая выручка за квартал?", [report]);
+  expect(answer).toContain("17 431");
+  expect(answer).not.toContain("8 841");
 });

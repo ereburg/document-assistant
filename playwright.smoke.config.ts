@@ -1,3 +1,4 @@
+import { firefoxLaunchOptions } from "./scripts/firefox-profile";
 import { defineConfig } from "@playwright/test";
 import perf from "./playwright.perf.config";
 const server = perf.webServer;
@@ -14,15 +15,7 @@ export default defineConfig({
     testIgnore: browserName === "chromium" ? [] : ["**/load.spec.ts"],
     use: {
       browserName,
-      launchOptions:
-        browserName === "firefox" && process.platform === "darwin"
-          ? {
-              env: { ...process.env, CFFIXED_USER_HOME: process.cwd() + "/.cache/smoke-home" } as Record<
-                string,
-                string
-              >,
-            }
-          : {},
+      launchOptions: browserName === "firefox" ? firefoxLaunchOptions("smoke") : {},
     },
   })),
   webServer: {

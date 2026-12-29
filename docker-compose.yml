@@ -24,6 +24,7 @@ services:
       - path: .env
         required: false
     environment:
+      UPLOADS_DIR: /app/data/uploads
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     volumes:
       - uploads:/app/data/uploads

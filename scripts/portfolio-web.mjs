@@ -44,6 +44,8 @@ async function record(mobile) {
   let start, end;
   try {
     await page.goto("http://127.0.0.1:6174/");
+    await page.getByRole("button", { name: "Офлайн-режим", exact: true }).click();
+    await page.getByRole("button", { name: /^Скачать ·/ }).click();
     await expect(button("Доступно офлайн")).toBeVisible();
     await context.setOffline(true);
     await page.reload();
@@ -73,6 +75,7 @@ async function record(mobile) {
     await shot(mobile ? "start-dark" : "start-light");
     if (!mobile) await pause(1200);
     await act("Открыть пример");
+    await act("Цитата 1");
     const mark = page.locator(".ocr-layer mark").filter({ hasText: "214" });
     await expect(mark).toBeInViewport();
     await shot(mobile ? "scan-dark" : "scan-light");

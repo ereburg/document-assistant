@@ -6,7 +6,7 @@ import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/context/alert";
 import { ChatMessage, messageText } from "@/widgets/conversation/ui/chat-message";
-import { makeTurn, remainingQuestionChars } from "@/entities/chat-message";
+import { chatError, makeTurn, remainingQuestionChars } from "@/entities/chat-message";
 import { Workspace } from "@/widgets/workspace/ui/workspace";
 import { Mark } from "@/shared/ui/context/brand";
 import {
@@ -162,12 +162,13 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   const close = useCallback(() => {
     setPrevious(active);
     setActive(null);
-  }, [active]);
+  }, [active, setActive, setPrevious]);
   // The citation remains inert until the modal unmounts. After a viewport
   // change the browser may otherwise restore focus to a removed panel button.
   useLayoutEffect(() => {
     if (!active && previous?.trigger.isConnected) previous.trigger.focus({ preventScroll: true });
   }, [active, previous]);
+  const failure = error ? chatError(error.message) : undefined;
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
   const remaining = busy ? Infinity : remainingQuestionChars(messages);
@@ -285,16 +286,14 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
               </MessageScrollerProvider>
             </div>
           )}
-          {error && !notice ? (
+          {failure && !notice ? (
             <div className="mx-auto w-full max-w-3xl px-4 pb-2">
               <Alert variant="destructive">
                 <AlertTitle>
-                  {error.message.startsWith("Не удалось сохранить диалог")
-                    ? "Ответ не сохранён"
-                    : "Не удалось получить ответ"}
+                  {failure.code === "chat_save_failed" ? "Ответ не сохранён" : "Не удалось получить ответ"}
                 </AlertTitle>
                 <AlertDescription>
-                  {error.message}
+                  {failure.message}
                   <button className="underline" onClick={() => select(chat.id)}>
                     Восстановить сохранённый диалог
                   </button>

@@ -64,12 +64,23 @@ describe("health engine", () => {
     const degraded = await ready(request);
     expect(degraded.status).toBe(503);
     expect(await degraded.json()).toMatchObject({ ok: false, demo: "degraded" });
+    const ids = async () => (await db.execute(sql`select id from chunks order by id`)).rows;
+    const before = await ids();
+    await Promise.all([seedDemoCorpus(), seedDemoCorpus()]);
+    expect((await ready(request)).status).toBe(200);
     await seedDemoCorpus();
+    expect(await ids()).toEqual(before);
+    await db.execute(
+      sql`update chunks set embedding_model='obsolete' where document_id in (select id from documents where is_demo_corpus)`,
+    );
     expect((await ready(request)).status).toBe(503);
+    await seedDemoCorpus();
+    expect((await ready(request)).status).toBe(200);
+    expect(await ids()).toEqual(before);
     await db.execute(
       sql`delete from chunks where document_id in (
         select c.document_id from chunks c join documents d on d.id=c.document_id
-        where d.is_demo_corpus and c.embedding is null
+        where d.is_demo_corpus limit 1
       )`,
     );
     const incomplete = await ready(request);

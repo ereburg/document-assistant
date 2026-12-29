@@ -1,19 +1,33 @@
 import { demoDocuments } from "@context/demo-data";
 import { ocrLayer, type OcrLayer } from "@context/core/ocr";
-import { buildSearch } from "./search";
-export { fragments } from "./search";
+import { buildSearch, isOverview } from "./search";
+export { fragments } from "./passage";
 
 export type Sheet = { text: string; chunks?: string[]; layer?: OcrLayer };
 export type LocalPdf = { file: File; pages: Sheet[] };
 export type Hit = { page: number; quote: string; score: number };
 
 export function answer(pages: Sheet[], question: string): Hit | null {
-  return buildSearch([{ id: "single", pages }])(question)[0]?.hit ?? null;
+  const hits = buildSearch([{ id: "single", pages }])(question);
+  return hits.length === 1 ? hits[0].hit : null;
 }
 export type Citation = { id: string; hit: Hit };
 export type DocumentItem = LocalPdf & { id: string; prompt?: string };
-export type Turn = { question: string; source?: Citation; additionalSources?: Citation[] };
-export type Chat = { id: string; turns: Turn[]; scope?: string; updated: number };
+export type Turn = {
+  examplesRemoved?: boolean;
+  question: string;
+  source?: Citation;
+  additionalSources?: Citation[];
+  choices?: Citation[];
+  searchedIn?: string;
+};
+export type Chat = {
+  space?: import("./spaces").Space;
+  id: string;
+  turns: Turn[];
+  scope?: string;
+  updated: number;
+};
 export type Library = { documents: DocumentItem[]; chats: Chat[]; revision: number };
 export const empty: Library = { documents: [], chats: [], revision: 0 };
 const indexes = new WeakMap<DocumentItem[], ReturnType<typeof buildSearch>>();
@@ -28,17 +42,38 @@ export function questionFor(
     search = buildSearch(documents);
     indexes.set(documents, search);
   }
-  const [source, ...additionalSources] = search(question, scope, previous);
+  const hits = search(question, scope, previous);
+  if (!hits.length) return { question, searchedIn: scope };
+  if (hits.length > 1 && !isOverview(question)) return { question, choices: hits, searchedIn: scope };
+  const [source, ...additionalSources] = hits;
   return additionalSources.length ? { question, source, additionalSources } : { question, source };
 }
+export function selectChoice(chat: Chat, index: number, choice?: Citation): Chat {
+  const turn = chat.turns[index];
+  if (!turn.choices || (choice && !turn.choices.includes(choice))) return chat;
+  const turns = chat.turns.map((t, i) => (i === index ? { ...turn, source: choice } : t));
+  const scope = index === turns.length - 1 ? (choice?.id ?? turn.searchedIn) : chat.scope;
+  return { ...chat, turns, scope };
+}
+
 export function withoutDocument(data: Library, id: string): Library {
   return {
     ...data,
     documents: data.documents.filter((d) => d.id !== id),
     chats: data.chats.flatMap((chat) => {
-      const turns = chat.turns.filter(
-        (t) => t.source?.id !== id && !t.additionalSources?.some((s) => s.id === id),
-      );
+      const turns = chat.turns.flatMap((turn): Turn[] => {
+        if (
+          turn.source?.id === id ||
+          turn.searchedIn === id ||
+          turn.additionalSources?.some((s) => s.id === id)
+        )
+          return [];
+        if (!turn.choices?.some((s) => s.id === id)) return [turn];
+        // Never infer a selection after deletion. Keep an explicit choice from another PDF.
+        if (!turn.source) return [];
+        const choices = turn.choices.filter((s) => s.id !== id);
+        return [{ ...turn, choices: choices.length > 1 ? choices : undefined }];
+      });
       return turns.length ? [{ ...chat, turns, scope: chat.scope === id ? undefined : chat.scope }] : [];
     }),
   };

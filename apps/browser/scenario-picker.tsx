@@ -1,9 +1,10 @@
-import { CalendarDays, ChevronRight, Files, ReceiptText, ScanText, SearchX, X } from "lucide-react";
+import { Columns2, CalendarDays, ChevronRight, Files, ReceiptText, ScanText, SearchX, X } from "lucide-react";
 import { Modal } from "./controls";
 import { scenarios, type Scenario } from "./scenarios";
 
 const icons = {
   receipt: ReceiptText,
+  compare: Columns2,
   rental: CalendarDays,
   overview: Files,
   scan: ScanText,

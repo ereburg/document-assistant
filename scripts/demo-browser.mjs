@@ -9,6 +9,20 @@ const examples = {
     entries: ["Печать каталога — 2 400 ₽.", "Переплёт — 850 ₽.", "Упаковка — 230 ₽."],
     note: "Оплатить заказ можно при получении.",
   },
+  september: {
+    title: "Квитанция за сентябрь",
+    subtitle: "Коворкинг «Полюс» · Рабочее место",
+    fact: "Итого к оплате за сентябрь — 3 480 ₽.",
+    entries: ["Рабочее место — 3 000 ₽.", "Переговорная — 400 ₽.", "Печать — 80 ₽."],
+    note: "Оплатить до 10 октября 2027 года.",
+  },
+  october: {
+    title: "Квитанция за октябрь",
+    subtitle: "Коворкинг «Полюс» · Рабочее место",
+    fact: "Итого к оплате за октябрь — 4 120 ₽.",
+    entries: ["Рабочее место — 3 000 ₽.", "Переговорная — 1 000 ₽.", "Печать — 120 ₽."],
+    note: "Оплатить до 10 ноября 2027 года.",
+  },
   rental: {
     title: "Договор аренды",
     subtitle: "Студия «Контур» · Аренда оборудования",
@@ -25,6 +39,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   for (const [id, doc] of Object.entries(examples)) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue;
     await page.setContent(`<!doctype html><html lang="ru"><meta charset="UTF-8"><title>${doc.title}</title>
     <style>
       @page {size:600px 760px;margin:0}

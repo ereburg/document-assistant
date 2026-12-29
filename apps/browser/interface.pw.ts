@@ -1,3 +1,4 @@
+import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 
 for (const width of [1360, 390]) {
@@ -9,12 +10,13 @@ for (const width of [1360, 390]) {
       await page.screenshot({ path: ".cache/screens/" + width + name + ".png", animations: "disabled" });
     };
     await page.goto("/");
+    await startDownload(page);
     await expect(btn("Доступно офлайн")).toBeVisible();
     await context.setOffline(true);
     await snap("start");
     await btn("Сменить тему").click();
     await snap("dark");
-    if (width < 900) await btn("История").click();
+    if (width < 900) await btn("Меню").click();
     await btn("Как это работает").click();
     for (const target of [".actions", "form", ".quote"]) {
       const tip = page.getByRole("dialog");
@@ -48,7 +50,7 @@ for (const width of [1360, 390]) {
     await snap("lightSource");
     await btn("Вернуться к ответу").click();
     await expect(btn("Цитата 1")).toBeFocused();
-    if (width < 900) await btn("История").click();
+    if (width < 900) await btn("Меню").click();
     await page.getByRole("button", { name: /^Документы/ }).click();
     await snap("docs");
     await page.getByLabel("Поиск документов").fill("Тариф");
@@ -78,22 +80,23 @@ test("Узкий экран, уменьшенное движение, истор
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   await page.goto("/");
   await click("Открыть пример");
+  await click("Цитата 1");
   await expect(page.locator("article")).toHaveCSS("animation-name", "none");
   await expect(page.locator(".ocr-layer mark").first()).toBeInViewport();
   await click("Назад");
-  await click("История");
+  await click("Меню");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "История" })).toBeFocused();
-  await click("История");
+  await expect(page.getByRole("button", { name: "Меню" })).toBeFocused();
+  await click("Меню");
   await click("Новый диалог");
   await page.getByLabel("Область поиска").selectOption("tarify");
   await page.getByLabel("Вопрос по PDF").fill("Терапевт, первичный приём");
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer")).toContainText("2 400");
-  await click("История");
+  await click("Меню");
   await click("Где получить результаты анализов?");
   await expect(page.locator(".answer")).toContainText("214");
-  await click("История");
+  await click("Меню");
   await click("Хранилище");
   await click("Удалить документы и диалоги");
   await click("Удалить");

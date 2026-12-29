@@ -9,17 +9,12 @@ import { getEnv } from "@/server/config/env";
 import { reserveEmbedding, settleEmbedding, DailyLimitError } from "@/server/llm/usage";
 import { getEmbeddingProvider } from "@/server/ingest/embed";
 import { tokenize } from "@/server/llm/extractive";
+import { alternativeTerms, evidenceFor } from "./evidence";
 import { reciprocalRankFusion } from "./rrf";
-import {
-  buildRetrievalQuery,
-  isFollowUpQuestion,
-  isOverviewQuestion,
-  previousCitationChunkIds,
-  userTexts,
-} from "./query-context";
+import { chatIntent, previousCitationChunkIds, userTexts } from "./query-context";
 import type { CitationSource } from "./types";
 
-export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview";
+export type RetrieveMode = "vector" | "hybrid" | "fts-fallback" | "overview" | "context";
 
 export type RetrievalResult = {
   sources: CitationSource[];
@@ -162,12 +157,24 @@ export async function retrieve(
   }
 
   const useHybrid = mode !== "vector";
-  const textHits =
+  let textHits =
     useHybrid || !embedded.embedding
       ? await textSearch(userId, question, documentId, env.RETRIEVAL_TOP_K)
       : [];
-  // Local hash vectors are lexical. Do not ground an answer in a random hash collision.
-  if (useHybrid && embedder.id === "local" && !textHits.length) vectorHits = [];
+  if (useHybrid || !embedded.embedding) {
+    const supports = evidenceFor(question);
+    const relevant = (hit: Hit) => supports(hit.content, hit.heading, hit.documentTitle);
+    textHits = textHits.filter(relevant);
+    if (!textHits.length) {
+      const alternatives = alternativeTerms(question);
+      if (alternatives)
+        textHits = (await textSearch(userId, alternatives, documentId, env.RETRIEVAL_TOP_K)).filter(relevant);
+    }
+    const lexical = new Set(textHits.map((hit) => hit.chunkId));
+    vectorHits = vectorHits.filter(
+      (hit) => relevant(hit) && (lexical.has(hit.chunkId) || (embedder.id !== "local" && hit.score >= 0.4)),
+    );
+  }
   let hits = vectorHits;
   let resolvedMode: RetrieveMode = embedded.embedding ? mode : "fts-fallback";
 
@@ -186,6 +193,13 @@ export async function retrieve(
     }
   }
 
+  if (useHybrid && hits.length > 1) {
+    // Full quoted passages take precedence over a topical match, including demo files.
+    const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+    const query = normalize(question);
+    const exact = (hit: Hit) => Number(normalize(hit.content) === query);
+    hits.sort((left, right) => exact(right) - exact(left));
+  }
   return {
     sources: hits.map(toSource),
     accounted: !!reservation,
@@ -215,11 +229,13 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
     .innerJoin(documents, eq(chunks.documentId, documents.id))
     .where(and(readyFilter(userId, documentId), inArray(chunks.id, chunkIds)));
   const byId = new Map(rows.map((row) => [row.chunkId, row]));
-  return chunkIds.flatMap((chunkId, index) => {
-    const row = byId.get(chunkId);
-    if (!row) return [];
-    return [toSource({ ...row, score: 1 }, index)];
-  });
+  return chunkIds
+    .flatMap((chunkId) => {
+      const row = byId.get(chunkId);
+      if (!row) return [];
+      return [{ ...row, score: 1 }];
+    })
+    .map(toSource);
 }
 
 async function overviewSources(userId: string, documentId?: string | string[] | null) {
@@ -258,7 +274,8 @@ export async function retrieveForChat(
   requestId?: string,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";
-  if (isOverviewQuestion(latest)) {
+  const intent = chatIntent(messages);
+  if (intent === "overview") {
     const started = Date.now();
     const sources = await overviewSources(userId, documentId);
     return {
@@ -271,10 +288,20 @@ export async function retrieveForChat(
     };
   }
 
-  const query = buildRetrievalQuery(messages);
-  const found = await retrieve(query || latest, userId, "hybrid", documentId, requestId);
-  if (found.sources.length > 0 || !isFollowUpQuestion(latest)) return found;
-  const prior = await chunksByIds(userId, previousCitationChunkIds(messages), documentId);
-  if (prior.length === 0) return found;
-  return { ...found, sources: prior };
+  if (intent === "context") {
+    // Re-check the current owner and scope. Never use client-supplied citation text.
+    const started = Date.now();
+    const sources = await chunksByIds(userId, previousCitationChunkIds(messages), documentId);
+    // If the user removed or deselected every cited source, a fresh lookup
+    // could silently replace the prior answer with a different document.
+    return {
+      sources,
+      embeddingTokens: 0,
+      latencyMs: Date.now() - started,
+      provider: "context",
+      model: "context",
+      mode: "context",
+    };
+  }
+  return retrieve(latest, userId, "hybrid", documentId, requestId);
 }

@@ -1,3 +1,5 @@
+@import "./library.css";
+@import "./sources.css";
 .web {
   font:
     14px/1.45 "Manrope Variable",
@@ -57,14 +59,17 @@
     border-radius: 11px;
     padding: 10px 12px;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
     font-weight: 600;
     transition:
       background 0.16s,
       transform 0.15s;
     text-align: left;
   }
-  button:hover {
-    background: var(--line);
+  @media (hover: hover) {
+    button:hover {
+      background: var(--line);
+    }
   }
   button:active svg {
     transform: scale(0.91);
@@ -150,7 +155,7 @@
     font-weight: 500;
     line-height: 1.6;
   }
-  .recent {
+  .chat-link {
     font-size: 13px;
     font-weight: 500;
     display: block;
@@ -232,9 +237,11 @@
     background: var(--pop);
     color: #16311c;
   }
-  .primary:hover,
-  .send:hover {
-    background: #a2e47a;
+  @media (hover: hover) {
+    .primary:hover,
+    .send:hover {
+      background: #a2e47a;
+    }
   }
   .outline,
   form,
@@ -277,32 +284,6 @@
     font-weight: 550;
     letter-spacing: -0.03em;
   }
-  .cite {
-    display: inline-flex;
-    font-size: 12px;
-    background: var(--green);
-    color: var(--bg);
-    padding: 2px 8px;
-    vertical-align: 2px;
-  }
-  .quote {
-    display: block;
-    background: var(--tint);
-    border: 1px solid var(--line);
-    padding: 19px;
-    width: 100%;
-    margin: 21px 0 10px;
-    border-radius: 16px;
-    color: var(--green);
-  }
-  .quoteText {
-    color: var(--ink);
-    border-left: 2px solid var(--green);
-    padding-left: 12px;
-    line-height: 1.6;
-    margin-top: 13px;
-    font-weight: 500;
-  }
   .row span {
     font-size: 12px;
   }
@@ -318,8 +299,12 @@
     outline: none;
     font-size: 16px;
   }
-  form:focus-within,
-  .search:focus-within {
+  form input:focus-visible,
+  .search input:focus-visible {
+    outline: none;
+  }
+  form:has(input:focus),
+  .search:has(input:focus) {
     border-color: var(--green);
   }
   form .row {
@@ -491,7 +476,7 @@
     .icon,
     .tools button,
     .hint,
-    .recent {
+    .chat-link {
       min-height: 44px;
       min-width: 44px;
     }
@@ -517,13 +502,6 @@
     .bubble {
       font-size: 14px;
       margin-bottom: 26px;
-    }
-    .quote {
-      padding: 14px;
-      font-size: 13px;
-    }
-    .quote .row {
-      gap: 6px;
     }
     .thread,
     form,
@@ -609,7 +587,7 @@
     min-height: 0;
     overflow: auto;
   }
-  .recent {
+  .chat-link {
     width: 100%;
   }
   .row.brand {
@@ -636,15 +614,6 @@
   .filename,
   dialog h3 {
     overflow-wrap: anywhere;
-  }
-  .quoteText {
-    display: block;
-  }
-  .quote .row strong {
-    min-width: 0;
-  }
-  .quote .row span {
-    white-space: nowrap;
   }
   form select {
     max-width: 60%;
@@ -855,9 +824,6 @@
     .thread {
       padding: 14px 0;
     }
-    .quote {
-      margin-top: 8px;
-    }
   }
   @media (prefers-reduced-motion: reduce) {
     &,
@@ -930,8 +896,10 @@
   background: var(--side);
   border-radius: 12px;
 }
-.web .job-action:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .web .job-action:hover {
+    background: var(--line);
+  }
 }
 .web .tools {
   flex-wrap: wrap;
@@ -956,8 +924,10 @@
   background: var(--side);
   color: var(--ink);
 }
-.web .offline-tools button:hover {
-  background: var(--mint);
+@media (hover: hover) {
+  .web .offline-tools button:hover {
+    background: var(--mint);
+  }
 }
 
 .web {
@@ -968,9 +938,11 @@
     margin-top: 20px;
     padding: 10px 15px;
   }
-  button.more-examples:hover,
-  dialog.examples > div > button:hover {
-    background: var(--tint);
+  @media (hover: hover) {
+    button.more-examples:hover,
+    dialog.examples > div > button:hover {
+      background: var(--tint);
+    }
   }
   dialog.examples {
     width: min(460px, 94%);
@@ -1004,8 +976,10 @@
     margin-left: auto;
     color: var(--green);
   }
-  dialog.examples > div > button:hover > svg {
-    transform: translateX(2px);
+  @media (hover: hover) {
+    dialog.examples > div > button:hover > svg {
+      transform: translateX(2px);
+    }
   }
   @media (max-width: 480px) {
     dialog.examples > div {

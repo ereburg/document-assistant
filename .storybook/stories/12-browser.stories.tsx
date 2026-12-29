@@ -1,24 +1,15 @@
+import { AnswerPlayback, PreferencesDialog } from "../../apps/browser/playback";
+import "../../apps/browser/playback.css";
+
 import { ScenarioPicker } from "../../apps/browser/scenario-picker";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
-import { Availability, Documents, Message, ready } from "../../apps/browser/controls";
+import { Modal, Availability, Documents, Message, ready } from "../../apps/browser/controls";
 import { Start, Processing, Preparation } from "../../apps/browser/welcome";
-import { loading } from "../../apps/browser/use-offline";
+import { idle, loading } from "../../apps/browser/use-offline";
 import "../../apps/browser/workspace.css";
 import "../../apps/browser/welcome.css";
-const sample = {
-  id: "scan",
-  file: new File([], "Памятка пациента.pdf"),
-  pages: [{ text: "" }, { text: "", layer: { width: 10, height: 10, words: [] } }],
-  prompt: "Где получить результаты анализов?",
-};
-const turn = {
-  question: sample.prompt,
-  source: {
-    id: sample.id,
-    hit: { page: 2, quote: "Результаты анализов выдают в кабинете 214 на втором этаже.", score: 2 },
-  },
-};
+import { sample, turn, thumbnail, SourceExample } from "./source-example";
 export default {
   title: "Сценарии/Контекст Web",
   decorators: [
@@ -42,42 +33,72 @@ export const OfflineStatus: StoryObj = {
     </>
   ),
 };
-function Citation() {
-  const [expanded, set] = useState(false);
-  return (
-    <>
-      <Message turn={turn} doc={sample} open={() => set(true)} />
-      {expanded && (
-        <div className="safe">
-          <div>
-            Страница 2<small>{turn.source.hit.quote}</small>
-            <button onClick={() => set(false)}>Закрыть</button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-export const LocalAnswer: StoryObj = { name: "Локальный ответ с цитатой", render: () => <Citation /> };
+export const LocalAnswer: StoryObj = { name: "Локальный ответ с цитатой", render: () => <SourceExample /> };
 export const NoMatch: StoryObj = {
   name: "Нет совпадений",
   render: () => <Message turn={{ question: "Какой телефон у регистратуры?" }} open={() => {}} />,
 };
-function List() {
+function List({ initial = "examples" }: { initial?: "examples" | "personal" }) {
+  const [space, change] = useState(initial);
+  const [examples, update] = useState([sample]);
   const [note, set] = useState("");
+  const [reset, confirm] = useState(false);
+  const [removed, hide] = useState(false);
+  const own = { id: "mine", file: new File([], "Мой договор.pdf"), pages: [{ text: "Договор" }] };
   return (
     <>
       <Documents
-        files={[sample]}
-        upload={() => set("Выбор PDF на устройстве")}
-        example={() => set("Пример")}
-        open={() => set("Памятка пациента · 2 страницы")}
-        remove={() => {}}
+        key={space}
+        change={(group) => {
+          change(group);
+          set("");
+        }}
+        space={space}
+        reset={() => confirm(true)}
+        files={space === "examples" ? examples : removed ? [] : [own]}
+        upload={() => {
+          hide(false);
+          set("Выбор PDF на устройстве");
+        }}
+        example={() => {
+          change("examples");
+          update([sample]);
+          set("Пример");
+        }}
+        open={({ doc }) => set(doc.file.name + " · стр. " + doc.pages.length)}
+        remove={() => {
+          hide(true);
+          set("");
+        }}
       />
+      {reset && (
+        <Modal name="Удаление" close={() => confirm(false)}>
+          <h3>Сбросить примеры?</h3>
+          <p>Ваши PDF и личная история сохранятся. Примеры можно открыть заново.</p>
+          <div className="row">
+            <button onClick={() => confirm(false)}>Отмена</button>
+            <button
+              className="danger"
+              onClick={() => {
+                update([]);
+                confirm(false);
+                change("personal");
+                set("");
+              }}
+            >
+              Сбросить
+            </button>
+          </div>
+        </Modal>
+      )}
       <p role="status">{note}</p>
     </>
   );
 }
+export const PersonalFiles: StoryObj = {
+  name: "Свои PDF и примеры",
+  render: () => <List initial="personal" />,
+};
 export const LocalFiles: StoryObj = { name: "Библиотека и фильтр", render: () => <List /> };
 
 function OverviewExample() {
@@ -121,25 +142,33 @@ function FirstVisit() {
 }
 export const Welcome: StoryObj = { name: "Первый визит", render: () => <FirstVisit /> };
 
-function DownloadExample() {
+function DownloadExample({ prompt = false }: { prompt?: boolean }) {
+  const [offer, show] = useState(prompt);
   const [started] = useState(Date.now);
   const [open, toggle] = useState(true);
   return (
-    <div className="archive">
+    <>
       {open ? (
-        <Preparation
-          status={loading}
-          transfer={{ started, updated: started, loaded: 14800000, total: 23400000 }}
-          close={() => toggle(false)}
-        />
+        <Modal name="Подготовка к работе без сети" kind="download" close={() => toggle(false)}>
+          <Preparation
+            status={offer ? idle : loading}
+            retry={() => show(false)}
+            transfer={offer ? undefined : { started, updated: started, loaded: 10080000, total: 16000000 }}
+            close={() => toggle(false)}
+          />
+        </Modal>
       ) : (
         <button className="status" onClick={() => toggle(true)}>
-          Загрузка · 63%
+          {offer ? "Офлайн-режим" : "Загрузка · 63%"}
         </button>
       )}
-    </div>
+    </>
   );
 }
+export const DownloadPrompt: StoryObj = {
+  name: "Перед скачиванием",
+  render: () => <DownloadExample prompt />,
+};
 export const Download: StoryObj = { name: "Подготовка к работе без сети", render: () => <DownloadExample /> };
 
 function ScanExample() {
@@ -177,3 +206,116 @@ function ScenarioStory() {
   );
 }
 export const Scenarios: StoryObj = { name: "Примеры вопросов", render: () => <ScenarioStory /> };
+
+function DemoSettings() {
+  const [visible, show] = useState(true);
+  const [enabled, change] = useState(false);
+  return (
+    <>
+      <button onClick={() => show(true)}>Настройки</button>
+      {visible && <PreferencesDialog enabled={enabled} change={change} close={() => show(false)} />}
+    </>
+  );
+}
+
+export const PresentationSettings: StoryObj = {
+  name: "Настройки демонстрации",
+  render: () => <DemoSettings />,
+};
+
+type Result = "playing" | "cancelled" | "error" | "complete";
+function PlaybackStory({
+  initial = "playing",
+  speed = 1,
+  fail = false,
+  missing = false,
+  multiple = false,
+}: {
+  initial?: Result;
+  speed?: number;
+  fail?: boolean;
+  missing?: boolean;
+  multiple?: boolean;
+}) {
+  const [state, set] = useState<Result>(initial);
+  const [retry, retried] = useState(false);
+  const [source, select] = useState("");
+  const second = {
+    id: "rules",
+    file: new File([], "Правила.md"),
+    pages: [{ text: "Запись открыта ежедневно до 20:00." }],
+  };
+  const answer = missing
+    ? { question: "Какой телефон у регистратуры?" }
+    : multiple
+      ? {
+          ...turn,
+          question: "Обзор документов",
+          additionalSources: [{ id: second.id, hit: { page: 1, quote: second.pages[0].text, score: 1 } }],
+        }
+      : turn;
+  const failed = fail && !retry;
+  return (
+    <div className="thread">
+      {state === "playing" ? (
+        <AnswerPlayback
+          turn={answer}
+          fail={failed}
+          speed={speed}
+          finish={() => set(failed ? "error" : "complete")}
+          cancel={() => set("cancelled")}
+        />
+      ) : (
+        <>
+          {state === "complete" ? (
+            <Message
+              turn={answer}
+              thumbnail={thumbnail}
+              documents={[sample, second]}
+              open={({ doc, hit }) => select(doc.file.name + " · стр. " + hit?.page)}
+            />
+          ) : (
+            <>
+              <div className="bubble">{answer.question}</div>
+              {state === "error" ? (
+                <p role="alert">Не удалось показать ответ. Повторите попытку.</p>
+              ) : (
+                <p role="status">Показ ответа отменён.</p>
+              )}
+            </>
+          )}
+          {source && <p role="status">{source}</p>}
+          <button
+            className="outline"
+            onClick={() => {
+              retried(state === "error");
+              select("");
+              set("playing");
+            }}
+          >
+            {state === "error" ? "Повторить" : "Показать ещё раз"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export const SlowAnswer: StoryObj = { name: "Медленный ответ", render: () => <PlaybackStory speed={0.25} /> };
+export const StreamingAnswer: StoryObj = {
+  name: "Постепенный вывод ответа",
+  render: () => <PlaybackStory />,
+};
+export const CancelledAnswer: StoryObj = {
+  name: "Отмена показа ответа",
+  render: () => <PlaybackStory initial="cancelled" />,
+};
+export const RetryAnswer: StoryObj = {
+  name: "Ошибка ответа и повтор",
+  render: () => <PlaybackStory initial="error" fail />,
+};
+export const MultipleAnswers: StoryObj = {
+  name: "Демо с несколькими источниками",
+  render: () => <PlaybackStory multiple />,
+};
+export const EmptyAnswer: StoryObj = { name: "Демо без совпадений", render: () => <PlaybackStory missing /> };

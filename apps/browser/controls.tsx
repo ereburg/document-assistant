@@ -1,6 +1,11 @@
+import type { Space } from "./spaces";
+import { Folder, BookOpen, RotateCcw } from "lucide-react";
+import { Choices, Sources, type SourceOptions } from "./sources";
 import { useLayoutEffect, useState, type ReactNode, useEffect, useRef } from "react";
 import {
   ArrowRight,
+  Pencil,
+  ListFilter,
   Plus,
   ArrowUpRight,
   FileText,
@@ -11,23 +16,65 @@ import {
   ChevronRight,
   Search,
   LoaderCircle,
+  Download,
 } from "lucide-react";
 import { Button } from "@context/ui/button";
-import type { DocumentItem, Turn } from "./model";
+import type { Citation, DocumentItem, Turn } from "./model";
 import type { Source } from "./reader";
+
+export function MessageHeading({ question }: { question: string }) {
+  return (
+    <>
+      <div className="bubble">{question}</div>
+      <div className="author">
+        <span aria-hidden="true" className="logo" />
+        Контекст
+      </div>
+    </>
+  );
+}
 
 export function Message({
   turn,
   doc,
   documents,
   open,
-}: {
+  thumbnail,
+  identifyExamples,
+  variant,
+  choose,
+  revise,
+}: SourceOptions & {
+  choose?: (citation?: Citation) => void;
+  revise?: () => void;
   documents?: DocumentItem[];
   turn: Turn;
   doc?: DocumentItem;
-  open: (s: Source) => void;
+  open: (s: Source, trigger?: HTMLElement) => void;
 }) {
   const [copied, copy] = useState("");
+  const message = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const target = message.current?.querySelector<HTMLButtonElement>(turn.source ? ".quote" : ".pick");
+    target?.focus({ preventScroll: true });
+    message.current?.scrollIntoView({ block: "nearest" });
+  }, [turn]);
+  function select(citation?: Citation) {
+    refocus.current = true;
+    copy("");
+    choose?.(citation);
+  }
+  const options =
+    !turn.source &&
+    turn.choices?.flatMap((citation) => {
+      const file = documents?.find((d) => d.id === citation.id);
+      return file ? [{ doc: file, citation }] : [];
+    });
+  const searched = documents?.find((d) => d.id === turn.searchedIn);
+
   const sources = [turn.source, ...(turn.additionalSources ?? [])].flatMap((source) => {
     if (!source) return [];
     const file = documents?.find((d) => d.id === source.id) ?? (doc?.id === source.id ? doc : undefined);
@@ -40,40 +87,29 @@ export function Message({
     }
   }, [copied]);
   return (
-    <div className="message">
-      <div className="bubble">{turn.question}</div>
-      <div className="author">
-        <span aria-hidden="true" className="logo" />
-        Контекст
-      </div>
-      <div className="answer">
-        {sources.length
-          ? sources.map((source, i) => (
-              <div key={i}>
-                {source.hit.quote}{" "}
-                <button className="cite" aria-label={"Цитата " + (i + 1)} onClick={() => open(source)}>
-                  {i + 1}
-                </button>
-              </div>
-            ))
-          : "Совпадений не найдено. Попробуйте другие слова."}
-      </div>
-      {sources.length > 0 && (
+    <div className="message" ref={message}>
+      <MessageHeading question={turn.question} />
+      {turn.examplesRemoved && (
+        <p className="legacy-note">После сброса примеров здесь остались только совпадения из ваших PDF.</p>
+      )}
+      {options && options.length ? (
+        <Choices identifyExamples={identifyExamples} items={options} open={open} choose={select} />
+      ) : sources.length ? (
         <>
-          {sources.some(({ doc, hit }) => doc.pages[hit.page - 1]?.layer) && (
-            <p className="hint">Текст распознан со скана. Сверьте числа с оригиналом.</p>
-          )}
-          {sources.map(({ doc, hit }, i) => (
-            <button key={i} className="quote" onClick={() => open({ doc, hit })}>
-              <span className="row">
-                <FileText />
-                <strong>{doc.file.name}</strong>
-                <span>стр. {hit.page}</span>
-                <ArrowUpRight />
-              </span>
-              <span className="quoteText">{hit.quote}</span>
+          <Sources
+            key={sources[0].doc.id + ":" + sources[0].hit.page + ":" + sources[0].hit.quote}
+            sources={sources}
+            open={open}
+            variant={variant}
+            identifyExamples={identifyExamples}
+            thumbnail={thumbnail}
+          />
+          {turn.choices && (
+            <button className="choice-action" onClick={() => select()}>
+              <ListFilter />
+              Все варианты · {turn.choices.length}
             </button>
-          ))}
+          )}
           <button
             className="hint"
             onClick={async () => {
@@ -89,48 +125,103 @@ export function Message({
             {copied || "Копировать"}
           </button>
         </>
+      ) : (
+        <div className="no-match">
+          <div className="answer">Совпадений не найдено.</div>
+          <p>
+            {searched
+              ? "В файле «" +
+                searched.file.name +
+                "» не нашлось подтверждения. Выберите другой документ или измените вопрос."
+              : "Попробуйте слова из документа или уточните, что именно нужно найти."}
+          </p>
+          {revise && (
+            <button className="choice-action" onClick={revise}>
+              <Pencil />
+              Изменить вопрос
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
+export function SpaceSwitch({ space, change }: { space: Space; change: (value: Space) => void }) {
+  return (
+    <div className="segments spaces" role="group" aria-label="Раздел библиотеки">
+      <button aria-pressed={space === "personal"} onClick={() => change("personal")}>
+        <Folder />
+        Свои PDF
+      </button>
+      <button aria-pressed={space === "examples"} onClick={() => change("examples")}>
+        <BookOpen />
+        Примеры
+      </button>
+    </div>
+  );
+}
+
 export function Documents({
+  space,
+  change,
+  reset,
   files,
   upload,
   open,
   remove,
   example,
 }: {
+  space: Space;
+  change?: (space: Space) => void;
+  reset: () => void;
   files: DocumentItem[];
   upload: () => void;
-  open: (s: Source) => void;
+  open: (s: Source, trigger?: HTMLElement) => void;
   remove: (doc: DocumentItem) => void;
   example: () => void;
 }) {
   const [filter, search] = useState("");
+  const samples = space === "examples";
   const rows = files.filter((d) => d.file.name.toLowerCase().includes(filter.toLowerCase().trim()));
   return (
     <div className="inner">
+      {change && <SpaceSwitch space={space} change={change} />}
       <div className="row">
-        <h2>Мои документы</h2>
-        <Button className="primary" onClick={upload}>
-          <Plus />
-          Добавить PDF
+        <h2>{samples ? "Примеры" : "Мои документы"}</h2>
+        <Button className="primary" onClick={samples ? example : upload}>
+          {samples ? (
+            <>
+              <BookOpen />
+              Выбрать пример
+            </>
+          ) : (
+            <>
+              <Plus />
+              Добавить PDF
+            </>
+          )}
         </Button>
       </div>
-      <p>Хранятся только в этом браузере</p>
-      <div className="search">
-        <Search />
-        <input
-          aria-label="Поиск документов"
-          placeholder="Найти по названию"
-          value={filter}
-          onChange={(e) => search(e.target.value)}
-        />
-      </div>
+      <p>
+        {samples
+          ? "Вопросы и поиск только по примерам. Ваши PDF хранятся отдельно."
+          : "Файлы остаются в этом браузере. Примеры в поиск не входят."}
+      </p>
+      {files.length > 0 && (
+        <div className="search">
+          <Search />
+          <input
+            aria-label="Поиск документов"
+            placeholder="Найти по названию"
+            value={filter}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+      )}
       {rows.map((d) => (
         <div className="row item" key={d.id}>
-          <button className="file" onClick={() => open({ doc: d })}>
+          <button className="file" onClick={(e) => open({ doc: d }, e.currentTarget)}>
             <span className="tile">
               <FileText />
             </span>
@@ -155,8 +246,22 @@ export function Documents({
           )}
         </div>
       ))}
-      {!rows.length && <p>Документов не найдено</p>}
-      {!files.some((d) => d.prompt) && (
+      {!rows.length && (
+        <p>
+          {files.length
+            ? "Документов не найдено"
+            : samples
+              ? "Выберите вопрос, чтобы открыть первый пример."
+              : "Добавьте PDF, чтобы задать первый вопрос."}
+        </p>
+      )}
+      {samples && files.length > 0 && (
+        <button className="reset-examples" onClick={reset}>
+          <RotateCcw />
+          Сбросить примеры
+        </button>
+      )}
+      {!samples && (
         <button onClick={example}>
           Открыть пример
           <ArrowUpRight />
@@ -166,14 +271,14 @@ export function Documents({
   );
 }
 
-import { ready, noSpace, type Transfer } from "./use-offline";
+import { idle, ready, noSpace, type Transfer } from "./use-offline";
 import { Preparation } from "./welcome";
 export { ready };
 export function Availability({ status }: { status: string }) {
   const done = status === ready;
   return (
     <div className="safe" role="status">
-      {done ? <ShieldCheck /> : <LoaderCircle />}
+      {done ? <ShieldCheck /> : status === idle ? <Download /> : <LoaderCircle />}
       <div>
         {status}
         <small>
@@ -234,12 +339,14 @@ export function Archive({
               ? "Оба языка и движок проверены"
               : languages.length
                 ? "Восстановите языки · " + languages.join(", ")
-                : "Языки загружаются вместе с приложением"}
+                : "Языки входят в офлайн-пакет"}
             {version && " · " + version.slice(0, 8)}
           </small>
         </div>
         {retry && (
-          <Button onClick={retry}>{status === ready ? "Проверить ресурсы" : "Повторить загрузку"}</Button>
+          <Button onClick={retry}>
+            {status === ready ? "Проверить ресурсы" : status === idle ? "Подготовить" : "Повторить загрузку"}
+          </Button>
         )}
       </div>
       {update && <p role="status">{update}</p>}
@@ -281,6 +388,8 @@ export function Modal({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // Start at the explanation, leaving the first Tab for the close action.
+    dialog.querySelector<HTMLElement>(".prepare strong[tabindex]")?.focus({ preventScroll: true });
     return () => dialog.close();
   }, []);
   return (
@@ -325,11 +434,11 @@ export function Coach({ step, next, close }: { step: number; next: () => void; c
   return (
     <Modal name="Как работает поиск" close={close} kind={"coach step" + step}>
       <small>Шаг {step} из 3</small>
-      <h3>{["Откройте PDF", "Задайте вопрос", "Сверьте с оригиналом"][step - 1]}</h3>
+      <h3>{["Откройте пример", "Задайте вопрос", "Сверьте с оригиналом"][step - 1]}</h3>
       <p>
         {
           [
-            "Можно начать со своего файла или примера. Документы остаются на устройстве.",
+            "Покажем поиск на примере памятки. Свой PDF можно добавить позже.",
             "Введите слова из документа. Поиск найдёт подходящую строку.",
             "Нажмите на номер цитаты. Откроется страница с выделенным ответом.",
           ][step - 1]
@@ -338,7 +447,7 @@ export function Coach({ step, next, close }: { step: number; next: () => void; c
       <div className="row">
         <button onClick={close}>Пропустить</button>
         <Button className="primary" onClick={next}>
-          {step === 3 ? "К примеру" : "Далее"}
+          {step === 3 ? "Открыть цитату" : "Далее"}
           <ArrowRight />
         </Button>
       </div>

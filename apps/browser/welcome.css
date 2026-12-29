@@ -29,8 +29,10 @@
   .intro .primary svg {
     transition: transform 0.22s;
   }
-  .intro .primary:hover svg {
-    transform: translateX(3px);
+  @media (hover: hover) {
+    .intro .primary:hover svg {
+      transform: translateX(3px);
+    }
   }
   .trust {
     display: flex;
@@ -96,11 +98,21 @@
       0 15px 28px -8px #0008,
       inset 0 1px #ffffff20;
   }
-  button.scene:is(:hover, :focus-visible) .book {
+  button.scene:focus-visible .book {
     transform: translateY(-5px) rotate(0);
   }
-  button.scene:is(:hover, :focus-visible) .stack {
+  @media (hover: hover) {
+    button.scene:hover .book {
+      transform: translateY(-5px) rotate(0);
+    }
+  }
+  button.scene:focus-visible .stack {
     transform: rotate(-19deg);
+  }
+  @media (hover: hover) {
+    button.scene:hover .stack {
+      transform: rotate(-19deg);
+    }
   }
   .pdfhead {
     display: flex;
@@ -177,8 +189,13 @@
   &.dark .ticket strong {
     color: inherit;
   }
-  button.scene:is(:hover, :focus-visible) .ticket {
+  button.scene:focus-visible .ticket {
     transform: translate(5px, -3px) rotate(1deg);
+  }
+  @media (hover: hover) {
+    button.scene:hover .ticket {
+      transform: translate(5px, -3px) rotate(1deg);
+    }
   }
   .stop {
     margin: 24px auto;
@@ -203,14 +220,14 @@
     font-weight: 700;
   }
   .meter b,
-  .prepare div button {
+  .prepare > div:first-child button {
     margin-left: auto;
   }
   .meter svg,
   .prepare svg {
     color: var(--green);
   }
-  .prepare div button {
+  .prepare > div:first-child button {
     padding: 10px;
     margin-block: -10px;
     margin-right: -10px;
@@ -279,21 +296,37 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  section:has(> .prepare) {
-    animation: none;
+  dialog.download {
+    width: min(420px, 92%);
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
   }
-  .prepare {
-    position: absolute;
-    top: 61px;
-    right: 26px;
-    width: 365px;
-    z-index: 4;
-    box-shadow: 0 16px 50px -14px #0e2d2533;
-    padding: 17px 18px;
-    animation: web-enter 180ms ease-out;
+  dialog.download > div {
+    padding: 0;
+  }
+  .download .prepare {
+    width: 100%;
+    border: 0;
+    box-shadow: none;
+    padding: 24px;
+  }
+  .download strong:focus {
+    outline: none;
+  }
+  .prepare strong {
+    font-size: 16px;
+  }
+  .prepare .actions {
+    margin-top: 21px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .prepare .actions button {
+    min-height: 44px;
+    padding: 11px 15px;
   }
   .prepare p {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     margin: 10px 0 0;
   }
@@ -306,6 +339,10 @@
     width: 100%;
     margin: 0 0 32px;
     box-shadow: none;
+  }
+  .status svg {
+    width: 15px;
+    height: 15px;
   }
   .status {
     white-space: nowrap;
@@ -366,26 +403,19 @@
     .dots {
       inset: -15% -3%;
     }
-    .prepare {
-      right: 12px;
-      top: 55px;
-      width: calc(100% - 24px);
-      max-width: 360px;
+    dialog.download {
+      inset: auto 0 0;
+      margin: 0;
+      width: 100%;
+      max-width: none;
+      border-radius: 24px 24px 0 0;
+      animation: show-download 200ms ease-out;
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     }
-  }
-  @media (max-width: 1250px), (max-height: 650px) {
-    .intro:has(+ .prepare) {
-      padding-bottom: 18px;
-    }
-    .intro:has(+ .prepare) .scene {
-      margin-bottom: 6px;
-    }
-    .intro + .prepare {
-      position: static;
-      flex-shrink: 0;
-      margin: 0 auto max(15px, env(safe-area-inset-bottom));
-      width: calc(100% - 32px);
-      max-width: 365px;
+    .download .prepare {
+      padding: 22px 18px 24px;
+      max-width: 520px;
     }
   }
   @media (max-width: 365px) {
@@ -426,26 +456,6 @@
     .intro {
       padding-block: 8px 18px;
     }
-    .intro:has(+ .prepare) .scene {
-      height: 142px;
-      top: -10px;
-    }
-    .intro:has(+ .prepare) .trust {
-      margin-top: 13px;
-    }
-  }
-  @media (max-height: 680px) and (max-width: 430px) {
-    .intro:has(+ .prepare) .scene {
-      height: 98px;
-      transform: scale(0.54);
-      top: -28px;
-    }
-    .intro:has(+ .prepare) p {
-      margin-block: 10px 16px;
-    }
-    .intro + .prepare {
-      padding: 14px;
-    }
   }
   @media (max-height: 540px) {
     .scene {
@@ -462,5 +472,10 @@
   }
   to {
     transform: translateY(42px);
+  }
+}
+@keyframes show-download {
+  from {
+    transform: translateY(100%);
   }
 }

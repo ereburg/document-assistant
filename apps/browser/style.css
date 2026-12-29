@@ -3,10 +3,31 @@
 @import "@context/ui/workspace.css";
 @import "./workspace.css";
 @import "./welcome.css";
+@import "./playback.css";
 @source "./";
 /* Declare both themes on the document so Safari leaves the selected frame colors intact. */
 :root {
   color-scheme: light dark;
+  background-color: #fff;
+}
+:root[data-theme="dark"] {
+  background-color: #151716;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    background-color: #151716;
+  }
+}
+body,
+#root {
+  background-color: inherit;
+}
+.web.frame {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.web dialog.drawer {
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .web .logo {
   display: block;

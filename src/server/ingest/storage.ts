@@ -1,15 +1,12 @@
 import "server-only";
 
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 export function uploadsDir() {
-  if (process.env.UPLOADS_DIR) return process.env.UPLOADS_DIR;
-  if (process.env.UPLOAD_DIR) return process.env.UPLOAD_DIR;
-  if (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID)
-    return path.join(os.tmpdir(), "da-uploads");
-  return path.join(process.cwd(), "data", "uploads");
+  const configured = process.env.UPLOADS_DIR?.trim() || process.env.UPLOAD_DIR?.trim();
+  return configured ? path.resolve(configured) : path.join(process.cwd(), "data", "uploads");
 }
 
 export function uploadFilePath(id: string) {
@@ -19,7 +16,14 @@ export function uploadFilePath(id: string) {
 export async function saveUpload(id: string, bytes: Uint8Array) {
   const directory = /*turbopackIgnore: true*/ uploadsDir();
   await mkdir(directory, { recursive: true });
-  await writeFile(path.join(/*turbopackIgnore: true*/ directory, id), bytes);
+  // Publish complete originals atomically. An online snapshot may still hold the previous inode.
+  const pending = path.join(/*turbopackIgnore: true*/ directory, "." + randomUUID() + ".partial");
+  try {
+    await writeFile(pending, bytes, { flag: "wx", mode: 0o600 });
+    await rename(pending, uploadFilePath(id));
+  } finally {
+    await rm(pending, { force: true });
+  }
 }
 
 export async function readUpload(id: string) {

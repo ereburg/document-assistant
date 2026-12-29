@@ -279,8 +279,13 @@ async function startEmbeddedDatabase() {
   await applySqlFiles(pool);
   globalState.documentAssistantEngine = "pglite";
   logger.info({ engine: "pglite" }, "embedded postgres with pgvector ready");
-  await seedDemoCorpus();
-  logger.info("demo corpus seeded");
+  try {
+    await seedDemoCorpus();
+    logger.info("demo corpus seeded");
+  } catch (error) {
+    // A degraded demo index must not disable full-text search for other documents.
+    logger.error(safeErrorFields(error), "demo corpus seed failed");
+  }
   await cleanupExpiredDemoUsers();
 }
 
