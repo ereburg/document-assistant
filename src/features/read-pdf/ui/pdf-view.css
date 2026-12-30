@@ -23,6 +23,7 @@
   z-index: auto;
 }
 .pdf-view .pdf-retry {
+  color: var(--danger);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -101,8 +102,6 @@
   box-decoration-break: clone;
 }
 .pdf-view .citation-warning {
-  display: block;
-  color: var(--muted-foreground);
   margin-bottom: 10px;
 }
 @media (prefers-reduced-motion: no-preference) {

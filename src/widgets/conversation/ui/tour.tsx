@@ -33,7 +33,12 @@ export function Tour({ step, go, close, cloud, example }: Props) {
   const [hasQuote, setQuote] = useState(false);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
-    if (step < 0 && wasOpen.current && document.activeElement === document.body)
+    if (
+      step < 0 &&
+      wasOpen.current &&
+      document.activeElement === document.body &&
+      !window.matchMedia("(pointer: coarse)").matches
+    )
       document.querySelector<HTMLTextAreaElement>(".ask-box textarea")?.focus({ preventScroll: true });
     wasOpen.current = step >= 0;
   }, [step]);

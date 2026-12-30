@@ -5,7 +5,7 @@ import { AddIcon, CloseIcon, DownloadIcon } from "@context/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CircleAlert, FileText, LockKeyhole, Quote, ScanLine } from "lucide-react";
 import type { PageProgress } from "./pdf";
-import { idle, loading, ready, unavailable, type Transfer } from "./use-offline";
+import { offlineTone, ready, unavailable, type Transfer } from "./use-offline";
 
 function Illustration({ example, page }: { example?: () => void; page?: PageProgress }) {
   const paper = (
@@ -108,15 +108,17 @@ function TimeLeft({ started, fraction, updated }: { started: number; fraction: n
 export type Job = { name: string; started: number; page?: PageProgress };
 
 export function Processing({ job, cancel }: { job: Job; cancel: () => void }) {
-  const stop = useRef<HTMLButtonElement>(null);
-  useEffect(() => stop.current?.focus({ preventScroll: true }), []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const { page, started, name } = job;
   const fraction = page ? (page.page - 1 + (page.ocr ?? 0)) / page.pages : 0;
   const percent = Math.floor(fraction * 100);
   return (
     <div className="intro">
       <Illustration page={page} />
-      <h1>{page?.ocr !== undefined ? "Распознаём скан" : "Читаем PDF"}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {page?.ocr !== undefined ? "Распознаём скан" : "Читаем PDF"}
+      </h1>
       <p>Оставьте вкладку открытой до конца обработки.</p>
       <div className="meter">
         <div>
@@ -134,7 +136,7 @@ export function Processing({ job, cancel }: { job: Job; cancel: () => void }) {
           <TimeLeft started={started} fraction={fraction} />
         </div>
       </div>
-      <Button variant="outline" ref={stop} className="outline stop" onClick={cancel}>
+      <Button variant="outline" className="outline stop" onClick={cancel}>
         Отменить обработку
       </Button>
     </div>
@@ -165,8 +167,9 @@ export function Preparation({
   pending?: boolean;
   continueOnline?: () => void;
 }) {
-  const prompt = status === idle && !transfer;
-  const failed = !prompt && !transfer && status !== loading;
+  const tone = offlineTone(status, transfer);
+  const prompt = tone === "info";
+  const failed = tone === "error";
   const title = prompt
     ? pending
       ? "Подготовить чтение PDF?"
@@ -177,10 +180,14 @@ export function Preparation({
         ? "Обновление ресурсов"
         : "Подготовка к работе без сети";
   return (
-    <div className="prepare" role="region" aria-label={title}>
+    <div className="prepare" data-kui-panel="" data-tone={tone} role="region" aria-label={title}>
       <div>
-        {failed ? <CircleAlert /> : <DownloadIcon />}
-        <strong role="status" data-kui-initial={close ? "" : undefined} tabIndex={close ? -1 : undefined}>
+        {failed ? <CircleAlert aria-hidden /> : <DownloadIcon aria-hidden />}
+        <strong
+          role={failed ? "alert" : "status"}
+          data-kui-initial={close ? "" : undefined}
+          tabIndex={close ? -1 : undefined}
+        >
           {title}
         </strong>
         {close && !(pending && !failed && !prompt) && (

@@ -407,12 +407,11 @@ function DocumentList({ space, reset, files, upload, open, remove, ask, example 
   );
 }
 
-import { idle, ready, noSpace, loading, unavailable, type Transfer } from "./use-offline";
+import { idle, ready, noSpace, offlineTone, unavailable, type Transfer } from "./use-offline";
 import { Preparation } from "./welcome";
 export { ready };
 export function Availability({ status }: { status: string }) {
-  const tone =
-    status === ready ? "success" : status === loading ? "loading" : status === idle ? "info" : "error";
+  const tone = offlineTone(status);
   return (
     <Alert
       className="offline-notice"
@@ -591,7 +590,7 @@ export function Coach({ step, next, close }: { step: number; next: () => void; c
   return (
     <Modal name="Как работает поиск" close={close} kind={"coach step" + step}>
       <StepCount index={step - 1} total={3} />
-      <h3 ref={heading} aria-live="polite">
+      <h3 ref={heading} tabIndex={-1} data-kui-initial="" aria-live="polite">
         {["Откройте пример", "Задайте вопрос", "Сверьте с оригиналом"][step - 1]}
       </h3>
       <p>

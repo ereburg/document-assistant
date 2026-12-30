@@ -3,12 +3,18 @@ import { useEffect, useEffectEvent, useState } from "react";
 export const ready = "Готово к работе без сети";
 export const idle = "Подготовить офлайн-режим";
 export const loading = "Загрузка ресурсов…";
-const failed = "Не удалось сохранить ресурсы";
+export const failed = "Не удалось сохранить ресурсы";
 export const noSpace = "Недостаточно места для офлайн-режима";
 const incomplete = "Офлайн-ресурсы неполны";
 export const unavailable = "Автономный режим недоступен";
 
 export type Transfer = { loaded: number; total: number; started: number; updated: number };
+
+export function offlineTone(status: string, transfer?: Transfer) {
+  if (transfer || status === loading) return "loading";
+  if (status === ready) return "success";
+  return status === idle ? "info" : "error";
+}
 
 function verify(controller: ServiceWorker, repair: boolean, report: (progress: Transfer) => void) {
   return new Promise<{ ok: boolean; version: string; bytes?: number; quota?: boolean; missing?: string[] }>(

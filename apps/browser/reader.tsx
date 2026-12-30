@@ -1,4 +1,5 @@
 import { Skeleton } from "@context/ui/states";
+import { Alert, AlertTitle } from "@context/ui/feedback";
 import { useEffect, useRef, useState } from "react";
 import { handoutPage } from "@context/core/demo-scan";
 import { renderPage, isHandout } from "./pdf";
@@ -81,7 +82,10 @@ function Sheet({
     <>
       {!loaded &&
         (failed ? (
-          <p role="alert">Не удалось показать оригинал. Переключитесь на текст страницы.</p>
+          <Alert tone="error">
+            <AlertTitle>Не удалось показать оригинал</AlertTitle>
+            Переключитесь на текст страницы.
+          </Alert>
         ) : (
           <div role="status" className="page-placeholder">
             Открываем страницу…
@@ -91,9 +95,9 @@ function Sheet({
           </div>
         ))}
       {loaded === "unmatched" && (
-        <p role="status" className="citation-warning">
+        <Alert tone="warning" className="citation-warning">
           Не удалось однозначно выделить цитату. Сверьте оригинал страницы.
-        </p>
+        </Alert>
       )}
       <div ref={ref} className="paper" style={{ width: zoom + "%" }} aria-label={"Страница " + page} />
     </>

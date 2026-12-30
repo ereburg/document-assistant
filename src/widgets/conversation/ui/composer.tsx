@@ -17,8 +17,11 @@ import {
 } from "@/shared/ui/context/input-group";
 
 import { DocumentScope, type Scope } from "@/widgets/conversation/ui/document-scope";
+import { LibraryActions, type LibraryState } from "./welcome";
 
 type Props = Scope & {
+  libraryState?: LibraryState;
+  retryLibrary: () => void;
   initialText?: string;
   onDraft: (text: string) => void;
   profiles?: Profiles;
@@ -31,6 +34,8 @@ type Props = Scope & {
 };
 
 export function Composer({
+  libraryState,
+  retryLibrary,
   profiles,
   warning,
   initialText,
@@ -55,8 +60,9 @@ export function Composer({
   });
   const [input, setInput] = useState(initialText ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
+  const attachment = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (initialText) field.current?.focus();
+    if (initialText && !window.matchMedia("(pointer: coarse)").matches) field.current?.focus();
   }, [initialText]);
   const length = input.trim().length;
   const tooLong = length > maxQuestionChars;
@@ -67,7 +73,7 @@ export function Composer({
       className="chat-width relative mx-auto w-full shrink-0 pt-2 sm:mb-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy || blocked || !input.trim()) return;
+        if (busy || blocked || libraryState || !input.trim()) return;
         if (ask(input.trim())) {
           setInput("");
           onDraft("");
@@ -124,7 +130,7 @@ export function Composer({
           }}
         />
         <InputGroupAddon align="block-end" className="justify-between gap-1 p-0">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center">
             <Tooltip
               text="Прикрепить файл"
               describe={false}
@@ -138,6 +144,7 @@ export function Composer({
                   >
                     <AddIcon />
                     <input
+                      ref={attachment}
                       type="file"
                       accept=".pdf,.md,.docx,.markdown"
                       className="sr-only"
@@ -153,11 +160,12 @@ export function Composer({
               }
             />
             <DocumentScope
+              addDocument={() => attachment.current?.click()}
               space={space}
               switchLibrary={switchLibrary}
               ids={ids}
               change={change}
-              busy={busy}
+              busy={busy || uploader.busy}
             />
           </div>
           <div className="ml-auto flex items-center gap-1">
@@ -166,7 +174,7 @@ export function Composer({
               <InputGroupButton
                 type="button"
                 variant="destructive"
-                className="size-10 rounded-full"
+                className="ml-2 size-11 rounded-full sm:size-10"
                 aria-label="Стоп"
                 onClick={stop}
               >
@@ -176,9 +184,9 @@ export function Composer({
               <InputGroupButton
                 type="submit"
                 variant="default"
-                className="size-10 rounded-full"
+                className="ml-2 size-11 rounded-full sm:size-10"
                 aria-label="Спросить"
-                disabled={blocked || !input.trim()}
+                disabled={blocked || !!libraryState || !input.trim()}
               >
                 <SendIcon />
               </InputGroupButton>
@@ -186,6 +194,15 @@ export function Composer({
           </div>
         </InputGroupAddon>
       </InputGroup>
+      {libraryState && (
+        <LibraryActions
+          state={libraryState}
+          add={() => attachment.current?.click()}
+          examples={() => switchLibrary("examples")}
+          retry={retryLibrary}
+          disabled={busy || uploader.busy}
+        />
+      )}
     </form>
   );
 }

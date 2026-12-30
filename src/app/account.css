@@ -307,12 +307,14 @@
     }
   }
   .account-link {
+    min-height: 44px;
     display: flex;
     align-items: center;
     gap: 8px;
     font-weight: 650;
   }
   .back {
+    min-height: 44px;
     display: flex;
     align-items: center;
     gap: 6px;

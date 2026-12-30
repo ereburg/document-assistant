@@ -37,6 +37,35 @@ function Notices() {
   );
 }
 export const Toasts: Story = { name: "Уведомления", render: () => <Notices /> };
+function RecoveryNotice() {
+  const [failed, setFailed] = useState(true);
+  return failed ? (
+    <Alert
+      tone="error"
+      actions={
+        <>
+          <Button variant="outline" onClick={() => setFailed(false)}>
+            Повторить загрузку
+          </Button>
+          <Button variant="ghost" onClick={() => setFailed(false)}>
+            Позже
+          </Button>
+        </>
+      }
+    >
+      <AlertTitle>Не удалось загрузить документ</AlertTitle>
+      <AlertDescription>Проверьте соединение и повторите попытку.</AlertDescription>
+    </Alert>
+  ) : (
+    <Button variant="outline" onClick={() => setFailed(true)}>
+      Показать ошибку
+    </Button>
+  );
+}
+export const RetryNotice: Story = {
+  name: "Ошибка с двумя действиями",
+  render: () => <RecoveryNotice />,
+};
 export const Inline: Story = {
   name: "Сообщения в форме",
   render: () => (

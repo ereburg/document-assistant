@@ -37,6 +37,8 @@ for (const width of [390, 1360]) {
     await button(page, "Как это работает").click();
     await page.screenshot({ path: info.outputPath("intro.png"), animations: "disabled" });
     await expect(page.locator(".tour-focus")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".tour-panel")).toBeFocused();
+    await expect(page.locator(".tour-panel")).toHaveCSS("outline-style", "none");
     await button(page, /Далее/).click();
     await expect(page.locator(".tour-panel")).toContainText("Задайте вопрос");
     await expect

@@ -1,3 +1,4 @@
+import { scopeButton, scopeFiles, selectFile } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -13,6 +14,64 @@ const assets = new Set([
 ]);
 const ready = "Доступно офлайн";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+test("Область поиска занимает ширину подписи и оставляет место перед отправкой", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await button(page, "Открыть пример").click();
+  const form = page.locator("main form");
+  const scope = scopeButton(page);
+  await expect(scope).toHaveCount(1);
+  await expect(form.getByRole("combobox")).toHaveCount(0);
+  await expect(scope).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const send = form.getByRole("button", { name: "Найти ответ" });
+  const short = (await scope.boundingBox())!;
+  const initial = (await send.boundingBox())!;
+  expect(initial.x - short.x - short.width).toBeGreaterThanOrEqual(24);
+  await selectFile(page, "Памятка пациента.pdf");
+  await expect(scope).toHaveText("Памятка пациента.pdf");
+  const long = (await scope.boundingBox())!;
+  expect(long.width).toBeGreaterThan(short.width);
+  expect(initial.x - long.x - long.width).toBeGreaterThanOrEqual(15.9);
+  expect((await send.boundingBox())!.x).toBeCloseTo(initial.x);
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [568, 320],
+  [844, 390],
+]) {
+  test("Короткий экран · виден ответ на вопрос примера · " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce" });
+    await page.goto("/");
+    await button(page, "Открыть пример").click();
+    const answer = page.locator(".answer").first();
+    await expect(answer).toContainText("214");
+    await expect(answer).toBeInViewport({ ratio: 0.98 });
+    const composer = page.locator("main form");
+    await expect(composer).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(composer).toHaveCSS("box-shadow", "none");
+    if (width === 320) {
+      const source = page.locator(".quote").first();
+      await expect(source).toBeInViewport({ ratio: 1 });
+      const card = (await source.boundingBox())!;
+      expect((await composer.boundingBox())!.y - card.y - card.height).toBeGreaterThanOrEqual(8);
+    }
+    expect((await scopeButton(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (height < 500) {
+      await button(page, "Другие примеры").click();
+      await page.getByRole("button", { name: /Три документа/ }).click();
+      await expect(answer.locator(".cite")).toHaveCount(3);
+      await expect(answer).toBeInViewport({ ratio: 1 });
+      await button(page, "Меню").click();
+      await expect(page.locator("dialog[open] .kui-sidebar-scroll")).toHaveCSS("overflow-y", "visible");
+      await button(page, "Настройки").click();
+      await expect(page.getByRole("dialog", { name: "Настройки" })).toBeVisible();
+    }
+  });
+}
 async function audit(page: Page, view: string) {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -208,7 +267,7 @@ for (const width of [1360, 390]) {
       ]);
       // This two-page scan is not one of the files shipped in the PWA.
       await chooser.setFiles(resolve("docs/sample.pdf"));
-      await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("sample.pdf", {
+      await expect(scopeButton(page)).toHaveText("sample.pdf", {
         timeout: 45000,
       });
       await page.getByLabel("Вопрос по PDF").fill("До скольки открыта запись?");
@@ -219,7 +278,7 @@ for (const width of [1360, 390]) {
       await page.getByRole("tab", { name: "Распознанный текст", exact: true }).click();
       await expect(page.locator(".transcript mark")).toContainText("20:00");
       await button(page, "Вернуться к ответу").click();
-      await expect(page.locator("select option")).toHaveCount(2);
+      expect(await scopeFiles(page)).toHaveLength(1);
       if (width === 390) await button(page, "Меню").click();
       await button(page, "Примеры").click();
       await expect(page.locator(".answer")).toContainText("214");
@@ -284,7 +343,7 @@ test("приватность · новый скан, поиск, офлайн-п
     mimeType: "application/pdf",
     buffer: readFileSync(resolve("eval/demo/results.pdf")),
   });
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("local-only-7219.pdf", {
+  await expect(scopeButton(page)).toHaveText("local-only-7219.pdf", {
     timeout: 45000,
   });
   const indexed = Date.now();
@@ -364,7 +423,7 @@ test("выбор PDF · отмена не загружает пакет, под�
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   await file.setInputFiles("eval/demo/receipt.pdf");
   await modal.getByRole("button", { name: /^Скачать ·/ }).click();
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("receipt.pdf");
+  await expect(scopeButton(page)).toHaveText("receipt.pdf");
   await expect(page.getByLabel("Вопрос по PDF")).not.toBeFocused();
 });
 
@@ -385,24 +444,24 @@ test("две квитанции · выбор, проверка и смена и
   await expect(page.locator(".choice-list")).toContainText("4 120");
   await expect(button(page, "Копировать")).toHaveCount(0);
   await audit(page, "choice");
-  const scope = page.getByLabel("Область поиска");
-  await expect(scope).toHaveValue("");
+  const scope = scopeButton(page);
+  await expect(scope).toHaveText("Все примеры");
   await page.reload();
   const october = options.filter({ hasText: "4 120" });
   await october.locator(".quote").press("Enter");
   await expect(page.locator("article mark").filter({ hasText: "4 120" })).toBeInViewport();
   await button(page, "Вернуться к ответу").click();
   await october.locator(".pick").press("Enter");
-  await expect(scope).toHaveValue("october");
+  await expect(scope).toHaveText("Квитанция за октябрь.pdf");
   await expect(page.locator(".source-combined")).toBeFocused();
   await expect(page.locator(".answer")).toContainText("4 120");
   await page.reload();
-  await expect(scope).toHaveValue("october");
+  await expect(scope).toHaveText("Квитанция за октябрь.pdf");
   await button(page, "Все варианты · 2").click();
-  await expect(scope).toHaveValue("");
+  await expect(scope).toHaveText("Все примеры");
   await expect(options.first().locator(".pick")).toBeFocused();
   await options.filter({ hasText: "3 480" }).locator(".pick").click();
-  await expect(scope).toHaveValue("september");
+  await expect(scope).toHaveText("Квитанция за сентябрь.pdf");
   await expect(page.locator(".answer")).toContainText("3 480");
   const input = page.getByLabel("Вопрос по PDF");
   await input.fill("Телефон коворкинга?");
@@ -513,7 +572,7 @@ test("OCR · встроенная памятка и импорт того же �
   await expect(button("Доступно офлайн")).toBeVisible();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Добавить PDF").click()]);
   await chooser.setFiles(resolve("eval/demo/results.pdf"));
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("results.pdf", {
+  await expect(scopeButton(page)).toHaveText("results.pdf", {
     timeout: 45000,
   });
   await page.getByLabel("Вопрос по PDF").fill("Где получить результаты анализов?");

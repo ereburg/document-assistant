@@ -1,5 +1,38 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+for (const [width, height] of [
+  [320, 568],
+  [844, 390],
+]) {
+  test("Шторка режима и первый ответ · " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce" });
+    expect((await page.request.post("/api/auth/demo")).ok()).toBe(true);
+    await page.goto("/chat");
+    const trigger = page.getByRole("combobox", { name: "Провайдер" });
+    await expect(trigger).toBeVisible();
+    const picker = (await trigger.boundingBox())!;
+    const send = (await page.getByRole("button", { name: "Спросить", exact: true }).boundingBox())!;
+    expect(picker.height).toBeGreaterThanOrEqual(44);
+    expect(send.x - picker.x - picker.width).toBeGreaterThanOrEqual(12);
+    await trigger.click();
+    const sheet = page.locator('[data-slot="select-content"]');
+    await expect(sheet).toBeVisible();
+    const box = (await sheet.boundingBox())!;
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(width);
+    expect(box.y + box.height).toBeCloseTo(height, 0);
+    await expect(sheet).toHaveCSS("border-bottom-width", "0px");
+    await page.getByRole("option", { name: "Демо", exact: true }).click();
+    await page.getByRole("button", { name: /Где получить/ }).click();
+    const answer = page.locator(".answer").first();
+    await expect(answer).toContainText("214");
+    await expect(answer).toBeInViewport({ ratio: 0.98 });
+    await expect(page.locator(".ask-box")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator(".ask-box")).toHaveCSS("box-shadow", "none");
+  });
+}
+
 async function checkSurface(node: Locator) {
   await expect(node).toBeVisible();
   const style = await node.evaluate((el) => {

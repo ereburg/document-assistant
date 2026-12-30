@@ -6,6 +6,9 @@
     padding: 28px 20px 11vh;
     max-width: 900px;
   }
+  .intro h1[tabindex="-1"]:focus {
+    outline: none;
+  }
   .intro h1 {
     font-size: clamp(34px, 3.55vw, 52px);
     font-weight: 760;
@@ -227,6 +230,13 @@
   .prepare svg {
     color: var(--green);
   }
+  .prepare[data-tone="error"] > div:first-child > :is(svg, strong) {
+    color: var(--kui-danger);
+  }
+  .download:has(.prepare[data-tone="error"]) {
+    background: color-mix(in srgb, var(--kui-danger) 6%, var(--kui-surface-raised));
+    border-color: color-mix(in srgb, var(--kui-danger) 40%, var(--line));
+  }
   .prepare > div:first-child button {
     padding: 10px;
     margin-block: -10px;
@@ -297,6 +307,8 @@
   .download .prepare {
     width: 100%;
     border: 0;
+    border-radius: 0;
+    background: transparent;
     box-shadow: none;
     padding: 24px;
   }
@@ -394,12 +406,6 @@
       inset: -15% -3%;
     }
     dialog.download {
-      inset: auto 0 0;
-      margin: 0;
-      width: 100%;
-      max-width: none;
-      border-radius: 24px 24px 0 0;
-      animation: show-download 200ms ease-out;
       padding-bottom: env(safe-area-inset-bottom);
       padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     }
@@ -462,10 +468,5 @@
   }
   to {
     transform: translateY(42px);
-  }
-}
-@keyframes show-download {
-  from {
-    transform: translateY(100%);
   }
 }

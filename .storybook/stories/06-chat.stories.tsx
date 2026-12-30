@@ -3,7 +3,7 @@ import "../../apps/browser/workspace.css";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { ChatMessage } from "@/widgets/conversation/ui/chat-message";
-import { Examples, Welcome } from "@/widgets/conversation/ui/welcome";
+import { Examples, LibraryActions, Welcome } from "@/widgets/conversation/ui/welcome";
 import { Button } from "@/shared/ui/button";
 import type { Selection } from "@/widgets/conversation/ui/source-panel";
 import { NO_ANSWER, type ChatUIMessage, type CitationSource } from "@/entities/chat-message";
@@ -96,6 +96,26 @@ function Start() {
   );
 }
 export const NewChat: Story = { name: "Начало диалога", render: () => <Start /> };
+
+function EmptyChat() {
+  const [action, report] = useState("");
+  return (
+    <div className="catalog-stack">
+      <Welcome state="empty" />
+      <LibraryActions
+        state="empty"
+        add={() => report("Откроется выбор файла на устройстве.")}
+        examples={() => report("Откроется чат по примерам.")}
+        retry={() => {}}
+      />
+      <p role="status">{action}</p>
+    </div>
+  );
+}
+export const EmptyChatStart: Story = {
+  name: "Server · до загрузки первого документа",
+  render: () => <EmptyChat />,
+};
 
 export const SeveralCitations: Story = {
   name: "Server · две цитаты и дополнительный фрагмент",

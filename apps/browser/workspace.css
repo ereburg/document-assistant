@@ -154,6 +154,10 @@
     border-radius: 20px;
     gap: 8px;
   }
+  .status[data-tone="error"] {
+    color: var(--kui-danger);
+    background: color-mix(in srgb, var(--kui-danger) 10%, var(--bg));
+  }
   .status i,
   .line i {
     display: inline-block;
@@ -168,6 +172,12 @@
     display: flex;
     flex-direction: column;
     animation: web-enter 0.22s ease-out;
+  }
+  @media (max-height: 500px) {
+    /* Fade the scrollable content itself, keeping the composer transparent. */
+    &:not(.guide) section:has(> .thread) {
+      mask-image: linear-gradient(black calc(100% - 14px), transparent);
+    }
   }
 
   .send {
@@ -256,9 +266,10 @@
     font-size: 12px;
   }
   form {
-    padding: 20px 16px 12px;
+    margin-top: 12px;
+    padding: 20px 10px 12px;
     border-radius: 24px;
-    box-shadow: 0 5px 25px #1229150b;
+    background: transparent;
     margin-bottom: 32px;
   }
   input.kui-control[data-embedded] {
@@ -269,6 +280,9 @@
     outline: none;
     font-size: 16px;
   }
+  form input.kui-control[data-embedded] {
+    padding-inline: 10px;
+  }
   form.kui-group:has(input:focus-visible),
   .search.kui-group:has(input:focus-visible) {
     border-color: var(--green);
@@ -276,7 +290,22 @@
   }
   form .row {
     margin-top: 16px;
-    gap: 3px;
+    gap: 0;
+    color: var(--sub);
+  }
+  form .row :is(.icon, .send) {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  form .row .icon:first-child {
+    padding-inline-start: 6px;
+    margin-inline-start: -4px;
+  }
+  form .row .icon svg {
+    width: 21px;
+    height: 21px;
   }
   .send {
     border-radius: 50%;
@@ -422,10 +451,21 @@
       width: 91%;
     }
     form {
+      margin-top: 8px;
+      padding-top: 16px;
       margin-bottom: 15px;
     }
     .sheet {
       padding: 0 12px 12px;
+    }
+  }
+  @media (max-height: 600px) {
+    form {
+      padding-block: 10px 8px;
+      margin-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+    form .row {
+      margin-top: 10px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -503,20 +543,29 @@
   dialog h3 {
     overflow-wrap: anywhere;
   }
-  form select.kui-control {
-    font: inherit;
-    letter-spacing: inherit;
-    min-height: 36px;
-    max-width: 60%;
+  button[data-document-scope] {
+    min-width: 0;
+    min-height: 44px;
+    max-width: min(60%, 340px);
+    padding-inline: 8px;
+    margin-inline-end: 16px;
+    gap: 6px;
+    color: var(--sub);
+    font-weight: 550;
+  }
+  button[data-document-scope] > span {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
     font-size: 13px;
-    width: auto;
   }
-  form .row {
-    color: var(--sub);
+  button[data-document-scope] > svg:last-child {
+    width: 16px;
+    height: 16px;
   }
   form .send {
-    flex-shrink: 0;
+    margin-inline-start: auto;
   }
   input::placeholder {
     color: var(--sub);
@@ -759,7 +808,20 @@
   }
   @media (max-height: 600px) {
     .bubble {
+      padding-block: 8px;
       margin-bottom: 10px;
+    }
+    .author {
+      margin-bottom: 6px;
+    }
+    .answer {
+      line-height: 1.45;
+    }
+    .scan-hint {
+      padding-block: 2px;
+    }
+    .source-links {
+      margin-top: 6px;
     }
     .thread {
       padding: 14px 0;

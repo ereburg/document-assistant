@@ -1,18 +1,19 @@
 import { UploadReport, type UploadReportItem } from "@context/ui/upload-report";
+import { DocumentScopeButton } from "@context/ui/document-scope";
 import { ScopeDialog } from "./scope-dialog";
 import {
   selected as chatSelection,
   restrict,
   matches,
-  fileLabels,
+  scopeLabel,
   type Draft,
   type Selection,
 } from "./scope";
 import { History } from "./history";
 import type { HistoryChange } from "@context/ui/history";
 import { Header, Navigation, Sidebar, Spinner } from "@context/ui/workspace";
-import { Toast, Alert, Tooltip } from "@context/ui/feedback";
-import { Input, Select } from "@context/ui/fields";
+import { Toast, Alert, AlertTitle, Tooltip } from "@context/ui/feedback";
+import { Input } from "@context/ui/fields";
 import { Removal } from "./removal";
 import { Action, Button, IconAction } from "@context/ui/button";
 import {
@@ -31,15 +32,15 @@ import { scenarios, type Scenario } from "./scenarios";
 import { ScenarioPicker } from "./scenario-picker";
 import { DataTools } from "./data-tools";
 import { createRoot } from "react-dom/client";
-import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   PanelLeft,
+  CircleAlert,
   Files,
   HardDrive,
   Settings,
   Play,
   MessageSquare,
-  FolderOpen,
   HelpCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -60,7 +61,7 @@ import {
   message,
   type Preferences,
 } from "./storage";
-import { idle, loading, useOffline } from "./use-offline";
+import { idle, offlineTone, useOffline } from "./use-offline";
 import { PdfIssue } from "./processing";
 import { ingest, thumbnail, localThumbnail } from "./pdf";
 import { Reader, type Source } from "./reader";
@@ -179,11 +180,8 @@ function App() {
     const include = new Set(ids);
     return files.filter((doc) => include.has(doc.id));
   }, [files, ids]);
-  const multiKey = useId();
-  const pickerKey = useId();
-  const names = useMemo(() => fileLabels(files), [files]);
-  const scope = ids.length === 1 ? ids[0] : "";
-  const current = files.find((d) => d.id === scope);
+  const current = ids.length === 1 ? files.find((d) => d.id === ids[0]) : undefined;
+  const scopeName = useMemo(() => scopeLabel(files, ids, samples, review), [files, ids, samples, review]);
   const draftKey = space + "/" + active;
   function changeSelection(next: string[]) {
     setSelection({ ids: next });
@@ -261,17 +259,20 @@ function App() {
   const visibleTurns = chat?.turns;
   useLayoutEffect(() => {
     if (thread.current && view === "chat") {
-      const overview = !reply && visibleTurns?.length === 1 && visibleTurns[0].additionalSources?.length;
       const panel = thread.current;
-      if ((demoMode.enabled || visibleTurns?.at(-1)?.choices) && !step) {
-        const last = panel.querySelector<HTMLElement>(".message:last-of-type");
-        if (last) {
-          const top = last.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-          panel.scrollTop += top - 24;
-          return;
-        }
+      const last = Array.from(panel.querySelectorAll<HTMLElement>(".thread > .message")).at(-1);
+      if (!last || step) {
+        panel.scrollTop = panel.scrollHeight;
+        return;
       }
-      panel.scrollTop = overview ? 0 : panel.scrollHeight;
+      // Keep the question in view when the answer or the playback controls fit below it.
+      const answer = last.querySelector<HTMLElement>(".answer, .demo-phase");
+      const start = last.getBoundingClientRect().top;
+      const text = answer?.getBoundingClientRect();
+      const bottom = last.querySelector(".playback-actions")?.getBoundingClientRect().bottom ?? text?.bottom;
+      const clipped = text && bottom !== undefined && bottom - start > panel.clientHeight - 36;
+      const top = clipped ? text.top : start;
+      panel.scrollTop += top - panel.getBoundingClientRect().top - (clipped ? 12 : 24);
     }
   }, [visibleTurns, view, reply, demoMode.enabled, step]);
   function close() {
@@ -541,7 +542,8 @@ function App() {
       add(pendingPdf);
     }
   });
-  const preparing = !!transfer || status === loading;
+  const tone = offlineTone(status, transfer);
+  const preparing = tone === "loading";
   const showProgress = notice && (!!transfer || status !== ready);
 
   function closeExamples() {
@@ -871,6 +873,7 @@ function App() {
               <Action
                 ref={badge}
                 className="status"
+                data-tone={tone}
                 aria-haspopup={preparing || status === idle ? "dialog" : undefined}
                 disabled={!!job}
                 onClick={() => (preparing || status === idle ? showNotice(true) : go("settings"))}
@@ -879,6 +882,8 @@ function App() {
                   <DownloadIcon aria-hidden="true" />
                 ) : preparing ? (
                   <Spinner aria-hidden />
+                ) : tone === "error" ? (
+                  <CircleAlert aria-hidden />
                 ) : (
                   <i />
                 )}
@@ -1041,11 +1046,8 @@ function App() {
             }}
           >
             {review && (
-              <div className="scope-alert" role="alert">
-                Выбранный файл недоступен.{" "}
-                <Action type="button" onClick={() => pickScope(true)}>
-                  Уточнить выбор
-                </Action>
+              <div className="scope-alert" role="alert" data-kui-panel="">
+                Выбранный файл недоступен. Уточните выбор перед отправкой.
               </div>
             )}
             <Input
@@ -1059,42 +1061,15 @@ function App() {
               onChange={(e) => edit(e.target.value)}
             />
             <div className="row">
-              {
-                <IconAction type="button" className="icon" label="Добавить PDF" onClick={upload}>
-                  <AddIcon />
-                </IconAction>
-              }
-              <IconAction
-                type="button"
-                className="icon scope-button"
-                label="Выбрать документы"
-                aria-haspopup="dialog"
-                onClick={() => pickScope(true)}
-              >
-                <FolderOpen />
+              <IconAction type="button" className="icon" label="Добавить PDF" onClick={upload}>
+                <AddIcon />
               </IconAction>
-              <Select
-                embedded
-                aria-label="Область поиска"
-                value={review || ids.length > 1 ? multiKey : scope}
-                onChange={(e) => {
-                  if (e.target.value === pickerKey) pickScope(true);
-                  else changeSelection(e.target.value ? [e.target.value] : []);
-                }}
-              >
-                {(review || ids.length > 1) && (
-                  <option value={multiKey} disabled>
-                    {review ? "Уточнить выбор" : "Выбрано · " + ids.length}
-                  </option>
-                )}
-                <option value="">{samples ? "Все примеры" : "Все документы"}</option>
-                {files.length > 1 && <option value={pickerKey}>Выбрать несколько…</option>}
-                {files.map((d, i) => (
-                  <option key={d.id} value={d.id}>
-                    {names[i]}
-                  </option>
-                ))}
-              </Select>
+              <DocumentScopeButton
+                label={scopeName}
+                disabled={!!busy}
+                open={scopeOpen}
+                onClick={() => pickScope(true)}
+              />
               <IconAction
                 type="submit"
                 label="Найти ответ"
@@ -1150,7 +1125,7 @@ function App() {
             </IconAction>
           }
         >
-          {error}
+          <AlertTitle>{error}</AlertTitle>
           {retry && (
             <Action className="job-action" onClick={() => importFiles([{ ...retry, state: "waiting" }])}>
               Повторить

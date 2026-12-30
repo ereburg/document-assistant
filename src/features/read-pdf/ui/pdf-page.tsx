@@ -9,6 +9,7 @@ import { ocrPage, type OcrLayer, pdfMatch, documentKeys } from "@/entities/docum
 
 import { Button } from "@/shared/ui/button";
 import { Spinner } from "@/shared/ui/spinner";
+import { Alert } from "@/shared/ui/feedback";
 
 import { ReaderModes, PageText, type ReaderMode } from "@context/ui/reader";
 import { tabPanel } from "@context/ui/states";
@@ -391,9 +392,9 @@ function PageCanvas({
   return (
     <div ref={frame} className="pdf-frame">
       {miss && (
-        <p role="status" className="pdf-notice">
+        <Alert tone="warning" className="pdf-notice">
           Не удалось точно выделить фрагмент. Переключитесь на текст для сверки.
-        </p>
+        </Alert>
       )}
       {!rendered && (
         <p className="pdf-loading" role="status">

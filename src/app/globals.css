@@ -1,3 +1,14 @@
 @import "tailwindcss";
 @import "@context/ui/theme.css";
 @source not "../../apps/browser";
+
+/* Advertise both schemes to Safari while native controls follow the app theme. */
+html:root {
+  color-scheme: light dark;
+}
+body {
+  color-scheme: light;
+}
+html.dark body {
+  color-scheme: dark;
+}

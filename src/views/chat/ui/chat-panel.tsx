@@ -21,12 +21,20 @@ import {
   type SelectChat,
 } from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
-import { readLibrarySpace, rememberLibrarySpace, type LibrarySpace } from "@/entities/document";
+import {
+  documentKeys,
+  documentList,
+  pending,
+  readLibrarySpace,
+  rememberLibrarySpace,
+  type LibrarySpace,
+} from "@/entities/document";
+import { useResource } from "@/shared/lib/use-resource";
 import { useDemo, useWorkspaceOwner } from "@/entities/session";
 import { leaveWorkspace } from "@/features/session-exit";
 import { DemoInfo } from "@/widgets/conversation/ui/demo-info";
 import { demoTitle, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
-import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
+import { Welcome, Examples, type LibraryState } from "@/widgets/conversation/ui/welcome";
 import { Tour, useTour } from "@/widgets/conversation/ui/tour";
 import { LimitDialog } from "@/widgets/conversation/ui/quota";
 import {
@@ -87,6 +95,26 @@ function LastQuestion() {
     </div>
   ) : null;
 }
+function usePersonalLibrary(enabled: boolean) {
+  const { data, checked, error, refresh } = useResource(
+    documentKeys.list,
+    documentList,
+    "Не удалось загрузить документы",
+    ({ documents }) => documents.some((file) => !file.demo && pending(file)),
+    enabled,
+  );
+  function state(): LibraryState | undefined {
+    if (!enabled) return;
+    if (error) return "unavailable";
+    if (!checked || !data) return "loading";
+    const files = data.documents.filter((file) => !file.demo);
+    if (!files.length) return "empty";
+    if (files.some((file) => file.status === "ready")) return;
+    return files.some(pending) ? "processing" : "failed";
+  }
+  return { state: state(), retry: refresh };
+}
+
 function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   const owner = useWorkspaceOwner();
   const drafts = useDrafts();
@@ -298,6 +326,8 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
     return () => cancelAnimationFrame(frame);
   }, [active, previous]);
   const failure = error ? chatError(error.message) : undefined;
+  const personalStart = space === "personal" && !messages.length && !ids.length;
+  const { state: libraryState, retry } = usePersonalLibrary(personalStart);
   const busy = status === "submitted" || status === "streaming";
   const last = messages.at(-1);
   const remaining = busy ? Infinity : remainingQuestionChars(messages);
@@ -306,7 +336,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
 
   function ask(text: string) {
     const question = text.trim();
-    if (!question || busy || question.length > remaining) return false;
+    if (!question || busy || libraryState || question.length > remaining) return false;
     const restriction = isCloud(readProviderId()) ? quotaLimit(quota) : undefined;
     if (restriction) {
       notify(restriction);
@@ -378,11 +408,14 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
         >
           {!messages.length ? (
             <div className="mt-auto pt-3 pb-4 sm:pb-7">
-              {demoStart ? <DemoIntro /> : <Welcome scoped={!!ids.length} />}
+              {demoStart ? <DemoIntro /> : <Welcome scoped={!!ids.length} state={libraryState} />}
             </div>
           ) : (
             <div className="min-h-0 flex-1">
-              <MessageScrollerProvider>
+              <MessageScrollerProvider
+                defaultScrollPosition={firstAnswer ? "start" : "end"}
+                autoScroll={!firstAnswer}
+              >
                 <MessageScroller className="h-full">
                   <MessageScrollerViewport>
                     <MessageScrollerContent className="chat-width mx-auto w-full py-6 sm:py-12">
@@ -475,6 +508,8 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
             </div>
           ) : (
             <Composer
+              libraryState={libraryState}
+              retryLibrary={retry}
               space={space}
               switchLibrary={switchLibrary}
               onDraft={rememberDraft}
@@ -526,9 +561,9 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
             >
               {demoStart ? (
                 <DemoExamples ask={ask} remaining={remaining} />
-              ) : (
+              ) : !libraryState ? (
                 <Examples scoped={!!ids.length} ask={ask} />
-              )}
+              ) : null}
             </div>
           )}
         </div>
