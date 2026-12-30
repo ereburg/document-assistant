@@ -29,11 +29,7 @@ test("production login, answer, scan, focus return and persisted history", async
     expect(asset.status()).toBe(200);
     expect(asset.headers()["content-type"]).toContain(type);
   }
-  await page.getByRole("button", { name: "Попробовать демо" }).click();
-  await page.getByRole("button", { name: "Без тура" }).click();
-  await page.getByRole("combobox", { name: "Провайдер" }).click();
-  await page.getByRole("option", { name: "Демо", exact: true }).click();
-  await page.getByRole("button", { name: /Где получить/ }).click();
+  await page.getByRole("button", { name: "Открыть пример" }).click();
   const quote = page.locator(".quote-card").first();
   await expect(quote).toContainText("кабинете 214");
   await quote.press("Enter");

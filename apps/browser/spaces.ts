@@ -11,8 +11,10 @@ export function belongsTo(id: string): Space {
 // Old backups had no space. Inspect every reference, including unresolved choices.
 export function references(chat: Chat) {
   const groups = new Set<Space>();
+  for (const id of chat.scopeIds ?? []) groups.add(belongsTo(id));
   if (chat.scope) groups.add(belongsTo(chat.scope));
   for (const turn of chat.turns) {
+    for (const id of turn.searchedIds ?? []) groups.add(belongsTo(id));
     if (turn.searchedIn) groups.add(belongsTo(turn.searchedIn));
     for (const ref of [turn.source, ...(turn.additionalSources ?? []), ...(turn.choices ?? [])]) {
       if (ref) groups.add(belongsTo(ref.id));

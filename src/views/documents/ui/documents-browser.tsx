@@ -1,11 +1,17 @@
 "use client";
 
+import { NativeSelect } from "@/shared/ui/input";
+import { SearchIcon } from "@/shared/ui/icons";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { Search, ListFilter, Files, Upload, ArrowDown, ArrowUp } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { ListFilter, Files, Upload, ArrowDown, ArrowUp } from "lucide-react";
 import type { z } from "zod";
-import { useUploadDocument, UploadBusy } from "@/features/upload-document";
+import { useUploadDocument, UploadBusy, UploadReport } from "@/features/upload-document";
 import {
+  LibrarySwitch,
+  useLibrarySpace,
+  rememberLibrarySpace,
+  type LibrarySpace,
   documentLabel,
   documentList,
   fileInfo,
@@ -15,7 +21,9 @@ import {
 } from "@/entities/document";
 import { InputGroup, InputGroupInput, InputGroupAddon } from "@/shared/ui/context/input-group";
 import { Button } from "@/shared/ui/button";
-import { Skeleton } from "@/shared/ui/context/skeleton";
+import { FileCard, FileList } from "@/shared/ui/files";
+import { EmptyState, Badge, tabPanel } from "@/shared/ui/states";
+import { DocumentSkeleton } from "@/shared/ui/context/skeleton";
 import { Spinner } from "@/shared/ui/spinner";
 import { DocumentActions } from "@/features/document-controls/ui/document-actions";
 import { DeleteDocument } from "@/features/document-controls/ui/delete-document";
@@ -33,13 +41,28 @@ export function DocumentsBrowser() {
     "Не удалось загрузить список документов",
     indexing,
   );
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState("");
   const [status, setStatus] = useState("");
   const [oldest, setOldest] = useState(false);
   const [filters, setFilters] = useState(false);
-  const filtered = data?.documents
-    .filter(
+  const panelId = useId();
+  const space = useLibrarySpace();
+  const examples = space === "examples";
+  function changeSpace(next: LibrarySpace) {
+    rememberLibrarySpace(next);
+    sessionStorage.removeItem("da-active-conversation");
+    setQuery("");
+    setFormat("");
+    setStatus("");
+    setFilters(false);
+    setOldest(false);
+    setNotice("");
+  }
+  const visible = data?.documents.filter((row) => row.demo === examples);
+  const filtered = visible
+    ?.filter(
       (row) =>
         [row.title, documentLabel(row.title, row.demo)].some((name) =>
           name.toLowerCase().includes(query.trim().toLowerCase()),
@@ -53,41 +76,30 @@ export function DocumentsBrowser() {
       variant="ghost"
       size="sm"
       onClick={() => setOldest(!oldest)}
-      aria-label={oldest ? "Сначала новые" : "Сначала старые"}
+      aria-label={oldest ? "Добавлен · Сначала новые" : "Добавлен · Сначала старые"}
     >
       Добавлен {oldest ? <ArrowUp /> : <ArrowDown />}
     </Button>
   );
   const [deleting, setDeleting] = useState<List["documents"][number] | null>(null);
-  const { busy: uploading, uploadFile } = useUploadDocument();
-  const [uploadError, setUploadError] = useState("");
+  const uploader = useUploadDocument({
+    maxBytes: data?.maxBytes,
+    onAccepted: () => changeSpace("personal"),
+    onComplete: () => requestAnimationFrame(() => uploadButton.current?.focus({ preventScroll: true })),
+  });
+  const uploading = uploader.busy;
   const [notice, setNotice] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
+  const focusUpload = useRef(false);
+  useLayoutEffect(() => {
+    // The trigger disappears after deletion. Wait for the native dialog to release focus.
+    if (!deleting && focusUpload.current) {
+      focusUpload.current = false;
+      uploadButton.current?.focus();
+    }
+  }, [deleting]);
   const limit = formatSize(data?.maxBytes ?? 10485760);
-
-  async function upload(file?: File) {
-    if (!file || uploading) return;
-    setUploadError("");
-    setNotice("");
-    if (!file.size || (data && file.size > data.maxBytes)) {
-      setUploadError(`Выберите непустой файл размером до ${limit}.`);
-      return;
-    }
-    try {
-      const response = await uploadFile(file);
-      if (!response) return;
-      setQuery("");
-      setStatus("");
-      setFormat("");
-      setOldest(false);
-      setNotice(`Файл «${file.name}» принят в обработку`);
-      refresh();
-    } catch {
-      setUploadError("Не удалось подтвердить загрузку. Проверьте список документов перед повтором.");
-      refresh();
-    }
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -97,16 +109,18 @@ export function DocumentsBrowser() {
           ref={fileInput}
           hidden
           type="file"
+          multiple
           accept=".pdf,.docx,.md,.markdown,application/pdf,text/markdown"
           onChange={(event) => {
-            void upload(event.target.files?.[0]);
+            setNotice("");
+            void uploader.uploadFiles(Array.from(event.target.files ?? []));
             event.target.value = "";
           }}
         />
         <Button
           className="bright"
           aria-label={uploading ? "Загрузка файла" : "Загрузить файл"}
-          disabled={uploading}
+          busy={uploading}
           ref={uploadButton}
           size="lg"
           aria-describedby="upload-formats"
@@ -119,135 +133,137 @@ export function DocumentsBrowser() {
           {uploading ? "Загружаю…" : "Загрузить"}
         </Button>
       </header>
-      <UploadBusy showProgress />
-      <span role="status" className="sr-only">
-        {notice}
-      </span>
-      {uploadError && <ResourceError message={uploadError} retry={() => fileInput.current?.click()} />}
-      {error && <ResourceError message={error} retry={refresh} />}
-      {!data && !error && (
-        <div role="status" className="space-y-3">
-          <span className="sr-only">Загружаю список документов</span>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
-        </div>
-      )}
-      {data &&
-        (data.documents.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-14 text-center">
-            <Files aria-hidden="true" className="size-10 text-primary" strokeWidth={1.5} />
-            <h2 className="text-xl">Пока нет документов</h2>
-            <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-              Загрузите файл. Когда появится статус «Готов», можно будет задать вопрос в чате.
-            </p>
+      <LibrarySwitch
+        space={space}
+        change={(next) => {
+          uploader.dismiss();
+          changeSpace(next);
+        }}
+        panelId={panelId}
+        disabled={uploading}
+      />
+      <div {...tabPanel(panelId, space)} className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground" role="status">
+          {examples
+            ? "Поиск только по примерам. Загруженные файлы попадут в «Мои документы»."
+            : "Поиск только по вашим файлам. Примеры хранятся отдельно."}
+        </p>
+        <UploadBusy showProgress />
+        <span role="status" className="sr-only">
+          {notice}
+        </span>
+        <UploadReport uploader={uploader} />
+        {error && <ResourceError message={error} retry={refresh} />}
+        {!data && !error && (
+          <div role="status" className="space-y-3">
+            <span className="sr-only">Загружаю список документов</span>
+            {[0, 1, 2].map((i) => (
+              <DocumentSkeleton key={i} />
+            ))}
           </div>
-        ) : (
-          <section className="flex flex-col gap-4">
-            <div className="file-tools flex items-center justify-between gap-3">
-              <InputGroup className="min-w-0">
-                <InputGroupInput
-                  type="search"
-                  aria-label="Поиск по файлам"
-                  placeholder="Найти документ"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-              </InputGroup>
-              <Button variant="outline" aria-expanded={filters} onClick={() => setFilters(!filters)}>
-                <ListFilter /> Фильтры {(status || format) && "· " + [status, format].filter(Boolean).length}
-              </Button>
-            </div>
-            {filters && (
-              <div className="filters flex flex-wrap items-center gap-3 text-sm">
-                <select aria-label="Формат" value={format} onChange={(e) => setFormat(e.target.value)}>
-                  <option value="">Все форматы</option>
-                  <option>PDF</option>
-                  <option>DOCX</option>
-                  <option>Markdown</option>
-                </select>
-                <select aria-label="Статус" value={status} onChange={(e) => setStatus(e.target.value)}>
-                  <option value="">Все статусы</option>
-                  <option value="ready">Готов</option>
-                  <option value="pending">Обработка</option>
-                  <option value="failed">Ошибка</option>
-                </select>
-                <div className="md:hidden">{order}</div>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setFormat("");
-                    setStatus("");
-                    setOldest(false);
-                  }}
-                >
-                  Сбросить
+        )}
+        {data &&
+          (!visible?.length ? (
+            <EmptyState
+              icon={<Files />}
+              heading={<h2>{examples ? "Нет доступных примеров" : "Пока нет документов"}</h2>}
+              description={
+                examples
+                  ? "Вернитесь в «Мои документы», чтобы добавить свой файл."
+                  : "Загрузите файл. Когда появится статус «Готов», можно будет задать вопрос в чате."
+              }
+            />
+          ) : (
+            <section className="document-library flex flex-col gap-4">
+              <div className="file-tools flex items-center justify-between gap-3">
+                <InputGroup className="min-w-0">
+                  <InputGroupInput
+                    type="search"
+                    ref={searchInput}
+                    aria-label="Поиск по файлам"
+                    placeholder="Поиск файлов"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  <InputGroupAddon>
+                    <SearchIcon />
+                  </InputGroupAddon>
+                </InputGroup>
+                <Button variant="outline" aria-expanded={filters} onClick={() => setFilters(!filters)}>
+                  <ListFilter /> Фильтры{" "}
+                  {(status || format) && "· " + [status, format].filter(Boolean).length}
                 </Button>
               </div>
-            )}
-            {!filtered?.length && (
-              <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-                Файлы не найдены
-              </p>
-            )}
-            <div>
-              <div className="file-row file-heading">
-                <span>Название</span>
-                <span>Статус</span>
-                <div>{order}</div>
-              </div>
-              <ul aria-label="Список документов">
-                {filtered?.map((row) => {
-                  const ext = fileInfo(row.mime).replace("Markdown", "MD");
-                  return (
-                    <li key={row.id} className="file-item">
-                      <div className="file-row">
-                        <div className="flex min-w-0 items-center gap-3 md:gap-4">
-                          <span className="file-badge" data-format={ext} aria-hidden>
-                            {ext}
-                          </span>
-                          <div className="min-w-0">
-                            <Link
-                              href={`/documents/${row.id}`}
-                              title={row.title}
-                              className="block truncate font-semibold hover:underline focus-visible:whitespace-normal focus-visible:wrap-anywhere"
-                            >
-                              {documentLabel(row.title, row.demo)}
-                            </Link>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {row.demo && <span className="block truncate">{row.title}</span>}
-                              {fileInfo(row.mime, row.pageCount)} · {formatSize(row.sizeBytes)}
-                              {row.demo && " · Демо"}
-                            </p>
-                          </div>
-                        </div>
-                        <DocumentStatus row={row} />
-                        <time
-                          className="hidden text-sm text-muted-foreground md:block"
-                          dateTime={row.createdAt}
-                        >
-                          {new Date(row.createdAt).toLocaleDateString("ru-RU", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </time>
-                        <DocumentActions row={row} remove={() => setDeleting(row)} />
-                      </div>
-                      <DocumentProgress row={row} refresh={refresh} />
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </section>
-        ))}
-      <div className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
-        <span>Файлов · {filtered?.length ?? 0}</span>
-        <span id="upload-formats">PDF, DOCX, MD · до {limit}</span>
+              {filters && (
+                <div className="filters flex flex-wrap items-center gap-3 text-sm">
+                  <NativeSelect
+                    aria-label="Формат"
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value)}
+                  >
+                    <option value="">Все форматы</option>
+                    <option>PDF</option>
+                    <option>DOCX</option>
+                    <option>Markdown</option>
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label="Статус"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">Все статусы</option>
+                    <option value="ready">Готов</option>
+                    <option value="pending">Обработка</option>
+                    <option value="failed">Ошибка</option>
+                  </NativeSelect>
+                  <div className="compact-order">{order}</div>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setFormat("");
+                      setStatus("");
+                      setOldest(false);
+                    }}
+                  >
+                    Сбросить
+                  </Button>
+                </div>
+              )}
+              {!filtered?.length && (
+                <EmptyState
+                  icon={<SearchIcon />}
+                  heading={<span role="status">Файлы не найдены</span>}
+                  description="Измените запрос или сбросьте фильтры."
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setFormat("");
+                      setStatus("");
+                      setQuery("");
+                      searchInput.current?.focus();
+                    }}
+                  >
+                    Сбросить поиск и фильтры
+                  </Button>
+                </EmptyState>
+              )}
+              {!!filtered?.length && (
+                <FileList
+                  label="Список документов"
+                  headings={{ name: "Название", status: "Статус", date: order }}
+                >
+                  {filtered.map((row) => (
+                    <DocumentCard key={row.id} row={row} refresh={refresh} remove={() => setDeleting(row)} />
+                  ))}
+                </FileList>
+              )}
+            </section>
+          ))}
+        <div className="flex flex-wrap justify-between gap-2 text-[13px] text-muted-foreground">
+          <span>Файлов · {filtered?.length ?? 0}</span>
+          <span id="upload-formats">PDF, DOCX, MD · до {limit}</span>
+        </div>
       </div>
       {deleting && (
         <DeleteDocument
@@ -255,12 +271,58 @@ export function DocumentsBrowser() {
           cancel={() => setDeleting(null)}
           removed={() => {
             setNotice(`Документ «${deleting.title}» удалён`);
+            focusUpload.current = true;
             setDeleting(null);
-            uploadButton.current?.focus();
             refresh();
           }}
         />
       )}
     </div>
+  );
+}
+
+export function DocumentCard({
+  row,
+  refresh,
+  remove,
+}: {
+  row: List["documents"][number];
+  refresh: () => void;
+  remove: () => void;
+}) {
+  const name = documentLabel(row.title, row.demo);
+  const format = fileInfo(row.mime);
+  return (
+    <FileCard
+      className="file-item"
+      format={format === "Markdown" ? "MD" : format}
+      opener={
+        <Link href={`/documents/${row.id}`} title={row.title}>
+          {name}
+        </Link>
+      }
+      meta={
+        <>
+          {row.demo && name !== row.title && <span className="block w-full truncate">{row.title}</span>}
+          {row.demo && <Badge>Пример</Badge>}
+          <span>
+            {format === "PDF" && !!row.pageCount && `${row.pageCount} стр. · `}
+            {formatSize(row.sizeBytes)}
+          </span>
+        </>
+      }
+      status={<DocumentStatus row={row} />}
+      date={
+        <time dateTime={row.createdAt}>
+          {new Date(row.createdAt).toLocaleDateString("ru-RU", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })}
+        </time>
+      }
+      actions={<DocumentActions row={row} remove={remove} />}
+      detail={<DocumentProgress row={row} refresh={refresh} />}
+    />
   );
 }

@@ -1,0 +1,21 @@
+.kui-dialog form.history-rename {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  margin: 0;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  font-size: 14px;
+}
+.history-rename label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.history-rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}

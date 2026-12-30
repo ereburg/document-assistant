@@ -1,10 +1,14 @@
+import { Tooltip } from "@/shared/ui/feedback";
+import { Action } from "@/shared/ui/button";
+import { AddIcon, SendIcon, StopIcon } from "@/shared/ui/icons";
 import { useState, useRef, useEffect } from "react";
 import type { Profiles } from "../model/quota";
 import { maxQuestionChars } from "@/entities/chat-message";
+import { rememberLibrarySpace } from "@/entities/document";
 import { useRouter } from "next/navigation";
-import { useUploadDocument, UploadBusy } from "@/features/upload-document";
+import { useUploadDocument, UploadBusy, UploadReport } from "@/features/upload-document";
 import { ProviderPicker } from "@/widgets/conversation/ui/provider-picker";
-import { ArrowUp, Square, Plus } from "lucide-react";
+
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,6 +20,7 @@ import { DocumentScope, type Scope } from "@/widgets/conversation/ui/document-sc
 
 type Props = Scope & {
   initialText?: string;
+  onDraft: (text: string) => void;
   profiles?: Profiles;
   warning?: React.ReactNode;
   remaining: number;
@@ -29,6 +34,9 @@ export function Composer({
   profiles,
   warning,
   initialText,
+  space,
+  switchLibrary,
+  onDraft,
   remaining,
   continueChat,
   ask,
@@ -38,7 +46,13 @@ export function Composer({
   change,
 }: Props) {
   const router = useRouter();
-  const uploader = useUploadDocument();
+  const uploader = useUploadDocument({
+    onComplete: () => {
+      rememberLibrarySpace("personal");
+      sessionStorage.removeItem("da-active-conversation");
+      router.push("/documents");
+    },
+  });
   const [input, setInput] = useState(initialText ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -54,11 +68,16 @@ export function Composer({
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || blocked || !input.trim()) return;
-        if (ask(input.trim())) setInput("");
+        if (ask(input.trim())) {
+          setInput("");
+          onDraft("");
+          if (window.matchMedia("(pointer: coarse)").matches) field.current?.blur();
+        }
       }}
     >
       {warning}
       <UploadBusy />
+      <UploadReport uploader={uploader} />
       {blocked && (
         <div
           id="question-limit"
@@ -72,13 +91,13 @@ export function Composer({
           ) : (
             <>
               <span>{remaining ? "Вопрос не помещается в историю." : "Достигнут лимит диалога."}</span>
-              <button
+              <Action
                 type="button"
                 className="font-medium text-foreground underline underline-offset-4"
                 onClick={() => continueChat(input)}
               >
                 {length ? "Перенести в новый чат" : "Начать новый чат"}
-              </button>
+              </Action>
             </>
           )}
         </div>
@@ -93,7 +112,10 @@ export function Composer({
           className="max-h-[min(25dvh,10rem)] min-h-12 px-2 py-2 text-base"
           aria-label="Вопрос по документам"
           placeholder="Спросите по документам…"
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            onDraft(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
@@ -103,30 +125,40 @@ export function Composer({
         />
         <InputGroupAddon align="block-end" className="justify-between gap-1 p-0">
           <div className="flex min-w-0 items-center gap-2">
-            <InputGroupButton asChild size="icon-sm" variant="ghost">
-              <label
-                aria-label="Прикрепить файл"
-                aria-disabled={uploader.busy}
-                className="relative cursor-pointer"
-                title="Прикрепить файл"
-              >
-                <Plus />
-                <input
-                  type="file"
-                  accept=".pdf,.md,.docx,.markdown"
-                  className="sr-only"
-                  disabled={busy || uploader.busy}
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!file) return;
-                    const result = await uploader.uploadFile(file).catch(() => null);
-                    if (result) router.push("/documents");
-                  }}
-                />
-              </label>
-            </InputGroupButton>
-            <DocumentScope ids={ids} change={change} busy={busy} />
+            <Tooltip
+              text="Прикрепить файл"
+              describe={false}
+              trigger={
+                <InputGroupButton asChild size="icon-sm" variant="ghost">
+                  <label
+                    aria-label="Прикрепить файл"
+                    aria-disabled={busy || uploader.busy}
+                    aria-busy={uploader.busy}
+                    className="relative cursor-pointer"
+                  >
+                    <AddIcon />
+                    <input
+                      type="file"
+                      accept=".pdf,.md,.docx,.markdown"
+                      className="sr-only"
+                      disabled={busy || uploader.busy}
+                      multiple
+                      onChange={(event) => {
+                        void uploader.uploadFiles(Array.from(event.target.files ?? []));
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                </InputGroupButton>
+              }
+            />
+            <DocumentScope
+              space={space}
+              switchLibrary={switchLibrary}
+              ids={ids}
+              change={change}
+              busy={busy}
+            />
           </div>
           <div className="ml-auto flex items-center gap-1">
             <ProviderPicker data={profiles} />
@@ -138,7 +170,7 @@ export function Composer({
                 aria-label="Стоп"
                 onClick={stop}
               >
-                <Square />
+                <StopIcon />
               </InputGroupButton>
             ) : (
               <InputGroupButton
@@ -148,7 +180,7 @@ export function Composer({
                 aria-label="Спросить"
                 disabled={blocked || !input.trim()}
               >
-                <ArrowUp />
+                <SendIcon />
               </InputGroupButton>
             )}
           </div>

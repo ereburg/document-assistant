@@ -92,7 +92,7 @@ for (const width of [390, 1360]) {
     await expect(page.locator(".answer")).toContainText("214");
     await show(1, "214");
     await choose("Три документа");
-    await expect(page.locator(".source-compact .source-index")).toHaveText(["1", "2", "3"]);
+    await expect(page.locator(".source-compact .kui-index")).toHaveText(["1", "2", "3"]);
     await expect(page.locator(".source-toggle, .source-thumb")).toHaveCount(0);
     // Each number should share its line with text, even on a narrow phone.
     await page.evaluate(() => document.fonts.ready);
@@ -113,7 +113,7 @@ for (const width of [390, 1360]) {
     await show(1, "480");
     await show(2, "октября");
     await show(3, "214");
-    await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(6);
+    await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(7);
   });
 }
 
@@ -135,7 +135,7 @@ test("обзор примеров изолирован от своих файл�
     "Договор аренды.pdf",
     "Памятка пациента.pdf",
   ]);
-  await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(6);
+  await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(7);
   await expect(
     page.getByLabel("Область поиска").locator("option").filter({ hasText: "receipt.pdf" }),
   ).toHaveCount(0);
@@ -181,11 +181,16 @@ test("обзор примера сохраняет прежний диалог �
   await page.getByRole("button", { name: /Сумма в квитанции/ }).click();
   await expect(page.locator(".quote strong")).toHaveText("Квитанция.pdf");
   await page.getByRole("button", { name: /^Документы/ }).click();
-  await expect(button("Удалить rental.pdf")).toHaveCount(0);
+  await expect(button("Действия с файлом «rental.pdf»")).toHaveCount(0);
   await button("Свои PDF").click();
-  await button("Удалить rental.pdf").click();
+  await button("Действия с файлом «rental.pdf»").click();
+  await page.getByRole("menuitem", { name: "Спросить по файлу" }).click();
+  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("rental.pdf");
+  await page.getByRole("button", { name: /^Документы/ }).click();
+  await button("Действия с файлом «rental.pdf»").click();
+  await page.getByRole("menuitem", { name: "Удалить" }).click();
   await button("Удалить").click();
-  await expect(button("Удалить rental.pdf")).toHaveCount(0);
+  await expect(button("Действия с файлом «rental.pdf»")).toHaveCount(0);
   await button("Примеры").click();
   await button("Новый диалог").click();
   await page.getByLabel("Вопрос по PDF").fill("Обзор документов");

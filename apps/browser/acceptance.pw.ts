@@ -73,6 +73,56 @@ test("явный выбор светлой темы при тёмной сист
   await expect(frame).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
+for (const [colorScheme, width, height] of [
+  ["dark", 320, 568],
+  ["dark", 568, 320],
+  ["light", 390, 844],
+  ["light", 1360, 844],
+] as const) {
+  test(`демотур отделяет подсказку от фона и не закрывает цель · ${colorScheme} ${width}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    if (width < 900) await button(page, "Меню").click();
+    await button(page, "Как это работает").click();
+    const tip = page.getByRole("dialog", { name: "Как работает поиск" });
+    for (const [index, selector] of [".actions", "form", ".quote"].entries()) {
+      await expect(tip).toContainText(`Шаг ${index + 1} из 3`);
+      const target = page.locator(selector);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(tip).toBeInViewport({ ratio: 1 });
+      await expect(target).toBeInViewport({ ratio: 1 });
+      await expect(target).not.toHaveCSS("box-shadow", "none");
+      expect(await tip.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const a = (await tip.boundingBox())!;
+      const b = (await target.boundingBox())!;
+      expect(Math.max(b.y - a.y - a.height, a.y - b.y - b.height)).toBeGreaterThanOrEqual(10);
+      if (colorScheme === "dark" && index === 0) {
+        // Text checks alone miss the case where the panel blends into the page.
+        const contrast = await tip.evaluate((el) => {
+          function luminance(rgb: string) {
+            const [r, g, b] = rgb.match(/\d+/g)!.map((n) => {
+              const v = Number(n) / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          }
+          const style = getComputedStyle(el);
+          if (!parseFloat(style.borderTopWidth)) return 1;
+          return (luminance(style.borderTopColor) + 0.05) / (luminance(style.backgroundColor) + 0.05);
+        });
+        expect(contrast).toBeGreaterThanOrEqual(3);
+      }
+      if (index < 2) await button(page, "Далее").click();
+    }
+    await button(page, "Пропустить").click();
+    await expect(tip).toBeHidden();
+    await expect(page.locator(".web")).not.toHaveClass(/guide/);
+  });
+}
+
 for (const width of [1360, 320]) {
   test("темы, доступность и клавиатура · " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
@@ -166,7 +216,7 @@ for (const width of [1360, 390]) {
       await expect(page.locator(".message").last().locator(".source-thumb canvas")).toBeVisible();
       await page.getByRole("button", { name: /sample\.pdf Страница 2 из/ }).click();
       await expect(mark("20:00")).toBeInViewport();
-      await button(page, "Распознанный текст").click();
+      await page.getByRole("tab", { name: "Распознанный текст", exact: true }).click();
       await expect(page.locator(".transcript mark")).toContainText("20:00");
       await button(page, "Вернуться к ответу").click();
       await expect(page.locator("select option")).toHaveCount(2);
@@ -183,7 +233,7 @@ for (const width of [1360, 390]) {
       await expect(page.locator(".answer")).toContainText("20:00");
       await page.reload();
       await button(page, "Цитата 1").click();
-      await button(page, "Распознанный текст").click();
+      await page.getByRole("tab", { name: "Распознанный текст", exact: true }).click();
       await expect(page.locator(".transcript mark")).toContainText("20:00");
       await button(page, "Вернуться к ответу").click();
       if (width === 390) await button(page, "Меню").click();
@@ -268,7 +318,11 @@ test("телефон · фон Safari, чат, фокус после отпра�
       await expect(page.locator(node)).toHaveCSS("background-color", rgb);
     await button(page, "Сменить тему").click();
   }
-  await button(page, "Офлайн-режим").click();
+  const offline = button(page, "Офлайн-режим");
+  await offline.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Подготовить офлайн-режим");
+  await offline.click();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await audit(page, "предупреждение");
   await page.screenshot({ path: ".cache/screens/390prompt-dark.png", animations: "disabled" });
   await button(page, "Позже").click();
@@ -379,7 +433,7 @@ test("OCR · сверка, смена страницы, адаптив, копи
   await click("Цитата 1");
   await expect(page.locator(".ocr-layer mark").first()).toBeInViewport();
   await click("Увеличить");
-  await click("Рядом");
+  await page.getByRole("tab", { name: "Рядом", exact: true }).click();
   await expect(page.locator(".transcript mark")).toBeInViewport();
   await expect(page.locator(".ocr-layer mark").first()).toBeInViewport();
   await audit(page, "compare");
@@ -388,7 +442,7 @@ test("OCR · сверка, смена страницы, адаптив, копи
   const text = JSON.parse(readFileSync("eval/demo/results.json", "utf8")).pages[1].text;
   await expect(page.locator("body")).toHaveAttribute("data-copied", text);
   await page.setViewportSize({ width: 320, height: 680 });
-  await expect(button(page, "Рядом")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Рядом", exact: true })).toHaveCount(0);
   await expect(page.locator(".sheet")).toBeHidden();
   await click("Предыдущая страница");
   await expect(page.locator(".text-info")).toContainText("Текст PDF");
@@ -396,12 +450,78 @@ test("OCR · сверка, смена страницы, адаптив, копи
   await expect(page.locator(".transcript mark")).toHaveCount(0);
   await expect(page.locator(".text-info")).not.toContainText("Скопировано");
   await expect(page.locator(".paper canvas")).toHaveCount(0);
-  await click("Следующая страница");
+  await click("К цитате");
+  await expect(page.getByRole("tab", { name: "Распознанный текст" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.locator(".transcript mark")).toBeInViewport();
   await audit(page, "mobile OCR");
-  await click("Оригинал");
+  await page.getByRole("tab", { name: "Оригинал", exact: true }).click();
   await expect(page.locator(".tools")).toContainText("110%");
   await expect(page.locator(".ocr-layer mark").first()).toBeInViewport();
   await click("Вернуться к ответу");
   await expect(button(page, "Цитата 1")).toBeFocused();
+});
+
+for (const width of [320, 1280]) {
+  test("OCR · возврат к раннему ответу с черновиком · " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 680 });
+    await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce" });
+    await page.goto("/");
+    await button(page, "Открыть пример").click();
+    await expect(page.locator(".answer")).toContainText("214");
+    const input = page.getByLabel("Вопрос по PDF");
+    for (let i = 0; i < 3; i++) {
+      await input.fill("Где получить результаты анализов?");
+      await input.press("Enter");
+      await expect(page.locator(".quote")).toHaveCount(i + 2);
+    }
+    await input.fill("Черновик следующего вопроса");
+    const card = page.locator(".quote").nth(1);
+    await card.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await expect(card).toBeInViewport({ ratio: 1 });
+    const scroll = () => page.locator("main > section").evaluate((node) => node.scrollTop);
+    const top = await scroll();
+    expect(top).toBeGreaterThan(0);
+    await card.click();
+    await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeInViewport();
+    await page.getByRole("tab", { name: "Распознанный текст" }).click();
+    await expect(page.locator(".transcript mark")).toContainText("214");
+    await button(page, "Вернуться к ответу").click();
+    await expect(card).toBeFocused();
+    await expect(input).toHaveValue("Черновик следующего вопроса");
+    await expect.poll(async () => Math.abs((await scroll()) - top)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("OCR · встроенная памятка и импорт того же файла без фрагментов печати", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await button("Открыть пример").click();
+  await button("Цитата 1").click();
+  const ocr = page.getByRole("tab", { name: "Распознанный текст" });
+  await ocr.click();
+  const transcript = page.getByRole("region", { name: "Текст страницы" });
+  const expected = await transcript.innerText();
+  expect(expected).toContain("01. Личный кабинет");
+  expect(expected).toContain("02. Выдача результатов.");
+  expect(expected).toMatch(/личность[.]\s+Клиника «Северная» 2\/2$/);
+  await expect(transcript.locator("mark")).toContainText("214");
+  await button("Вернуться к ответу").click();
+  await startDownload(page);
+  await expect(button("Доступно офлайн")).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Добавить PDF").click()]);
+  await chooser.setFiles(resolve("eval/demo/results.pdf"));
+  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("results.pdf", {
+    timeout: 45000,
+  });
+  await page.getByLabel("Вопрос по PDF").fill("Где получить результаты анализов?");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /results\.pdf Страница 2 из/ }).click();
+  await ocr.click();
+  await expect(transcript).toHaveText(expected);
+  await expect(transcript.locator("mark")).toContainText("214");
+  await page.getByRole("tab", { name: "Оригинал" }).click();
+  await expect(page.locator(".ocr-layer mark").filter({ hasText: "214" }).first()).toBeInViewport();
 });

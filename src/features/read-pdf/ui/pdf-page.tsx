@@ -1,15 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RotateIcon } from "@/shared/ui/icons";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, TextLayer, RenderTask } from "pdfjs-dist";
 import { makeOcrLayer } from "@/features/read-pdf/ui/ocr-layer";
 import { useResource } from "@/shared/lib/use-resource";
-import { ocrLayer, type OcrLayer, pdfMatch, documentKeys } from "@/entities/document";
-import { RotateCw } from "lucide-react";
+import { ocrPage, type OcrLayer, pdfMatch, documentKeys } from "@/entities/document";
+
 import { Button } from "@/shared/ui/button";
 import { Spinner } from "@/shared/ui/spinner";
 
+import { ReaderModes, PageText, type ReaderMode } from "@context/ui/reader";
+import { tabPanel } from "@context/ui/states";
+import "./pdf-view.css";
+
+const largeScreen = "(min-width: 901px)";
+function subscribe(notify: () => void) {
+  const view = matchMedia(largeScreen);
+  view.addEventListener("change", notify);
+  return () => view.removeEventListener("change", notify);
+}
+
+// Keep the view and rotation above the docked/dialog boundary.
+export function usePageView(full: boolean, expand: (next: boolean) => void) {
+  const [requested, choose] = useState<ReaderMode>("original");
+  const [rotation, rotate] = useState(0);
+  const large = useSyncExternalStore(
+    subscribe,
+    () => matchMedia(largeScreen).matches,
+    () => false,
+  );
+  const mode = requested === "compare" && (!large || !full) ? "text" : requested;
+  function change(next: ReaderMode) {
+    if (next === "compare" && !full) expand(true);
+    choose(next);
+  }
+  return { mode, change, large, rotation, turn: () => rotate((value) => (value + 90) % 360) };
+}
+
 type Props = {
+  view: ReturnType<typeof usePageView>;
   id: string;
   number: number;
   zoom: number;
@@ -23,18 +53,33 @@ export function PdfPage({ enabled, ...props }: Props & { enabled?: boolean }) {
   return enabled ? <Original key={props.id} {...props} /> : props.children;
 }
 
-function Original({ id, number, scanned, zoom, context = "", range, children }: Props) {
+function Original({ id, number, scanned, zoom, context = "", range, children, view }: Props) {
+  const {
+    data: scan,
+    error,
+    refresh,
+  } = useResource(
+    documentKeys.ocr(id, number),
+    ocrPage,
+    "Не удалось загрузить распознанный текст",
+    undefined,
+    !!scanned,
+  );
+  const retryScan = scanned && error ? refresh : undefined;
+  const panel = useId();
+  const { mode, rotation } = view;
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
-  const [rotation, setRotation] = useState(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [textOnly, setTextOnly] = useState(false);
   const url = "/api/documents/" + encodeURIComponent(id) + "/original";
   useEffect(() => {
     let closed = false;
     let task: PDFDocumentLoadingTask | undefined;
     const controller = new AbortController();
     async function open() {
+      // A discarded StrictMode effect must not start a second PDF download.
+      await Promise.resolve();
+      if (closed) return;
       const [lib, response] = await Promise.all([
         import("pdfjs-dist"),
         fetch(url, { cache: "no-store", signal: controller.signal }),
@@ -65,67 +110,149 @@ function Original({ id, number, scanned, zoom, context = "", range, children }: 
     };
   }, [url, attempt]);
 
+  const fallback = <div className="pdf-fallback">{children}</div>;
+  const transcript = (text: string) => (
+    <PageText
+      key={number}
+      page={number}
+      text={text}
+      ocr={!!scanned}
+      quote={context}
+      range={range}
+      zoom={mode === "text" ? zoom : 100}
+    />
+  );
   return (
-    <>
+    <section className="pdf-view">
+      <ReaderModes id={panel} mode={mode} small={!view.large} scanned={!!scanned} change={view.change} />
       <div className="pdf-options">
-        {scanned && (
-          <span className="ocr-label" title="Текст распознан автоматически. Сверяйте с оригиналом.">
-            OCR
-          </span>
-        )}
-        {failed && <span role="alert">Оригинал недоступен</span>}
-        {!failed && !textOnly && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Повернуть страницу"
-            onClick={() => setRotation((rotation + 90) % 360)}
-          >
-            <RotateCw />
+        {scanned && <span className="ocr-label">OCR</span>}
+        {!failed && mode !== "text" && (
+          <Button variant="ghost" size="icon-sm" aria-label="Повернуть вправо" onClick={view.turn}>
+            <RotateIcon />
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            if (failed) {
-              setPdf(undefined);
-              setFailed(false);
-              setAttempt(attempt + 1);
-              setTextOnly(false);
-            } else setTextOnly(!textOnly);
-          }}
-        >
-          {failed ? "Повторить" : textOnly ? "Показать PDF" : "Текст"}
-        </Button>
         <Button variant="ghost" size="sm" asChild>
           <a href={url} download>
             Скачать PDF
           </a>
         </Button>
       </div>
-      {textOnly || failed ? (
-        children
-      ) : pdf ? (
-        <PageWithLayer
-          key={number}
-          pdf={pdf}
-          rotation={rotation}
-          number={number}
-          zoom={zoom}
-          context={context}
-          scanKey={scanned ? documentKeys.ocr(id, number) : undefined}
-          range={range}
-          onFailure={setFailed}
-        />
-      ) : (
-        <p className="pdf-loading" role="status">
-          <Spinner />
-          Открываю PDF…
-        </p>
+      {retryScan && (
+        <div className="pdf-retry">
+          <span role="alert">Текст скана недоступен</span>
+          <Button variant="ghost" size="sm" onClick={retryScan}>
+            Повторить загрузку OCR
+          </Button>
+        </div>
       )}
-    </>
+      {failed && (
+        <div className="pdf-retry">
+          <span role="alert">Оригинал недоступен</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setPdf(undefined);
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Повторить
+          </Button>
+        </div>
+      )}
+      <div {...tabPanel(panel, mode)} className="pdf-panels" data-mode={mode}>
+        {mode !== "text" && (
+          <div className="pdf-original">
+            {failed ? (
+              fallback
+            ) : pdf ? (
+              <PageCanvas
+                key={number}
+                pdf={pdf}
+                number={number}
+                rotation={rotation}
+                zoom={zoom}
+                scan={scanned ? scan : undefined}
+                context={scanned && !scan ? "" : context}
+                range={range}
+                onFailure={setFailed}
+              />
+            ) : (
+              <p className="pdf-loading" role="status">
+                <Spinner />
+                Открываю PDF…
+              </p>
+            )}
+          </div>
+        )}
+        {mode !== "original" &&
+          (scanned ? (
+            scan ? (
+              transcript(scan.text ?? scan.words.map(([word]) => word).join(" "))
+            ) : retryScan ? (
+              fallback
+            ) : (
+              <p role="status" className="pdf-loading">
+                Открываю текст…
+              </p>
+            )
+          ) : failed ? (
+            fallback
+          ) : pdf ? (
+            <NativeText key={number} pdf={pdf} number={number} render={transcript} fallback={fallback} />
+          ) : (
+            <p role="status" className="pdf-loading">
+              Открываю текст…
+            </p>
+          ))}
+      </div>
+    </section>
   );
+}
+
+// Search chunks deliberately overlap. Use the actual PDF page when copying.
+function NativeText({
+  pdf,
+  number,
+  render,
+  fallback,
+}: {
+  pdf: PDFDocumentProxy;
+  number: number;
+  render: (text: string) => ReactNode;
+  fallback: ReactNode;
+}) {
+  const [text, setText] = useState<string | null>();
+  useEffect(() => {
+    let live = true;
+    void pdf
+      .getPage(number)
+      .then((page) => page.getTextContent())
+      .then(({ items }) => {
+        if (live)
+          setText(
+            items
+              .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : "") : ""))
+              .join("")
+              .trim(),
+          );
+      })
+      .catch(() => {
+        if (live) setText(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [pdf, number]);
+  if (text === undefined)
+    return (
+      <p className="pdf-loading" role="status">
+        Открываю текст…
+      </p>
+    );
+  return text === null ? fallback : render(text);
 }
 
 type Layer = { layer: Pick<TextLayer, "textDivs" | "textContentItemsStr">; width: number };
@@ -138,30 +265,6 @@ type CanvasProps = {
   range?: readonly [number, number];
   onFailure: (failed: boolean) => void;
 };
-
-function PageWithLayer({
-  scanKey,
-  ...props
-}: CanvasProps & { scanKey?: ReturnType<typeof documentKeys.ocr> }) {
-  return scanKey ? <ScannedPage queryKey={scanKey} {...props} /> : <PageCanvas {...props} />;
-}
-
-function ScannedPage({
-  queryKey,
-  ...props
-}: CanvasProps & { queryKey: ReturnType<typeof documentKeys.ocr> }) {
-  const { data, error, refresh } = useResource(queryKey, ocrLayer, "Не удалось загрузить распознанный текст");
-  return (
-    <>
-      {error && (
-        <Button variant="ghost" size="sm" onClick={refresh}>
-          Повторить загрузку OCR
-        </Button>
-      )}
-      <PageCanvas {...props} scan={data} context={data ? props.context : ""} />
-    </>
-  );
-}
 
 function PageCanvas({
   pdf,
@@ -289,7 +392,7 @@ function PageCanvas({
     <div ref={frame} className="pdf-frame">
       {miss && (
         <p role="status" className="pdf-notice">
-          Не удалось точно выделить фрагмент. Откройте «Текст» для сверки.
+          Не удалось точно выделить фрагмент. Переключитесь на текст для сверки.
         </p>
       )}
       {!rendered && (

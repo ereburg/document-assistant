@@ -1,6 +1,10 @@
+import { Switch } from "@context/ui/fields";
+import { Action, Button } from "@context/ui/button";
+import { StopIcon } from "@context/ui/icons";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ChevronsRight, Square, X } from "lucide-react";
-import { Modal, MessageHeading } from "./controls";
+import { ChevronsRight } from "lucide-react";
+import { Dialog } from "@context/ui/dialog";
+import { MessageHeading } from "./controls";
 import type { Turn } from "./model";
 
 const key = "context-demo";
@@ -41,31 +45,30 @@ export function PreferencesDialog({
   close: () => void;
 }) {
   return (
-    <Modal name="Настройки" kind="preferences" close={close}>
-      <div className="row">
-        <h2>Настройки</h2>
-        <button className="icon" aria-label="Закрыть настройки" onClick={close}>
-          <X />
-        </button>
-      </div>
-      <button
-        className="demo-switch"
-        role="switch"
-        aria-checked={enabled}
-        aria-describedby="demo-help"
-        onClick={() => change(!enabled)}
-      >
-        Демонстрационный режим
-        <span aria-hidden="true" />
-      </button>
+    <Dialog
+      open
+      title="Настройки"
+      className="preferences"
+      closeLabel="Закрыть настройки"
+      onRequestClose={close}
+    >
+      <label className="demo-switch" htmlFor="demo-mode">
+        Показывать ответ постепенно
+        <Switch
+          id="demo-mode"
+          checked={enabled}
+          aria-describedby="demo-help"
+          onChange={(event) => change(event.currentTarget.checked)}
+        />
+      </label>
       <p id="demo-help">
-        Поиск работает на устройстве. В деморежиме найденный текст появляется по частям за 2–3 секунды.
-        Задержка имитируется, нейросеть не используется.
+        Поиск работает на устройстве. Готовый ответ появляется по частям за 2–3 секунды. Эта настройка не
+        влияет на поиск и выбор документов.
       </p>
-      <button className="primary" onClick={close}>
+      <Button className="primary" onClick={close}>
         Готово
-      </button>
-    </Modal>
+      </Button>
+    </Dialog>
   );
 }
 
@@ -127,14 +130,14 @@ export function AnswerPlayback({
         </div>
       )}
       <div className="playback-actions">
-        <button onClick={() => settle(finish)}>
+        <Action onClick={() => settle(finish)}>
           <ChevronsRight />
           Показать сразу
-        </button>
-        <button onClick={() => settle(cancel)}>
-          <Square />
+        </Action>
+        <Action onClick={() => settle(cancel)}>
+          <StopIcon />
           Отменить
-        </button>
+        </Action>
       </div>
     </div>
   );

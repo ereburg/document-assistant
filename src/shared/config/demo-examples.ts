@@ -1,7 +1,8 @@
 import { Coins, Phone, ScanText } from "lucide-react";
+import { firstQuestion } from "./first-question";
 export const demoExamples = [
   {
-    question: "Где получить результаты анализов?",
+    question: firstQuestion,
     title: "Выдача результатов",
     label: "Скан PDF",
     Icon: ScanText,

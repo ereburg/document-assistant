@@ -1,13 +1,13 @@
 "use client";
 
 import { CalendarDays, Layers, Info } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { z } from "zod";
 import { usageResponse, money, usageKey } from "@/entities/usage";
 import { percent } from "@/shared/lib/percent";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 import { useResource } from "@/shared/lib/use-resource";
-import { Button } from "@/shared/ui/button";
+import { Tabs, tabPanel, EmptyState } from "@/shared/ui/states";
 import { Progress } from "@/shared/ui/progress";
 import { Skeleton } from "@/shared/ui/context/skeleton";
 
@@ -53,7 +53,9 @@ function Bars({
 }
 
 function SummaryView({ data }: { data: Summary }) {
+  const id = useId();
   const [daily, setDaily] = useState(true);
+  const period = daily ? "day" : "all";
   const rows = daily ? data.todayBreakdown : data;
   const total = daily ? data.today : data.total;
   const spent = data.platformToday ?? data.today;
@@ -95,28 +97,29 @@ function SummaryView({ data }: { data: Summary }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[19px]">Детализация</h2>
-        <div role="group" aria-label="Период детализации" className="period flex rounded-xl bg-muted p-1">
-          {[true, false].map((day) => (
-            <Button
-              key={String(day)}
-              size="sm"
-              variant="ghost"
-              aria-pressed={daily === day}
-              onClick={() => setDaily(day)}
-            >
-              {day ? "Сегодня" : "За всё время"}
-            </Button>
-          ))}
-        </div>
+        <Tabs
+          label="Период детализации"
+          panelId={id}
+          value={period}
+          items={[
+            { value: "day", label: "Сегодня" },
+            { value: "all", label: "За всё время" },
+          ]}
+          onChange={(v) => setDaily(v === "day")}
+        />
       </div>
-      <div aria-live="polite" className="breakdown grid md:grid-cols-2">
+      <div {...tabPanel(id, period)} aria-live="polite" className="breakdown grid md:grid-cols-2">
         {rows.byProvider.length ? (
           <>
             <Bars title="По провайдерам" rows={rows.byProvider} total={total} />
             <Bars title="По типу запроса" rows={rows.byKind} labels={kinds} total={total} />
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">За этот период запросов не было.</p>
+          <EmptyState
+            className="md:col-span-2"
+            icon={<CalendarDays />}
+            heading="За этот период запросов не было."
+          />
         )}
       </div>
     </>

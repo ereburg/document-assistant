@@ -37,6 +37,7 @@ export const documents = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     isDemoCorpus: boolean("is_demo_corpus").notNull().default(false),
+    uploadOperationId: uuid("upload_operation_id"),
     title: text("title").notNull(),
     mime: text("mime").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
@@ -52,6 +53,7 @@ export const documents = pgTable(
   },
   (table) => [
     index("documents_queue_idx").on(table.status, table.availableAt),
+    uniqueIndex("documents_owner_upload_operation").on(table.userId, table.uploadOperationId),
     index("documents_user_created_idx").on(table.userId, table.createdAt),
     index("documents_demo_corpus_idx").on(table.isDemoCorpus),
   ],
@@ -104,6 +106,9 @@ export const chats = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     externalId: text("external_id").notNull(),
+    space: text("library_space", { enum: ["personal", "examples", "legacy"] })
+      .notNull()
+      .default("legacy"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -112,6 +117,7 @@ export const chats = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    index("chats_library_recent").on(table.userId, table.space, table.updatedAt, table.id),
     index("chats_recent").on(table.userId, table.updatedAt),
     uniqueIndex("chats_owner_key").on(table.userId, table.externalId),
     index("chats_user_created_idx").on(table.userId, table.createdAt),

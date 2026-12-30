@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { readLibrarySpace, type LibrarySpace } from "@/entities/document";
+import { Alert } from "@/shared/ui/feedback";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { chatDetail, type Conversation } from "@/entities/chat";
 
@@ -9,19 +11,32 @@ export function rememberConversation(id: string | null) {
   else sessionStorage.removeItem(activeKey);
 }
 
-export type Draft = { text: string; ids: string[] };
-export type OpenChat = Conversation & { initialFile?: string; draft?: Draft };
+export type Draft = { text: string; ids: string[]; space?: LibrarySpace };
+// In-memory only. Remounting the authenticated shell drops all drafts.
+const DraftContext = createContext<Map<string, Draft> | null>(null);
+export function WorkspaceDrafts({ children }: { children: ReactNode }) {
+  const [drafts] = useState(() => new Map<string, Draft>());
+  return <DraftContext.Provider value={drafts}>{children}</DraftContext.Provider>;
+}
+export function useDrafts() {
+  const drafts = useContext(DraftContext);
+  if (!drafts) throw Error("Нет рабочего пространства");
+  return drafts;
+}
+export type OpenChat = Conversation & { initialFile?: string; initialSpace?: LibrarySpace; draft?: Draft };
 export type SelectChat = (id: string | null, draft?: Draft) => void;
 type Props = {
   children: (chat: OpenChat, select: SelectChat) => ReactNode;
 };
 
 export function ConversationLoader({ children }: Props) {
+  const drafts = useDrafts();
   const [selection, setSelection] = useState<{ id: string | null; draft?: Draft }>();
   const [chat, setChat] = useState<OpenChat>();
   const [failed, setFailed] = useState(false);
 
   function select(id: string | null, draft?: Draft) {
+    if (location.pathname.startsWith("/chat/")) window.history.replaceState(null, "", "/chat");
     setFailed(false);
     setChat(undefined);
     setSelection({ id, draft });
@@ -47,26 +62,41 @@ export function ConversationLoader({ children }: Props) {
           const restored = chatDetail.parse(await response.json());
           if (controller.signal.aborted) return;
           rememberConversation(restored.id);
-          setChat(restored);
+          setChat({ ...restored, draft: drafts.get("chat:" + restored.id) });
           return;
         }
         if (response.status !== 404) throw new Error();
       }
+      if (controller.signal.aborted) return;
       rememberConversation(null);
-      setChat({ initialFile, draft: selection?.draft, id: crypto.randomUUID(), title: "", messages: [] });
+      const initialSpace = initialFile
+        ? new URLSearchParams(location.search).get("space") === "examples"
+          ? "examples"
+          : "personal"
+        : undefined;
+      setChat({
+        initialFile,
+        initialSpace,
+        draft:
+          selection?.draft ??
+          (!selection && !initialFile && !id ? drafts.get("new:" + readLibrarySpace()) : undefined),
+        id: crypto.randomUUID(),
+        title: "",
+        messages: [],
+      });
     }
     void restore().catch(() => {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [selection]);
+  }, [selection, drafts]);
 
   if (failed)
     return (
       <div className="m-auto p-4 text-center">
-        <p role="alert" className="mb-4">
+        <Alert tone="error" className="w-full">
           Не удалось открыть диалог
-        </p>
+        </Alert>
         <Button variant="outline" onClick={() => select(selection?.id ?? sessionStorage.getItem(activeKey))}>
           Повторить
         </Button>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Mark } from "@/shared/ui/context/brand";
 import { ThemeToggle } from "@/shared/ui/context/theme-toggle";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/shared/ui/icons";
 export function AccountFrame({
   children,
   settings = false,
@@ -20,7 +20,7 @@ export function AccountFrame({
         </Link>
         {settings && (
           <Link className="back" href="/chat">
-            <ArrowLeft />К чату
+            <BackIcon />К чату
           </Link>
         )}
         <ThemeToggle />

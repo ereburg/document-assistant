@@ -45,6 +45,8 @@ it("pairs the unique scan fact with its actual OCR coordinates and rejects misma
   let recognized = false;
   const pages = await readDemoScan(bytes, async (page, _, layer) => {
     recognized = page === 2 && !!layer?.words.some(([word]) => word === "214");
+    expect(layer?.words.find(([word]) => word === "214")).toEqual(["214", 1277, 1524, 91, 42]);
+    expect(layer?.words.slice(-3).map(([word]) => word)).toEqual(["Клиника", "«Северная»", "2/2"]);
   });
   expect(recognized).toBe(true);
   expect(pages[1].text).toContain("Результаты анализов выдают в кабинете 214 на втором этаже.");

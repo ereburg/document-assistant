@@ -106,7 +106,13 @@ test("новый скан, поиск, подсветка и восстанов�
   await page.getByRole("button", { name: "Скрыть ошибку" }).click();
   await page.getByRole("button", { name: "Меню" }).click();
   await page.getByRole("button", { name: /^Документы/ }).click();
-  await page.getByRole("button", { name: "Удалить новый.pdf" }).click();
+  const actions = page.getByRole("button", { name: "Действия с файлом «новый.pdf»" });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Удалить" }).click();
+  await page.getByRole("button", { name: "Отмена" }).click();
+  await expect(actions).toBeFocused();
+  await actions.press("ArrowUp");
+  await page.getByRole("menuitem", { name: "Удалить" }).press("Enter");
   await page.getByRole("button", { name: "Удалить", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Найдите ответ в PDF" })).toBeVisible();
   await expect(page.getByLabel("Вопрос по PDF")).toHaveCount(0);

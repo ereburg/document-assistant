@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
 import { Button } from "@context/ui/button";
+import { DownloadIcon } from "@context/ui/icons";
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
+
 import { exportCopy, importCopy } from "./backup";
 import { StorageIssue, type Preferences } from "./storage";
-import { Modal } from "./controls";
+import { StorageConfirmation } from "./removal";
 import type { Library } from "./model";
 
 function Capacity() {
@@ -42,7 +44,7 @@ type Props = {
   data: Library;
   preferences: Preferences;
   temporary: boolean;
-  run: (task: () => Promise<void>) => Promise<void>;
+  run: (task: () => Promise<void>, propagate?: boolean) => Promise<void>;
   restore: (copy: Backup) => Promise<void>;
 };
 
@@ -85,7 +87,7 @@ export function DataTools({ data, preferences, temporary, run, restore }: Props)
           onClick={download}
           disabled={!data.documents.length && !data.chats.length}
         >
-          <Download />
+          <DownloadIcon />
           Скачать копию
         </Button>
         <Button className="outline" variant="outline" onClick={() => input.current?.click()}>
@@ -106,26 +108,20 @@ export function DataTools({ data, preferences, temporary, run, restore }: Props)
         />
       </div>
       {copy && (
-        <Modal name="Восстановление" close={() => set(undefined)}>
-          <h3>Заменить библиотеку?</h3>
-          <p>
-            В копии документов — {copy.data.documents.length}, диалогов — {copy.data.chats.length}. Файлы и
-            диалоги обоих разделов, а также настройки будут заменены.{" "}
-            {temporary ? "Копия откроется только в этой вкладке." : ""}
-          </p>
-          <div className="row">
-            <button onClick={() => set(undefined)}>Отмена</button>
-            <button
-              className="primary"
-              onClick={() => {
-                set(undefined);
-                void run(() => restore(copy));
-              }}
-            >
-              Заменить
-            </button>
-          </div>
-        </Modal>
+        <StorageConfirmation
+          open
+          title="Заменить библиотеку?"
+          icon={<Upload />}
+          confirmLabel="Заменить"
+          pendingLabel="Заменяю…"
+          onRequestClose={() => set(undefined)}
+          onConfirm={() => run(() => restore(copy), true)}
+          onConfirmed={() => set(undefined)}
+        >
+          В копии документов — {copy.data.documents.length}, диалогов — {copy.data.chats.length}. Файлы и
+          диалоги обоих разделов, а также настройки будут заменены.{" "}
+          {temporary ? "Копия откроется только в этой вкладке." : ""}
+        </StorageConfirmation>
       )}
     </>
   );

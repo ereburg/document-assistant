@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { DarkThemeIcon, LightThemeIcon } from "@/shared/ui/icons";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/shared/ui/button";
 
@@ -38,7 +38,7 @@ export function ThemeToggle({ label = false }: { label?: boolean } = {}) {
       onClick={toggle}
       aria-label={dark ? "Светлая тема" : "Тёмная тема"}
     >
-      {dark ? <Sun /> : <Moon />}
+      {dark ? <LightThemeIcon /> : <DarkThemeIcon />}
       {label && (dark ? "Светлая тема" : "Тёмная тема")}
     </Button>
   );

@@ -1,4 +1,5 @@
 // Run on Node with scripts/register-alias.mjs. Only the second page is an image.
+import { handoutPage } from "@context/core/demo-scan";
 import { chromium } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -68,7 +69,9 @@ try {
   });
   console.log(pages);
   if (!layer || !pages[1]?.text.includes("кабинете 214")) throw Error("Check scan recognition");
-  ocrLayer.parse(layer);
+  const reviewed = handoutPage(ocrLayer.parse(layer));
+  pages[1] = { ...pages[1], text: reviewed.text };
+  layer = reviewed.layer;
   await writeFile("eval/demo/results.pdf", pdf);
   await writeFile(
     "eval/demo/results.json",

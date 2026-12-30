@@ -40,7 +40,7 @@
     height: 31px;
     color: var(--primary);
   }
-  button,
+  button:not(:where([role="tab"])),
   input {
     color: inherit;
     background: transparent;
@@ -53,17 +53,8 @@
   button {
     cursor: pointer;
     justify-content: center;
-    transition:
-      background-color var(--press),
-      transform var(--press) var(--ease-out-ui);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    button:enabled:active {
-      transform: scale(0.98);
-    }
-  }
-  button:hover,
-  .chosen {
+  button:enabled:hover:not(:where([role="tab"], .out)) {
     background: var(--accent);
     color: var(--primary);
   }
@@ -98,7 +89,20 @@
     flex-direction: column;
     gap: 4px;
   }
-  aside button {
+  aside .current-profile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary);
+    padding: 10px 12px;
+  }
+  aside .kui-tabs {
+    width: 100%;
+  }
+  aside .kui-tabs > button {
+    min-height: 44px;
+  }
+  aside button:not(:where([role="tab"])) {
     justify-content: start;
   }
   h3 {
@@ -141,9 +145,7 @@
     width: 100%;
     margin-top: 8px;
   }
-  input:focus {
-    outline: 2px solid var(--ring);
-  }
+
   .input {
     position: relative;
   }
@@ -183,8 +185,15 @@
     color: var(--primary);
     font-size: 14px;
   }
-  .out {
+  aside .out {
     margin-top: auto;
+  }
+  .out:not([data-danger]) {
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  .out:not([data-danger]):enabled:hover {
+    background: var(--border);
   }
   footer {
     position: fixed;
@@ -202,16 +211,6 @@
   .identity {
     margin: 28px 0 40px;
     gap: 16px;
-  }
-  b {
-    display: grid;
-    place-items: center;
-    background: var(--accent);
-    color: var(--primary);
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    font-size: 20px;
   }
   .row {
     width: 100%;
@@ -334,6 +333,10 @@
   form > div {
     position: relative;
   }
+  form input[autocomplete="current-password"],
+  form input[autocomplete="new-password"] {
+    padding-right: 46px;
+  }
   form .reveal {
     position: absolute;
     right: 0;
@@ -370,15 +373,47 @@
   a:focus-visible {
     outline: 2px solid var(--ring);
   }
-  .mobile-out {
-    display: none;
+  .profile-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .profile-title h1 {
+    margin: 0;
+  }
+  .exit-error {
+    border: 1px solid var(--destructive);
+    padding: 14px;
+    border-radius: 14px;
+    line-height: 1.5;
+  }
+  .exit-error button {
+    font-weight: 600;
   }
   @media (max-width: 700px) {
-    .mobile-out {
-      display: flex;
-      margin-top: 18px;
+    .profile-title .out {
+      margin: 0;
+      font-size: 14px;
+      padding: 0 6px;
+      gap: 6px;
     }
-    aside button {
+    aside .current-profile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--primary);
+      padding: 10px 12px;
+    }
+    aside .kui-tabs {
+      width: 100%;
+    }
+    aside .kui-tabs > button {
+      min-height: 44px;
+    }
+    aside button:not(:where([role="tab"])) {
       padding: 0 10px;
     }
     .back {

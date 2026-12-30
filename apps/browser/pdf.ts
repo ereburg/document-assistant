@@ -1,3 +1,4 @@
+import { handoutPage } from "@context/core/demo-scan";
 import { highlight, highlightScan, scanThumbnail } from "./thumbnail";
 import { bounded, checkSize, openLimit, pageQueue, PdfIssue, rasterScale } from "./processing";
 import { encodeScan } from "./scan-image";
@@ -12,6 +13,7 @@ import type { LocalPdf, Sheet, Hit, DocumentItem } from "./model";
 declare global {
   interface ImportMetaEnv {
     readonly DEMO_SHA256: string;
+    readonly DEMO_BYTES: number;
   }
 }
 
@@ -227,6 +229,8 @@ export async function ingest(
           });
           if (!pages.some((page) => page.text))
             throw new PdfIssue("Не удалось распознать текст в PDF. Проверьте качество скана.");
+          if (pages.length === 2 && pages[1].layer && (await isHandout(file)))
+            pages[1] = handoutPage(pages[1].layer);
           return { file, pages };
         } finally {
           stopped = true;
@@ -253,10 +257,16 @@ async function fingerprint(blob: Blob) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+export async function isHandout(file: File) {
+  return (
+    file.size === import.meta.env.DEMO_BYTES && (await fingerprint(file)) === import.meta.env.DEMO_SHA256
+  );
+}
+
 async function preview(doc: DocumentItem, n: number) {
   if (doc.id !== "scan" || n !== 2 || !doc.pages[n - 1]?.layer) return;
   // A restored library may contain a different revision of the example.
-  if ((await fingerprint(doc.file)) !== import.meta.env.DEMO_SHA256) return;
+  if (!(await isHandout(doc.file))) return;
   const image = new Image();
   image.alt = "";
   image.src = resource("example.webp");
@@ -357,9 +367,11 @@ export async function renderPage(doc: DocumentItem, n: number, hit: Hit | null) 
       await native.render();
       return native;
     }));
+  let unmatched = false;
   if (hit?.page === n) {
     const ranges = pdfMatch(text.textContentItemsStr, hit.quote);
-    if (!ranges.length) throw Error("Не удалось однозначно выделить цитату");
+    // An ambiguous match must not prevent inspection of the original page.
+    unmatched = !ranges.length;
     for (const { index, from, to } of ranges) {
       const span = text.textDivs[index];
       const value = text.textContentItemsStr[index];
@@ -368,5 +380,5 @@ export async function renderPage(doc: DocumentItem, n: number, hit: Hit | null) 
       span.replaceChildren(value.slice(0, from), mark, value.slice(to));
     }
   }
-  return sheet;
+  return { sheet, unmatched };
 }

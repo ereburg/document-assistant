@@ -43,6 +43,7 @@ export async function loadChat(userId: string, externalId: string) {
             and(eq(messages.chatId, chat.id), eq(messages.userId, userId)),
             eq(documents.status, "ready"),
             visibleDocumentsFilter(userId),
+            chat.space === "legacy" ? undefined : eq(documents.isDemoCorpus, chat.space === "examples"),
           ),
         )
         .orderBy(asc(messageCitations.rank));
@@ -75,6 +76,7 @@ export async function loadChat(userId: string, externalId: string) {
 export class ChatConflict extends Error {}
 
 export async function persistChat(input: {
+  space: "examples" | "personal";
   externalId: string;
   userId: string;
   title: string;
@@ -90,13 +92,14 @@ export async function persistChat(input: {
         .insert(chats)
         .values({
           externalId,
+          space: input.space,
           userId,
           title: input.title.slice(0, 120) || "Новый чат",
         })
         .onConflictDoNothing();
     }
     const [chat] = await tx.select().from(chats).where(ownedChat(userId, externalId)).for("update");
-    if (!chat) throw new ChatConflict();
+    if (!chat || chat.space !== input.space) throw new ChatConflict();
     const previous = await tx
       .select({ id: messages.id, clientId: messages.clientId })
       .from(messages)

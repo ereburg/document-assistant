@@ -29,13 +29,16 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole("button", { name: "Войти", exact: true })).toHaveCount(0);
     await expect(page.locator("form")).toHaveCount(0);
     await expect(page.getByText(/Создать аккаунт|Войти через/)).toHaveCount(0);
-    await page.getByRole("button", { name: "Попробовать демо" }).click();
-    await page.getByRole("button", { name: "Без тура" }).click();
+    await page.getByRole("button", { name: "Открыть пример" }).click();
+    await page.getByRole("button", { name: /Демо · 24 ч/ }).click();
+    const info = page.getByRole("dialog", { name: "Деморежим" });
+    await expect(info.getByRole("button", { name: "Выйти из демо" })).toBeVisible();
+    await expect(info.getByRole("button", { name: "Войти в аккаунт" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.getByRole("combobox", { name: "Провайдер" }).click();
     await expect(page.getByText("Локальный поиск по документам")).toBeVisible();
     await expect(page.getByRole("option")).toHaveCount(2);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /Где получить/ }).click();
     const quote = page.locator(".quote-card").first();
     await expect(quote).toContainText("кабинете 214");
     await quote.click();
@@ -83,8 +86,12 @@ for (const width of [390, 1280]) {
       .first()
       .click();
     await expect(page.locator(".ocr-layer mark").filter({ hasText: "20:00" }).first()).toBeInViewport();
-    await page.goto("/profile");
-    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await page.keyboard.press("Escape");
+    if (width < 1024) await page.getByRole("button", { name: "Открыть меню" }).click();
+    await page.getByRole("link", { name: "Профиль" }).click();
+    await expect(page.getByRole("button", { name: "Войти в аккаунт" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Выйти из демо", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Выйти из демо" }).click();
     await expect(page).toHaveURL(/\/login/);
     expect((await api.get("/api/documents/" + id)).status()).toBe(401);
   });

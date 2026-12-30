@@ -1,9 +1,11 @@
+import { Action, Button } from "@/shared/ui/button";
+import { CloseIcon } from "@/shared/ui/icons";
 import { usePersonalKeys } from "@/entities/session";
-import { Dialog } from "@base-ui/react/dialog";
-import { Popover } from "@base-ui/react/popover";
-import { X } from "lucide-react";
+import { Dialog, Sheet } from "@/shared/ui/dialog";
+import { Popover } from "@/shared/ui/feedback";
+
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Button } from "@/shared/ui/button";
+
 import { countdown, quotaLimit, type Limit, type Quota } from "../model/quota";
 
 const media = "(max-width: 639px)";
@@ -38,11 +40,13 @@ const titles = {
 };
 export function QuotaBody({
   quota: q,
+  heading = true,
   reason,
   onDemo,
   onClose,
 }: {
   quota: Quota;
+  heading?: boolean;
   reason?: Limit;
   onDemo: () => void;
   onClose: () => void;
@@ -70,12 +74,21 @@ export function QuotaBody({
   };
   return (
     <>
-      <div className="quota-row">
-        <strong>{reason ? titles[reason] : "Вопросы к ИИ"}</strong>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Закрыть" onClick={onClose}>
-          <X />
-        </Button>
-      </div>
+      {heading && (
+        <div className="quota-row">
+          <strong>{reason ? titles[reason] : "Вопросы к ИИ"}</strong>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Закрыть"
+            data-kui-dismiss=""
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </Button>
+        </div>
+      )}
       {reason ? (
         <>
           <p>{detail[reason]}</p>
@@ -108,21 +121,13 @@ export function QuotaBody({
 }
 type Props = { quota: Quota; onDemo: () => void; reason?: Limit; onClose: () => void };
 export function LimitDialog(props: Props) {
+  if (!props.reason) return null;
   return (
-    <Dialog.Root
-      open={!!props.reason}
-      onOpenChange={(v) => {
-        if (!v) props.onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="quota-shade" />
-        <Dialog.Popup className="quota-panel quota-modal">
-          <Dialog.Title className="sr-only">Доступ к ИИ</Dialog.Title>
-          <QuotaBody {...props} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog open title={titles[props.reason]} onRequestClose={props.onClose}>
+      <div className="quota-panel quota-content">
+        <QuotaBody {...props} heading={false} />
+      </div>
+    </Dialog>
   );
 }
 export function QuotaChip({ quota: q, onDemo }: { quota: Quota; onDemo: () => void }) {
@@ -133,10 +138,13 @@ export function QuotaChip({ quota: q, onDemo }: { quota: Quota; onDemo: () => vo
     () => false,
   );
   const chip = (
-    <button
+    <Action
       type="button"
       aria-label={`Вопросы к ИИ: осталось ${q.remaining}${mobile ? "/" : " из "}${q.limit}`}
       className="quota-chip"
+      {...(mobile
+        ? { "aria-haspopup": "dialog" as const, "aria-expanded": open, onClick: () => set(true) }
+        : {})}
       data-low={q.remaining < 3}
       data-empty={!q.remaining}
     >
@@ -146,11 +154,12 @@ export function QuotaChip({ quota: q, onDemo }: { quota: Quota; onDemo: () => vo
         {mobile ? "/" : " из "}
         {q.limit}
       </span>
-    </button>
+    </Action>
   );
   const body = (
     <QuotaBody
       quota={q}
+      heading={!mobile}
       reason={quotaLimit(q)}
       onClose={() => set(false)}
       onDemo={() => {
@@ -159,30 +168,22 @@ export function QuotaChip({ quota: q, onDemo }: { quota: Quota; onDemo: () => vo
       }}
     />
   );
-  if (mobile)
+  if (mobile) {
+    const reason = quotaLimit(q);
     return (
-      <Dialog.Root open={open} onOpenChange={set}>
-        <Dialog.Trigger render={chip} />
-        <Dialog.Portal>
-          <Dialog.Backdrop className="quota-shade" />
-          <Dialog.Popup className="quota-panel quota-modal">
-            <Dialog.Title className="sr-only">Вопросы к ИИ</Dialog.Title>
-            {body}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <>
+        {chip}
+        {open && (
+          <Sheet open title={reason ? titles[reason] : "Вопросы к ИИ"} onRequestClose={() => set(false)}>
+            <div className="quota-panel quota-content">{body}</div>
+          </Sheet>
+        )}
+      </>
     );
+  }
   return (
-    <Popover.Root open={open} onOpenChange={set}>
-      <Popover.Trigger render={chip} />
-      <Popover.Portal>
-        <Popover.Positioner align="end" sideOffset={12} className="quota-layer">
-          <Popover.Popup className="quota-panel">
-            <Popover.Title className="sr-only">Вопросы к ИИ</Popover.Title>
-            {body}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover trigger={chip} label="Вопросы к ИИ" className="quota-panel" open={open} onOpenChange={set}>
+      {body}
+    </Popover>
   );
 }

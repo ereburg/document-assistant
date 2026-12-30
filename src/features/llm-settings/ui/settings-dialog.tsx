@@ -1,9 +1,13 @@
 "use client";
 
-import { Check, ChevronRight, LockKeyhole } from "lucide-react";
-import { useState } from "react";
+import { ConfirmDialog } from "@/shared/ui/dialog";
+import { Action, Button } from "@/shared/ui/button";
+import { DoneIcon } from "@/shared/ui/icons";
+import { ChevronRight, LockKeyhole } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ByokProviderId, ByokPublicSettings } from "@/entities/llm-provider";
-import { Button } from "@/shared/ui/button";
+
 import { Input } from "@/shared/ui/input";
 import { deleteByokSettings, fetchByokSettings, saveByokSettings, testProvider } from "../api/test-provider";
 
@@ -22,7 +26,17 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
   const [model, setModel] = useState("");
   const [folderId, setFolderId] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [confirming, confirm] = useState(false);
+  const [operation, setOperation] = useState<"save" | "check" | "remove" | null>(null);
+  const pending = operation !== null;
+  const providerButton = useRef<HTMLButtonElement>(null);
+  const focusProvider = useRef(false);
+  useLayoutEffect(() => {
+    if (!confirming && !pending && focusProvider.current) {
+      focusProvider.current = false;
+      providerButton.current?.focus();
+    }
+  }, [confirming, pending]);
 
   const current = rows.find((row) => row.providerId === provider);
 
@@ -48,7 +62,7 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
       setStatus("Чтобы заменить ключ, вставьте новое значение. Текущий ключ на сервере не показывается.");
       return;
     }
-    setPending(true);
+    setOperation("save");
     try {
       await saveByokSettings({
         providerId: provider,
@@ -62,7 +76,7 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Не удалось сохранить ключ");
     } finally {
-      setPending(false);
+      setOperation(null);
     }
   }
 
@@ -71,28 +85,26 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
       setStatus("Сначала сохраните ключ. Проверка использует сохранённые настройки.");
       return;
     }
-    setPending(true);
+    setOperation("check");
     try {
       const result = await testProvider(provider);
       setStatus(result.message);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Не удалось проверить подключение");
     } finally {
-      setPending(false);
+      setOperation(null);
     }
   }
 
   async function remove() {
-    setPending(true);
+    setOperation("remove");
     try {
       await deleteByokSettings(provider);
       setApiKey("");
       await load();
       setStatus("Ключ удалён");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Не удалось удалить ключ");
     } finally {
-      setPending(false);
+      setOperation(null);
     }
   }
 
@@ -104,7 +116,8 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
         const expanded = item.id === provider && open;
         return (
           <div key={item.id} className="provider">
-            <button
+            <Action
+              ref={expanded ? providerButton : undefined}
               className="row"
               aria-expanded={expanded}
               disabled={pending}
@@ -120,17 +133,18 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
               <span>{item.label}</span>
               {row?.isConfigured ? (
                 <em>
-                  <Check />
+                  <DoneIcon />
                   Подключён
                 </em>
               ) : (
                 <small>Добавить</small>
               )}
               <ChevronRight className={expanded ? "down" : ""} />
-            </button>
+            </Action>
             {expanded && (
               <form
                 className="editor"
+                aria-busy={pending}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void save();
@@ -140,6 +154,7 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
                 <label>
                   Новый ключ
                   <Input
+                    disabled={pending}
                     type="password"
                     value={apiKey}
                     autoComplete="off"
@@ -149,6 +164,7 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
                 <label>
                   Модель
                   <Input
+                    disabled={pending}
                     value={model}
                     placeholder={
                       provider === "openrouter" ? "Автоматически · только бесплатные" : "По умолчанию"
@@ -159,21 +175,33 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
                 {provider === "yandex" && (
                   <label>
                     Каталог
-                    <Input value={folderId} onChange={(e) => setFolderId(e.target.value)} />
+                    <Input
+                      disabled={pending}
+                      value={folderId}
+                      onChange={(e) => setFolderId(e.target.value)}
+                    />
                   </label>
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
+                    variant="ghost"
+                    data-danger=""
                     disabled={pending || !current?.isConfigured}
-                    onClick={() => void remove()}
+                    onClick={() => confirm(true)}
                   >
                     Удалить
                   </Button>
-                  <Button type="button" disabled={pending} onClick={() => void check()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    busy={operation === "check"}
+                    disabled={pending}
+                    onClick={() => void check()}
+                  >
                     Проверить
                   </Button>
-                  <Button type="submit" disabled={pending || !apiKey.trim()}>
+                  <Button type="submit" busy={operation === "save"} disabled={pending || !apiKey.trim()}>
                     Сохранить
                   </Button>
                 </div>
@@ -183,6 +211,27 @@ export function LlmSettingsButton({ initial = [] }: { initial?: ByokPublicSettin
           </div>
         );
       })}
+      {confirming &&
+        createPortal(
+          <ConfirmDialog
+            open
+            title="Удалить ключ?"
+            icon={<LockKeyhole />}
+            subject={editors.find((e) => e.id === provider)?.label}
+            confirmLabel="Удалить"
+            pendingLabel="Удаляю…"
+            errorLabel="Не удалось удалить ключ. Попробуйте ещё раз."
+            onRequestClose={() => confirm(false)}
+            onConfirm={remove}
+            onConfirmed={() => {
+              focusProvider.current = true;
+              confirm(false);
+            }}
+          >
+            Чтобы снова использовать этого провайдера со своим ключом, его потребуется ввести заново.
+          </ConfirmDialog>,
+          document.body,
+        )}
       <div className="info">
         <LockKeyhole />
         Ключ хранится в зашифрованном виде. После сохранения видна только маска.

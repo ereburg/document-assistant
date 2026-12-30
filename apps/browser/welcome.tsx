@@ -1,15 +1,9 @@
+import { Toolbar } from "@context/ui/workspace";
+import { Progress } from "@context/ui/states";
+import { Action, Button, IconAction } from "@context/ui/button";
+import { AddIcon, CloseIcon, DownloadIcon } from "@context/ui/icons";
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowRight,
-  CircleAlert,
-  Download,
-  FileText,
-  LockKeyhole,
-  Plus,
-  Quote,
-  ScanLine,
-  X,
-} from "lucide-react";
+import { ArrowRight, CircleAlert, FileText, LockKeyhole, Quote, ScanLine } from "lucide-react";
 import type { PageProgress } from "./pdf";
 import { idle, loading, ready, unavailable, type Transfer } from "./use-offline";
 
@@ -47,10 +41,10 @@ function Illustration({ example, page }: { example?: () => void; page?: PageProg
     </>
   );
   return example ? (
-    <button className="scene" onClick={example}>
+    <Action className="scene" onClick={example}>
       <span className="sr-only">Открыть цитату из </span>
       {paper}
-    </button>
+    </Action>
   ) : (
     <div className="scene scanning" aria-hidden="true">
       {paper}
@@ -75,28 +69,20 @@ export function Start({
         Задайте вопрос и перейдите к&nbsp;точной цитате
         <br className="desk" /> в&nbsp;документе, даже если это скан.
       </p>
-      <div className="actions">
-        <button className="primary" onClick={example}>
+      <Toolbar className="actions" label="Начало работы">
+        <Button className="primary" onClick={example}>
           Открыть пример
           <ArrowRight />
-        </button>
-        <button className="outline" onClick={upload}>
-          <Plus />
+        </Button>
+        <Button variant="outline" className="outline" onClick={upload}>
+          <AddIcon />
           Добавить PDF
-        </button>
-      </div>
+        </Button>
+      </Toolbar>
       <div className="trust">
         <LockKeyhole />
         Без регистрации. Файлы остаются на устройстве.
       </div>
-    </div>
-  );
-}
-
-function Bar({ percent, label }: { percent: number; label: string }) {
-  return (
-    <div className="bar" role="progressbar" aria-label={label} aria-valuenow={percent}>
-      <div style={{ transform: "scaleX(" + percent / 100 + ")" }} />
     </div>
   );
 }
@@ -140,7 +126,7 @@ export function Processing({ job, cancel }: { job: Job; cancel: () => void }) {
           </span>
           <b>{percent}%</b>
         </div>
-        <Bar percent={percent} label="Обработка PDF" />
+        <Progress className="job-progress" value={percent} aria-label="Обработка PDF" />
         <div className="labels">
           <span role="status">
             {page ? "Страница " + page.page + " из " + page.pages : "Открываем файл…"}
@@ -148,9 +134,9 @@ export function Processing({ job, cancel }: { job: Job; cancel: () => void }) {
           <TimeLeft started={started} fraction={fraction} />
         </div>
       </div>
-      <button ref={stop} className="outline stop" onClick={cancel}>
+      <Button variant="outline" ref={stop} className="outline stop" onClick={cancel}>
         Отменить обработку
-      </button>
+      </Button>
     </div>
   );
 }
@@ -193,14 +179,14 @@ export function Preparation({
   return (
     <div className="prepare" role="region" aria-label={title}>
       <div>
-        {failed ? <CircleAlert /> : <Download />}
-        <strong role="status" tabIndex={close ? -1 : undefined}>
+        {failed ? <CircleAlert /> : <DownloadIcon />}
+        <strong role="status" data-kui-initial={close ? "" : undefined} tabIndex={close ? -1 : undefined}>
           {title}
         </strong>
         {close && !(pending && !failed && !prompt) && (
-          <button aria-label={prompt || failed ? "Закрыть" : "Свернуть уведомление"} onClick={close}>
-            <X />
-          </button>
+          <IconAction label={prompt || failed ? "Закрыть" : "Свернуть уведомление"} onClick={close}>
+            <CloseIcon />
+          </IconAction>
         )}
       </div>
       {prompt ? (
@@ -215,10 +201,10 @@ export function Preparation({
               : "Встроенный пример можно открыть без этого пакета."}
           </p>
           <div className="actions">
-            <button onClick={close}>{pending ? "Отмена" : "Позже"}</button>
-            <button className="primary" onClick={retry}>
+            <Action onClick={close}>{pending ? "Отмена" : "Позже"}</Action>
+            <Button className="primary" onClick={retry}>
               Скачать · ≈16 МБ
-            </button>
+            </Button>
           </div>
         </>
       ) : failed ? (
@@ -234,14 +220,14 @@ export function Preparation({
             </p>
           )}
           {continueOnline && (
-            <button className="outline" onClick={continueOnline}>
+            <Button variant="outline" className="outline" onClick={continueOnline}>
               Обработать без офлайн-режима
-            </button>
+            </Button>
           )}
           {retry && (
-            <button className="outline" onClick={retry}>
+            <Button variant="outline" className="outline" onClick={retry}>
               Повторить загрузку
-            </button>
+            </Button>
           )}
         </>
       ) : transfer ? (
@@ -251,7 +237,7 @@ export function Preparation({
             открытой.{" "}
             {pending ? "Затем обработаем ваш PDF." : close && "Можно свернуть окно и открыть пример."}
           </p>
-          <Bar percent={percentOf(transfer)} label="Загрузка ресурсов" />
+          <Progress className="job-progress" value={percentOf(transfer)} aria-label="Загрузка ресурсов" />
           <div className="labels">
             <span>
               {percentOf(transfer)}% · {size(transfer.loaded)} из {size(transfer.total)}
@@ -267,9 +253,9 @@ export function Preparation({
         <p>Проверяем файлы для чтения PDF и распознавания сканов. Пожалуйста, не закрывайте вкладку.</p>
       )}
       {pending && !prompt && !failed && (
-        <button className="outline" onClick={close}>
+        <Button variant="outline" className="outline" onClick={close}>
           Отменить добавление PDF
-        </button>
+        </Button>
       )}
     </div>
   );

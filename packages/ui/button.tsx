@@ -1,64 +1,101 @@
 "use client";
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "./cn";
 import { useRender } from "@base-ui/react/use-render";
+import { Button as CoreButton, buttonAttributes } from "@kotsarstvo/ui/button";
+import { IconButton } from "@kotsarstvo/ui/icon-button";
+import "./button.css";
+import { cn } from "./cn";
 
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline:
-          "border border-border bg-card shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  },
-);
+type CoreProps = React.ComponentProps<typeof CoreButton>;
+type Variant = "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
+type Size = "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+type Props = Omit<CoreProps, "size" | "variant"> & {
+  variant?: Variant | null;
+  size?: Size | null;
+  asChild?: boolean;
+};
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
-  const { children, ref, ...rest } = props;
+const sizes = {
+  default: "md",
+  xs: "xs",
+  sm: "sm",
+  lg: "lg",
+  icon: "md",
+  "icon-xs": "xs",
+  "icon-sm": "sm",
+  "icon-lg": "lg",
+} as const;
+
+// Region-specific controls (rows, inline citations, switches) keep their own layout.
+export function Action(props: Omit<CoreProps, "variant" | "size">) {
+  return <CoreButton {...props} variant="plain" />;
+}
+export function IconAction(props: Omit<React.ComponentProps<typeof IconButton>, "variant" | "size">) {
+  return <IconButton {...props} variant="plain" />;
+}
+
+export function buttonVariants({ size, className }: Pick<Props, "variant" | "size" | "className"> = {}) {
+  return cn(
+    "whitespace-nowrap aria-invalid:border-destructive",
+    size?.startsWith("icon") && "kui-icon",
+    className,
+  );
+}
+
+function ChildButton({ children, ref, variant, size, className, type, disabled, busy, ...rest }: CoreProps) {
+  const child = React.Children.only(children) as React.ReactElement;
+  const blocked = disabled || busy || rest["aria-disabled"] === true || rest["aria-disabled"] === "true";
+  // A cancelled click still exposes an anchor's URL to middle-click and the context menu.
+  const render =
+    blocked && child.type === "a"
+      ? React.cloneElement(child as React.ReactElement<React.ComponentProps<"a">>, {
+          href: undefined,
+          role: "link",
+          tabIndex: 0,
+        })
+      : child;
   return useRender({
     defaultTagName: "button",
-    render: asChild ? (React.Children.only(children) as React.ReactElement) : undefined,
+    render,
     ref,
     props: {
-      "data-slot": "button",
-      "data-variant": variant,
-      "data-size": size,
-      className: cn(buttonVariants({ variant, size, className })),
+      ...buttonAttributes({ variant, size, className }),
       ...rest,
-      ...(!asChild && { children }),
+      ...(child.type === "button" ? { type: type ?? "button", disabled: blocked } : {}),
+      ...(busy ? { "aria-busy": true } : {}),
+      ...(blocked
+        ? {
+            "aria-disabled": true,
+            onClickCapture: (event: React.MouseEvent) => {
+              event.preventDefault();
+              event.stopPropagation();
+            },
+          }
+        : {}),
     },
   });
 }
 
-export { Button, buttonVariants };
+export function Button({ className, variant, size, asChild, ...rest }: Props) {
+  const kind = variant ?? "default";
+  const density = size ?? "default";
+  const icon = density.startsWith("icon");
+  const props = {
+    "data-slot": "button",
+    "data-variant": kind,
+    "data-size": density,
+    ...rest,
+    variant: kind === "default" ? ("primary" as const) : kind,
+    size: sizes[density],
+    className: buttonVariants({ size: density, className }),
+  };
+  if (asChild) return <ChildButton {...props} />;
+  if (icon && rest["aria-label"]) {
+    return (
+      <IconButton {...props} label={rest["aria-label"]} className={buttonVariants({ className })}>
+        {rest.children}
+      </IconButton>
+    );
+  }
+  return <CoreButton {...props} />;
+}

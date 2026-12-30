@@ -61,7 +61,7 @@
   border: 1px solid var(--border);
   margin-bottom: 12px;
 }
-.catalog label {
+.catalog label:not(.kui-button, .demo-switch, .catalog-choice) {
   display: grid;
   gap: 8px;
   font-size: 14px;
@@ -89,9 +89,6 @@
 }
 .catalog-file strong {
   min-width: 0;
-}
-.catalog .catalog-skeleton {
-  height: 18px;
 }
 .catalog-step {
   height: 12px;
@@ -157,4 +154,75 @@
   width: 24px;
   height: 24px;
   background: url("../src/app/icon.svg") center/contain no-repeat;
+}
+
+.catalog .catalog-panel.catalog-actions {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  gap: 20px;
+  overflow: visible;
+  font-size: 14px;
+}
+.catalog-actions .catalog-row {
+  gap: 8px;
+  min-height: 44px;
+}
+.catalog-actions h2 {
+  font-weight: 700;
+}
+.catalog-actions blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 12px;
+}
+.catalog-actions .catalog-row:last-child {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.catalog label.catalog-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.catalog-choice:has(:disabled) {
+  cursor: not-allowed;
+}
+.catalog-choice .kui-switch {
+  margin-inline-start: auto;
+}
+
+.catalog .catalog-workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  min-width: 0;
+  gap: 12px;
+  overflow: visible;
+}
+.catalog-workspace > .kui-sidebar {
+  height: 490px;
+  max-width: 100%;
+  border: 1px solid var(--kui-border-subtle);
+  border-radius: 16px;
+}
+.catalog-workspace > .kui-header {
+  width: 100%;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+}
+.catalog-workspace.web > :is(.actions, form, .quote) {
+  width: 100%;
+  max-width: 460px;
+  margin: 6px auto;
+  min-height: 44px;
+}
+.catalog-workspace.web > form {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
 }

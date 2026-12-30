@@ -1,3 +1,5 @@
+import { SourceExample, turn } from "./source-example";
+import "../../apps/browser/workspace.css";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { ChatMessage } from "@/widgets/conversation/ui/chat-message";
@@ -33,17 +35,21 @@ const answer: ChatUIMessage = {
     { type: "data-citations", data: [source] },
   ],
 };
-function Conversation({ message }: { message: ChatUIMessage }) {
+function Conversation({ message, prompt }: { message: ChatUIMessage; prompt?: string }) {
   const [active, open] = useState<Selection | null>(null);
   const props = { active, open, approve: () => {} };
   return (
     <div className="catalog-stack">
-      <ChatMessage {...props} message={question} />
+      <ChatMessage
+        {...props}
+        message={prompt ? { ...question, parts: [{ type: "text", text: prompt }] } : question}
+      />
       <ChatMessage {...props} message={message} />
       {active && (
         <section aria-label="Фрагмент документа" className="catalog-panel catalog-stack">
           <strong>
-            {active.source.documentTitle} · стр. {active.source.page}
+            {active.source.documentTitle}
+            {active.source.page ? " · стр. " + active.source.page : ""}
           </strong>
           <p>{active.source.content}</p>
           <div>
@@ -90,3 +96,75 @@ function Start() {
   );
 }
 export const NewChat: Story = { name: "Начало диалога", render: () => <Start /> };
+
+export const SeveralCitations: Story = {
+  name: "Server · две цитаты и дополнительный фрагмент",
+  render: () => (
+    <Conversation
+      message={{
+        ...answer,
+        parts: [
+          { type: "text", text: "Первичный приём длится 30 минут [1]. Повторный приём длится 20 минут [2]." },
+          {
+            type: "data-citations",
+            data: [
+              source,
+              {
+                ...source,
+                n: 2,
+                documentId: "prices",
+                chunkId: "repeat",
+                page: 7,
+                heading: "Повторный приём",
+                documentTitle: "Клиника · тарифы и продолжительность консультаций.pdf",
+                content: "Повторный приём длится 20 минут.",
+              },
+              {
+                ...source,
+                n: 3,
+                documentId: "rules",
+                chunkId: "rules",
+                page: null,
+                heading: "Перенос записи",
+                documentTitle: "Правила.md",
+                content: "Предупредите администратора за сутки.",
+              },
+            ],
+          },
+        ],
+      }}
+    />
+  ),
+};
+export const SourceParity: Story = {
+  name: "Web и Server · один документ",
+  render: (_, context) => (
+    <div className="catalog-stack">
+      <section>
+        <h2 className="catalog-label">Контекст Web</h2>
+        <div
+          className={context.globals.theme === "dark" ? "web frame dark" : "web frame"}
+          style={{ height: "auto", display: "block", padding: 6 }}
+        >
+          <SourceExample />
+        </div>
+      </section>
+      <section>
+        <h2 className="catalog-label">Контекст Server</h2>
+        <Conversation
+          prompt={turn.question}
+          message={{
+            ...answer,
+            parts: [
+              { type: "text", text: "Результаты анализов выдают в кабинете 214 на втором этаже [1]." },
+              {
+                type: "data-citations",
+                data: [{ ...source, heading: "Результаты анализов", content: turn.source.hit.quote }],
+              },
+            ],
+          }}
+        />
+      </section>
+    </div>
+  ),
+};

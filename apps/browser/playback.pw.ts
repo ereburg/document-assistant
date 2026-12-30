@@ -19,7 +19,10 @@ for (const width of [390, 1360]) {
     await page.clock.pauseAt(start + 60_000);
     await click("Открыть пример");
     await expect(page.locator(".demo-phase")).toContainText("Ищу в документах");
-    await expect(page.locator("form .send")).toBeDisabled();
+    const send = button(page, "Найти ответ");
+    await expect(send).toBeDisabled();
+    await expect(send).toHaveAttribute("aria-busy", "true");
+    await expect(send).toHaveAttribute("type", "submit");
     await shot("wait");
     await page.clock.runFor(1000);
     await expect(page.locator(".demo-phase")).toContainText("Проверяю источники");
@@ -49,7 +52,7 @@ for (const width of [390, 1360]) {
     await page.clock.resume();
     await expect(page.locator(".quote")).toHaveCount(2);
     await expect(page.locator(".answer").last()).toContainText("2 400");
-    await expect(page.locator(".quote .source-index").last()).toHaveText("1");
+    await expect(page.locator(".quote .kui-index").last()).toHaveText("1");
     await expect(page.locator(".bubble").last()).toBeInViewport();
     await shot("done");
     await page.reload();
@@ -73,9 +76,15 @@ test("настройки · локальный выбор, смена экран
   await expect(page.locator(".demo-banner")).toHaveCount(0);
   await click("Меню");
   await click("Настройки");
-  const toggle = page.getByRole("switch", { name: "Демонстрационный режим" });
+  const toggle = page.getByRole("switch", { name: "Показывать ответ постепенно" });
   await expect(toggle).not.toBeChecked();
-  await toggle.click();
+  await expect(toggle).toHaveAccessibleDescription(/на устройстве/);
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await toggle.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await page.getByText("Показывать ответ постепенно", { exact: true }).click();
+  await expect(toggle).toBeChecked();
   await click("Готово");
   await page.reload();
   await expect(page.locator(".demo-banner")).toBeVisible();
@@ -93,3 +102,27 @@ test("настройки · локальный выбор, смена экран
   await expect(page.locator(".answer")).toContainText("Совпадений не найдено");
   await expect(page.locator(".quote")).toHaveCount(0);
 });
+
+for (const width of [320, 1280]) {
+  test("пример → свои документы → пример без сброса " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+    await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light" });
+    await page.goto("/");
+    const click = (name: string) => button(page, name).click();
+    await click("Открыть пример");
+    await expect(page.locator(".answer")).toContainText("214");
+    await click("К своим PDF");
+    await expect(page.getByRole("heading", { name: "Мои документы" })).toBeVisible();
+    await expect(page.getByText("Здесь будут ваши PDF")).toBeVisible();
+    if (width === 320) await click("Меню");
+    await click("Настройки");
+    await expect(page.getByRole("switch", { name: "Показывать ответ постепенно" })).not.toBeChecked();
+    await click("Готово");
+    if (width === 320 && (await button(page, "Меню").isVisible())) await click("Меню");
+    await click("Примеры");
+    if (width === 320 && (await button(page, "Меню").isVisible())) await click("Меню");
+    await click("Где получить результаты анализов?");
+    await expect(page.locator(".answer")).toContainText("214");
+    await expect(page.locator(".demo-banner")).toHaveCount(0);
+  });
+}

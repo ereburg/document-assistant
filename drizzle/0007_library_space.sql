@@ -1,0 +1,2 @@
+ALTER TABLE "chats" ADD COLUMN "library_space" text DEFAULT 'legacy' NOT NULL;--> statement-breakpoint
+CREATE INDEX "chats_library_recent" ON "chats" USING btree ("user_id","library_space","updated_at","id");

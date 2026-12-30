@@ -113,7 +113,9 @@ test("shows an immediate loading state while a composer PDF upload is in flight"
 
   const sidebarUpload = page.locator("[aria-label='Прикрепить файл']");
   await expect(sidebarUpload).toHaveAttribute("aria-disabled", "true");
-  expect(await sidebarUpload.evaluate((element) => getComputedStyle(element).cursor)).toBe("not-allowed");
+  await expect(sidebarUpload.locator("input")).toBeDisabled();
+  await expect(sidebarUpload).toHaveAttribute("aria-busy", "true");
+  await expect(sidebarUpload).toHaveCSS("cursor", "progress");
 
   release();
   await expect(page.getByRole("heading", { name: "Документы" })).toBeVisible({ timeout: 30_000 });
@@ -139,7 +141,8 @@ test("keeps the documents upload controls busy until the request finishes", asyn
   await expect(status).toBeVisible();
   const uploadButton = page.getByRole("main").getByRole("button", { name: "Загрузка файла" });
   await expect(uploadButton).toBeDisabled();
-  expect(await uploadButton.evaluate((element) => getComputedStyle(element).cursor)).toBe("not-allowed");
+  await expect(uploadButton).toHaveAttribute("aria-busy", "true");
+  await expect(uploadButton).toHaveCSS("cursor", "progress");
 
   release();
   await expect(page.getByRole("status", { name: "Загрузка файла" })).toHaveCount(0);

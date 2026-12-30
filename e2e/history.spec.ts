@@ -33,6 +33,7 @@ test("two answers, restored sources, deleted document and isolated history", asy
   const api = page.request;
   try {
     await page.goto("/chat");
+    await page.getByRole("button", { name: "Мои документы", exact: true }).click();
     const docs = ["Запись до 20:00", "Тарифы 500 рублей"];
     const ids = [];
     for (const [i, text] of docs.entries()) {
@@ -58,7 +59,7 @@ test("two answers, restored sources, deleted document and isolated history", asy
       )
       .toBe(2);
 
-    const history = page.getByRole("button", { name: "История диалогов" });
+    const history = page.getByRole("button", { name: "Поиск по истории диалогов" });
     const input = page.getByRole("textbox", { name: "Вопрос по документам" });
     const citations = page.getByRole("button", { name: /Источник \[1\]/ });
     for (const [i, text] of docs.entries()) {
@@ -110,7 +111,7 @@ test("two answers, restored sources, deleted document and isolated history", asy
     await expect(page.getByText("Источник [1] больше недоступен")).toBeVisible();
     await expect(citations).toHaveCount(2);
 
-    await page.getByRole("button", { name: "Новый чат" }).click();
+    await page.getByRole("button", { name: "Новый диалог" }).click();
     await expect(citations).toHaveCount(0);
     await input.fill(docs[1]);
     await input.press("Enter");
@@ -119,7 +120,13 @@ test("two answers, restored sources, deleted document and isolated history", asy
     expect((await (await api.get("/api/chats")).json()).chats).toHaveLength(2);
     await history.click();
     await page.getByRole("button", { name: /Переименовать «Запись/ }).click();
-    await page.getByLabel("Название диалога").fill("Правила и тарифы");
+    const titleField = page.getByLabel("Название диалога");
+    await titleField.fill("   ");
+    await titleField.press("Enter");
+    await expect(titleField).toBeFocused();
+    await expect(titleField).toHaveAccessibleDescription("Введите название диалога");
+    await titleField.fill("Правила и тарифы");
+    await expect(titleField).toHaveAttribute("aria-invalid", "false");
     await page.getByRole("button", { name: "Сохранить" }).click();
     await page.getByRole("searchbox").fill("тарифы");
     await expect(page.getByRole("dialog").getByText("Правила и тарифы", { exact: true })).toBeVisible();
@@ -130,6 +137,13 @@ test("two answers, restored sources, deleted document and isolated history", asy
     await history.click();
     await expect(page.getByRole("button", { name: /Удалить «Правила/ })).toBeInViewport();
     await page.screenshot({ path: info.outputPath("mobile.png") });
+    const removeChat = page.getByRole("button", { name: /Удалить «Правила/ });
+    await removeChat.press("Enter");
+    const confirmation = page.getByRole("dialog", { name: "Удалить диалог?" });
+    await expect(confirmation.getByText("Отмена")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toHaveCount(0);
+    await expect(removeChat).toBeFocused();
     await page.getByRole("button", { name: /Удалить «Правила/ }).click();
     await page.getByRole("button", { name: "Удалить", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -208,9 +222,9 @@ test("upload, refusal, cancellation and explicit CRM approval", async ({ page })
         timeout: 15000,
       });
     }
-    await page.getByRole("link", { name: "Чат", exact: true }).click();
+    await page.getByRole("link", { name: "Контекст · Чат", exact: true }).click();
     const input = page.getByRole("textbox");
-    const fresh = page.getByRole("button", { name: "Новый чат" });
+    const fresh = page.getByRole("button", { name: "Новый диалог" });
     async function ask(text: string) {
       await input.fill(text);
       await input.press("Enter");
@@ -332,7 +346,7 @@ test("PDF original, private access, chat citation and exact page in a new tab", 
     await expect(tab.locator(".pdf-sheet mark").first()).toBeInViewport();
     await expect(tab.getByRole("button", { name: "Выбрать страницу, сейчас 2 / 2" })).toHaveText("2 / 2");
     await tab.screenshot({ path: info.outputPath("reader.png"), animations: "disabled" });
-    await tab.getByRole("button", { name: "Повернуть страницу" }).click();
+    await tab.getByRole("button", { name: "Повернуть вправо" }).click();
     await expect(tab.locator(".pdf-text")).toHaveAttribute("data-main-rotation", "90");
     await expect(tab.locator(".pdf-text mark").first()).toBeInViewport();
     await tab.getByRole("button", { name: "Выбрать страницу" }).click();
@@ -358,8 +372,10 @@ test("PDF original, private access, chat citation and exact page in a new tab", 
     await expect.poll(async () => (await sheet.boundingBox())!.width).toBeGreaterThan(initial);
     await expect(sheet.locator("mark").first()).toBeInViewport();
     await page.screenshot({ path: info.outputPath("mobile.png"), animations: "disabled" });
-    await page.getByRole("button", { name: "Текст", exact: true }).click();
-    await expect(page.locator("blockquote")).toContainText("бесплатна");
+    await page.getByRole("tab", { name: "Текст PDF", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Текст страницы" }).locator("mark")).toContainText(
+      "бесплатна",
+    );
   } finally {
     await other.dispose();
     await api.delete("/api/documents/" + id);
@@ -486,7 +502,7 @@ test("OCR indexes only the scanned page, retrieves it and places citations on th
     await expect(page.locator(".pdf-sheet")).toHaveAttribute("aria-busy", "false");
     expect((await relative())[1]).toBeCloseTo(y, 2);
     await page.screenshot({ path: info.outputPath("mobile.png"), animations: "disabled" });
-    await page.getByRole("button", { name: "Повернуть страницу" }).click();
+    await page.getByRole("button", { name: "Повернуть вправо" }).click();
     await expect(page.locator(".ocr-layer")).toHaveAttribute("data-main-rotation", "90");
     await expect(mark).toBeInViewport();
     const [rx, ry] = await relative();
@@ -533,7 +549,7 @@ test("shared history loads more and searches beyond the first page", async ({ pa
   await page.goto("/chat");
   await expect(page.getByRole("button", { name: "Первая страница", exact: true })).toBeVisible();
   expect(initial).toBe(1);
-  await page.getByRole("button", { name: "История диалогов" }).click();
+  await page.getByRole("button", { name: "Поиск по истории диалогов" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Показать ещё" }).click();
   await expect(dialog.getByText("Вторая страница", { exact: true })).toBeVisible();

@@ -38,11 +38,25 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(userId: string, documentId?: string | string[] | null) {
-  const owner = and(visibleDocumentsFilter(userId), eq(documents.status, "ready"));
-  return documentId
-    ? and(owner, inArray(documents.id, Array.isArray(documentId) ? documentId : [documentId]))
-    : owner;
+export type LibraryScope = { space: "personal" | "examples"; ids?: string[] };
+// Low-level callers can still select individual visible documents.
+type Selection = string | string[] | LibraryScope | null;
+
+function readyFilter(userId: string, selection?: Selection) {
+  const scope = selection && typeof selection === "object" && !Array.isArray(selection) ? selection : null;
+  const ids = typeof selection === "string" ? [selection] : Array.isArray(selection) ? selection : scope?.ids;
+  return and(
+    visibleDocumentsFilter(userId),
+    eq(documents.status, "ready"),
+    scope ? eq(documents.isDemoCorpus, scope.space === "examples") : undefined,
+    ids && inArray(documents.id, ids),
+  );
+}
+
+export async function selectionAvailable(userId: string, scope: LibraryScope) {
+  if (!scope.ids) return true;
+  const rows = await getDb().select({ id: documents.id }).from(documents).where(readyFilter(userId, scope));
+  return rows.length === new Set(scope.ids).size;
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -63,7 +77,7 @@ function toSource(hit: Hit, index: number): CitationSource {
 async function textSearch(
   userId: string,
   question: string,
-  documentId: string | string[] | null | undefined,
+  documentId: Selection | undefined,
   limit: number,
 ) {
   const tokens = tokenize(question).slice(0, 12);
@@ -99,7 +113,7 @@ export async function retrieve(
   question: string,
   userId: string,
   mode: RetrieveMode = "hybrid",
-  documentId?: string | string[] | null,
+  documentId?: Selection,
   requestId?: string,
 ): Promise<RetrievalResult> {
   const env = getEnv();
@@ -211,7 +225,7 @@ export async function retrieve(
   };
 }
 
-async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | string[] | null) {
+async function chunksByIds(userId: string, chunkIds: string[], documentId?: Selection) {
   if (chunkIds.length === 0) return [] as CitationSource[];
   const db = getDb();
   const rows = await db
@@ -238,7 +252,7 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
     .map(toSource);
 }
 
-async function overviewSources(userId: string, documentId?: string | string[] | null) {
+async function overviewSources(userId: string, documentId?: Selection) {
   const db = getDb();
   const rows = await db
     .select({
@@ -270,7 +284,7 @@ async function overviewSources(userId: string, documentId?: string | string[] | 
 export async function retrieveForChat(
   messages: UIMessage[],
   userId: string,
-  documentId?: string | string[] | null,
+  documentId?: Selection,
   requestId?: string,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";

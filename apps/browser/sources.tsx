@@ -1,6 +1,8 @@
+import { Action } from "@context/ui/button";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, ScanLine } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, ScanLine } from "lucide-react";
 import type { Citation, DocumentItem, Hit } from "./model";
+import { DocumentSourceLink } from "@context/ui/source-link";
 import { neighbors } from "./passage";
 
 type Match = { doc: DocumentItem; hit: Hit };
@@ -42,7 +44,7 @@ function Thumbnail({ doc, hit, thumbnail }: Match & SourceOptions) {
   );
 }
 
-function SourceLink({
+function BrowserSourceLink({
   doc,
   hit,
   index,
@@ -55,46 +57,18 @@ function SourceLink({
     index: number;
     open: (s: Match, trigger?: HTMLElement) => void;
   }) {
-  const number = <span className="source-index">{index}</span>;
-  const name = (
-    <strong title={doc.file.name}>
-      {identifyExamples && doc.prompt ? "Пример · " : ""}
-      {doc.file.name}
-    </strong>
-  );
   const preview = variant === "preview" || variant === "combined";
   return (
-    <button
-      type="button"
+    <DocumentSourceLink
       className={"quote source-" + variant}
-      onClick={(e) => open({ doc, hit }, e.currentTarget)}
-    >
-      {preview ? (
-        <>
-          <Thumbnail doc={doc} hit={hit} thumbnail={thumbnail} />
-          <span className="source-info">
-            <span>
-              {number}
-              {name}
-            </span>
-            <small>
-              Страница {hit.page} из {doc.pages.length}
-            </small>
-            <span>
-              Сверить с оригиналом <ArrowRight />
-            </span>
-          </span>
-        </>
-      ) : (
-        <>
-          {number}
-          {variant === "compact" && <FileText />}
-          {name}
-          <small>· стр. {hit.page}</small>
-          <ArrowUpRight />
-        </>
-      )}
-    </button>
+      compact={!preview}
+      index={index}
+      title={(identifyExamples && doc.prompt ? "Пример · " : "") + doc.file.name}
+      page={hit.page}
+      pages={doc.pages.length}
+      thumbnail={preview ? <Thumbnail doc={doc} hit={hit} thumbnail={thumbnail} /> : undefined}
+      onOpen={(trigger) => open({ doc, hit }, trigger)}
+    />
   );
 }
 
@@ -117,7 +91,7 @@ export function Choices({
       <div className="choice-list">
         {items.slice(0, limit).map(({ doc, citation }, i) => (
           <div className="choice" key={i}>
-            <SourceLink
+            <BrowserSourceLink
               identifyExamples={identifyExamples}
               doc={doc}
               hit={citation.hit}
@@ -125,21 +99,21 @@ export function Choices({
               open={open}
               variant="compact"
             />
-            <button type="button" className="pick" onClick={() => choose(citation)}>
+            <Action type="button" className="pick" onClick={() => choose(citation)}>
               <span>{citation.hit.quote}</span>
               <strong>
                 Выбрать
                 <ArrowRight />
               </strong>
-            </button>
+            </Action>
           </div>
         ))}
       </div>
       {items.length > limit && (
-        <button className="choice-action" onClick={() => show((n) => n + 4)}>
+        <Action className="choice-action" onClick={() => show((n) => n + 4)}>
           Ещё варианты · {items.length - limit}
           <ChevronDown />
-        </button>
+        </Action>
       )}
       {items.some(({ doc, citation }) => doc.pages[citation.hit.page - 1]?.layer) && <ScanHint />}
     </div>
@@ -184,7 +158,7 @@ export function Sources({
     [sheet, hit.quote, mode],
   );
   const links = sources.map((source, i) => (
-    <SourceLink
+    <BrowserSourceLink
       identifyExamples={identifyExamples}
       key={i}
       {...source}
@@ -205,14 +179,14 @@ export function Sources({
               {mode !== "context" && (
                 <>
                   {" "}
-                  <button
+                  <Action
                     type="button"
                     className="cite"
                     aria-label={"Цитата " + (i + 1)}
                     onClick={(e) => open(source, e.currentTarget)}
                   >
                     {i + 1}
-                  </button>
+                  </Action>
                 </>
               )}
             </div>
@@ -221,7 +195,7 @@ export function Sources({
         <Neighbor text={context?.after} expanded={expanded} />
       </div>
       {context && (
-        <button
+        <Action
           className="source-toggle"
           type="button"
           aria-expanded={expanded}
@@ -230,7 +204,7 @@ export function Sources({
         >
           <ChevronDown />
           {expanded ? "Скрыть контекст" : "Показать контекст"}
-        </button>
+        </Action>
       )}
     </>
   );

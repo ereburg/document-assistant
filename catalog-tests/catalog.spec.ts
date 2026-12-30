@@ -84,6 +84,24 @@ test("keyboard and focus return", async ({ page }) => {
   await expect(page.locator('[data-slot="select-content"]')).toHaveCSS("background-color", "rgb(37, 41, 38)");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toContainText("Авто");
+  await expect(page.locator('[data-slot="select-content"]')).toBeHidden();
+  await trigger.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("option", { name: "Авто" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("option", { name: "Демо" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("option", { name: /OpenRouter/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(trigger).toContainText("Авто");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("option", { name: "Локальная модель" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(trigger).toContainText("Локальная модель");
+  await expect(trigger).toBeFocused();
   await open(page, find("Keyboard"));
   await page.getByRole("textbox").fill("Клиника");
   await page.keyboard.press("Tab");
@@ -115,8 +133,10 @@ test("citation, retry and reduced motion", async ({ page }) => {
   await open(page, find("Reduced"));
   await expect(page.locator(".working")).toHaveCSS("animation-name", "none");
   await open(page, find("Cited"));
-  const quote = page.getByRole("button", { name: /Открыть цитату/ }).last();
-  await expect(quote).toHaveAccessibleName(/Открыть цитату 1 из .*30 минут/);
+  const quote = page.getByRole("button", { name: /Сверить с оригиналом/ }).last();
+  await expect(quote).toHaveAccessibleName(
+    /1 Памятка пациента\.pdf Страница 2 .*30 минут.*Сверить с оригиналом/,
+  );
   await quote.click();
   await expect(page.getByRole("region")).toContainText("Приходите за 10 минут");
   await page.getByText("Закрыть цитату").click();
@@ -129,6 +149,7 @@ test("citation, retry and reduced motion", async ({ page }) => {
 test("upload progress, toast and file menu", async ({ page }) => {
   await open(page, find("Upload"));
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+  await expect(page.getByText("42%")).toBeVisible();
   await open(page, find("Toasts"), "dark");
   await page.getByText("Успех").click();
   const toast = page.getByRole("dialog", { name: "Файл загружен" });
@@ -176,12 +197,12 @@ test("reader navigation and zoom limits are consistent across surfaces", async (
   await page.setViewportSize({ width: 320, height: 780 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await open(page, find("SourceLoading"));
-  await expect(button("Назад по документу")).toBeDisabled();
-  await expect(button("Вперёд по документу")).toBeDisabled();
+  await expect(button("Предыдущая страница")).toBeDisabled();
+  await expect(button("Следующая страница")).toBeDisabled();
   for (const source of [true, false]) {
     await open(page, find(source ? "SourcePage" : "DocumentPage"), "dark");
-    const back = button(source ? "Назад по документу" : "Предыдущая страница");
-    const next = button(source ? "Вперёд по документу" : "Следующая страница");
+    const back = button("Предыдущая страница");
+    const next = button("Следующая страница");
     if (source) await back.press("Enter");
     await expect(back).toBeDisabled();
     await expect(page.locator("mark")).toHaveCount(0);
@@ -277,15 +298,19 @@ test("mobile tour and quota reset work with local sample data", async ({ page })
   }
   await expect(page.getByRole("button", { name: "Вопросы к ИИ: осталось 5/5" })).toBeVisible();
   await open(page, find("Onboarding"), "dark");
-  await button(/Показать знакомство/).click();
-  await button(/Показать за 3 шага/).click();
+  await button(/Как это работает/).click();
   for (let i = 1; i <= 3; i++) {
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(i + " ИЗ 3");
+    await expect(dialog).toContainText("Шаг " + i + " из 3");
     await expect(page.locator(".tour-focus")).toBeInViewport();
     await button(i === 3 ? /Готово/ : /Далее/).click();
   }
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  const source = button(/Сверить с оригиналом/);
+  await source.press("Enter");
+  await expect(page.getByRole("region")).toContainText("214");
+  await button(/Закрыть цитату/).click();
+  await expect(source).toBeFocused();
 });
 
 test("показ ответа · пропуск, отмена, ошибка и повтор", async ({ page }) => {
@@ -350,7 +375,7 @@ test("раздельные списки, текст страницы и совм
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   await open(page, find("PersonalFiles"));
   await expect(page.locator(".file")).toContainText("Мой договор");
-  await click("Примеры");
+  await page.getByRole("tab", { name: "Примеры", exact: true }).click();
   await expect(page.locator(".file")).toContainText("Памятка");
   await click("Сбросить примеры");
   await click("Отмена");
@@ -358,9 +383,9 @@ test("раздельные списки, текст страницы и совм
   await click("Сбросить примеры");
   await click("Сбросить");
   await expect(page.locator(".file")).toContainText("Мой договор");
-  await click("Примеры");
+  await page.getByRole("tab", { name: "Примеры", exact: true }).click();
   await expect(page.locator(".file")).toHaveCount(0);
-  await click("Свои PDF");
+  await page.getByRole("tab", { name: "Свои PDF", exact: true }).click();
   await expect(page.locator(".file")).toHaveCount(1);
   await open(page, find("ScanComparison"), "dark");
   await expect(page.locator(".transcript mark")).toContainText("214");
@@ -369,6 +394,503 @@ test("раздельные списки, текст страницы и совм
   await expect(page.locator(".sheet")).toBeHidden();
   await click("Предыдущая страница");
   await expect(page.locator(".transcript")).toContainText("Справочник");
-  await click("Оригинал");
+  await page.getByRole("tab", { name: "Оригинал", exact: true }).click();
   await expect(page.locator(".transcript")).toHaveCount(0);
+});
+
+test("SourceLink · паритет Web и Server и выбор дополнительного фрагмента", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await open(page, find("SourceParity"), theme);
+    const web = page.locator(".quote.kui-source");
+    const server = page.locator(".quote-card.kui-source");
+    for (const link of [web, server]) {
+      await expect(link).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(link).toHaveCSS("border-top-width", "1px");
+      await expect(link).toHaveAccessibleName(/Памятка пациента.*Страница 2.*Сверить с оригиналом/);
+      await link.press("Enter");
+      if (link === web) {
+        await expect(page.getByRole("dialog")).toContainText("Страница 2");
+        await page.keyboard.press("Escape");
+      } else {
+        await expect(link).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("region")).toContainText("214");
+        await page.getByText("Закрыть цитату").click();
+      }
+      await expect(link).toBeFocused();
+    }
+    await open(page, find("SeveralCitations"), theme);
+    await expect(page.getByRole("button", { name: /Источник \[2\]/ })).toHaveText("[2]");
+    const links = page.locator(".quote-card.kui-source");
+    await expect(links).toHaveCount(2);
+    await links.nth(1).press("Space");
+    await expect(page.getByRole("region")).toContainText("20 минут");
+    await expect(links.first()).toHaveAttribute("aria-pressed", "false");
+    await expect(links.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("Закрыть цитату").click();
+    await page.locator("summary").click();
+    const extra = page.locator(".source-extra.kui-source");
+    await expect(extra).toContainText("Перенос записи");
+    await extra.press("Enter");
+    await expect(page.getByRole("region")).toContainText("за сутки");
+    await page.getByText("Закрыть цитату").click();
+    await expect(extra).toBeFocused();
+  }
+});
+
+test("Kotsarstvo UI · keyboard, touch and feedback in both products", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.emulateMedia({ reducedMotion: theme === "dark" ? "reduce" : "no-preference" });
+    await page.setViewportSize({ width: theme === "dark" ? 320 : 1280, height: 830 });
+    await open(page, find("ButtonParity"), theme);
+    for (const name of ["Web", "Server"]) {
+      const region = page.getByRole("region", { name });
+      const next = region.getByRole("button", { name: "Следующая страница" });
+      const bookmark = region.getByRole("button", { name: "Закладка" });
+      await expect(region.locator('[aria-busy="true"]')).toBeDisabled();
+      await expect(region.getByRole("button", { name: "Предыдущая страница" })).toBeDisabled();
+      await next.press("Enter");
+      await expect(region.getByText("Стр. 2 из 3")).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(bookmark).toBeFocused();
+      await expect(bookmark).toHaveCSS("outline-style", "solid");
+      await bookmark.hover();
+      const bounds = await bookmark.boundingBox();
+      if (theme === "dark") {
+        expect(bounds!.width).toBeGreaterThanOrEqual(44);
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+        await expect(bookmark).toHaveCSS("transition-duration", "0s");
+      }
+      await page.mouse.down();
+      await expect(bookmark).not.toHaveCSS("filter", "none");
+      expect(await bookmark.boundingBox()).toEqual(bounds);
+      await page.mouse.up();
+      await expect(bookmark).toHaveAttribute("aria-pressed", "true");
+      await region.getByRole("button", { name: "Показать текст" }).click();
+      await expect(region.locator("blockquote")).toContainText("214");
+      await region.getByRole("button", { name: "Сбросить" }).click();
+      await expect(bookmark).toHaveAttribute("aria-pressed", "false");
+      await expect(region.locator("blockquote")).toHaveCount(0);
+    }
+  }
+});
+
+test("Kotsarstvo UI · file label, link and submit semantics", async ({ page }) => {
+  await open(page, find("ButtonForm"));
+  const file = page.locator('input[type="file"]');
+  const label = page.locator("label.kui-button");
+  await page.getByRole("link", { name: "К вопросу" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(file).toBeFocused();
+  await expect(label).toHaveCSS("outline-style", "solid");
+  const chooser = page.waitForEvent("filechooser");
+  await label.click();
+  await (
+    await chooser
+  ).setFiles({ name: "test.pdf", mimeType: "application/pdf", buffer: Buffer.from("pdf") });
+  const result = page.locator("output");
+  await expect(result).toHaveText("test.pdf");
+  const blocked = page.getByRole("link", { name: "Архив" });
+  await expect(blocked).toBeDisabled();
+  await expect(blocked).not.toHaveAttribute("href");
+  await blocked.press("Enter");
+  await expect(page).not.toHaveURL(/#archive$/);
+  await page.getByRole("link", { name: "К вопросу" }).click();
+  const question = page.getByRole("textbox", { name: "Вопрос" });
+  await expect(question).toBeFocused();
+  await question.fill("Первый");
+  const clear = page.getByRole("button", { name: "Очистить" });
+  await expect(clear).toHaveAttribute("data-size", "icon-sm");
+  await expect(clear).toHaveAttribute("data-slot", "button");
+  await clear.click();
+  await expect(result).toHaveText("test.pdf");
+  await expect(question).toBeFocused();
+  await question.fill("Второй");
+  await question.press("Enter");
+  await expect(result).toHaveText("Отправлено · Второй");
+  await question.fill("Третий");
+  await page.getByRole("button", { name: "Отправить" }).click();
+  await expect(result).toHaveText("Отправлено · Третий");
+});
+
+test("Оболочка Web и Server · подтверждение без случайного удаления", async ({ page }) => {
+  for (const width of [320, 1060]) {
+    const mobile = width === 320;
+    await page.emulateMedia({ reducedMotion: mobile ? "reduce" : "no-preference" });
+    await page.setViewportSize({ width, height: mobile ? 568 : 680 });
+    await open(page, find("DialogParity"), mobile ? "dark" : "light");
+    for (const name of ["Web", "Server"]) {
+      const region = page.getByRole("region", { name });
+      const trigger = region.getByRole("button", { name: "Удалить документ" });
+      await trigger.press("Enter");
+      const dlg = page.getByRole("dialog", { name: "Удалить документ?" });
+      await expect(dlg).toHaveAccessibleDescription(/Памятка пациента.pdf/);
+      await expect(dlg).toContainText(
+        name === "Web" ? "связанные ответы будут удалены" : "Ответы в чатах сохранятся",
+      );
+      const cancel = dlg.getByRole("button", { name: "Отмена" });
+      await expect(cancel).toBeFocused();
+      await expect(dlg).toHaveCSS("animation-name", mobile ? "none" : "kui-dialog-in");
+      await expect
+        .poll(() =>
+          dlg.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return innerWidth <= 900
+              ? Math.abs(r.bottom - innerHeight) < 1 && r.width === innerWidth
+              : Math.abs(r.y + r.height / 2 - innerHeight / 2) < 1;
+          }),
+        )
+        .toBe(true);
+      const issues = await new AxeBuilder({ page })
+        .include("dialog[open]")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(issues.violations.map((v) => [v.id, v.nodes.map((n) => n.failureSummary)])).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await page.mouse.click(4, 4);
+      await expect(dlg).toHaveCount(0);
+      await expect(region.locator("output")).toHaveCount(0);
+      await trigger.click();
+      await dlg.getByRole("button", { name: "Удалить", exact: true }).click();
+      await expect(region.locator("output")).toHaveText("Действие подтверждено");
+    }
+  }
+});
+test("Dialog и Sheet · смена ширины и повторное открытие", async ({ page }) => {
+  await page.setViewportSize({ width: 1060, height: 680 });
+  await open(page, find("DialogLayouts"));
+  const button = page.getByRole("button", { name: "Открыть диалог" });
+  const dialog = page.getByRole("dialog");
+  await button.press("Enter");
+  await expect(dialog).toHaveAttribute("data-placement", "adaptive");
+  await page.setViewportSize({ width: 901, height: 680 });
+  await expect.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().width)).toBe(440);
+  await page.setViewportSize({ width: 900, height: 680 });
+  await expect.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().width)).toBe(900);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(700);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await page.setViewportSize({ width: 1060, height: 680 });
+  await page.getByRole("button", { name: "Открыть нижнюю панель" }).click();
+  await expect(dialog).toHaveAttribute("data-placement", "sheet");
+  await expect.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(680);
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("Общие поля · клавиатура, независимые значения и уменьшение движения", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["dark", "light"]) {
+    await open(page, find("FieldParity"), theme);
+    for (const product of ["Web", "Server"]) {
+      const area = page.getByRole("region", { name: product });
+      const title = area.getByLabel("Название диалога");
+      await expect(title).toHaveCSS("font-size", "16px");
+      await title.fill("История " + product);
+      await title.press("Tab");
+      const question = area.getByLabel("Вопрос");
+      await expect(question).toBeFocused();
+      await question.fill("Где кабинет?");
+      await area.getByRole("combobox").selectOption("PDF");
+      const checkbox = area.getByRole("checkbox");
+      await expect(checkbox).toBeChecked();
+      await checkbox.press("Space");
+      await expect(checkbox).not.toBeChecked();
+      const toggle = area.getByRole("switch");
+      await expect(toggle).not.toBeChecked();
+      await toggle.press("Space");
+      await expect(toggle).toBeChecked();
+      expect(await toggle.evaluate((el) => getComputedStyle(el, "::before").transitionDuration)).toBe("0s");
+      await expect(title).toHaveValue("История " + product);
+    }
+    await open(page, find("Fields"), theme);
+    const search = page.getByRole("searchbox");
+    await search.focus();
+    await expect(search).toHaveCSS("outline-style", "none");
+    await expect(page.locator(".kui-group")).toHaveCSS("outline-width", "2px");
+    await search.press("Tab");
+    await expect(page.locator(".kui-group")).toHaveCSS("outline-style", "none");
+  }
+});
+test("Общие поля · проверка, ошибка, ожидание и сохранение", async ({ page }) => {
+  await open(page, find("FieldValidation"), "dark");
+  const submit = page.getByRole("button", { name: "Сохранить" });
+  await submit.click();
+  const name = page.getByLabel("Название диалога");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAccessibleDescription("Введите название диалога.");
+  await name.fill("Расписание");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await name.press("Enter");
+  await expect(name).toBeDisabled();
+  await expect(page.getByRole("button")).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("status")).toHaveText("Название сохранено в примере");
+  await expect(name).toBeEnabled();
+});
+
+test("Уведомления · повтор и независимость Web и Server", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await open(page, find("FeedbackParity"), "dark");
+  const web = page.getByRole("region", { name: "Web" }),
+    server = page.getByRole("region", { name: "Server" });
+  await web.getByRole("button", { name: "Повторить" }).click();
+  await expect(web.getByRole("button")).toHaveAttribute("aria-busy", "true");
+  await expect(web.getByText("Документ открыт")).toBeVisible();
+  await expect(server.getByRole("alert")).toBeVisible();
+  await open(page, find("Help"));
+  const info = page.getByRole("button", { name: "Сведения о хранении" });
+  await info.focus();
+  await expect(page.getByRole("tooltip")).toBeInViewport({ ratio: 0.98 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await info.press("Enter");
+  await expect(page.getByText("Локальное хранение")).toBeVisible();
+  await info.press("Enter");
+  await expect(page.getByText("Локальное хранение")).toHaveCount(0);
+  const trigger = page.getByRole("button", { name: "О хранении файлов" });
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+test("Меню PDF · край экрана, навигация и возврат", async ({ page }) => {
+  for (const [story, theme] of [
+    ["PersonalFiles", "light"],
+    ["Actions", "dark"],
+  ]) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, find(story), theme);
+    const trigger = page.getByRole("button", { name: /Действия с файлом/ });
+    await trigger.press("ArrowUp");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await expect(menu.getByRole("menuitem", { name: "Удалить" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Открыть документ" })).toBeFocused();
+    await page.setViewportSize({ width: 960, height: 540 });
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test("Вкладки библиотеки · поиск, возврат фокуса и стрелки", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await open(page, find("PersonalFiles"), "dark");
+  const input = page.getByLabel("Поиск документов");
+  await input.fill("Квитанция");
+  await expect(page.getByText("Документов не найдено")).toBeVisible();
+  await page.getByRole("button", { name: "Очистить поиск" }).click();
+  await expect(input).toBeFocused();
+  await expect(page.locator(".file")).toContainText("Мой договор");
+  await input.fill("Договор");
+  const first = page.getByRole("tab", { name: "Свои PDF" }),
+    second = page.getByRole("tab", { name: "Примеры" });
+  await first.press("ArrowRight");
+  await expect(second).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Примеры" })).toContainText("Памятка");
+  await expect(input).toHaveValue("");
+  await second.press("Home");
+  await expect(first).toBeFocused();
+  await expect(first).toHaveAttribute("aria-selected", "true");
+});
+test("Вкладки Web и Server · независимость, прогресс и уменьшенное движение", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, find("StateParity"));
+  const web = page.getByRole("region", { name: "Web" }),
+    server = page.getByRole("region", { name: "Server" });
+  const bar = web.getByRole("progressbar");
+  await expect(bar).not.toHaveAttribute("aria-valuenow");
+  await expect(bar.locator("div")).toHaveCSS("animation-name", "none");
+  await web.getByRole("button", { name: "Запустить" }).click();
+  await expect(bar).toHaveAttribute("aria-valuenow", "0");
+  for (const value of [25, 50, 75, 100]) {
+    await web.getByRole("button", { name: "Дальше" }).click();
+    await expect(bar).toHaveAttribute("aria-valuenow", String(value));
+  }
+  await expect(server.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+  await expect(server.locator(".kui-skeleton").first()).toHaveCSS("animation-name", "none");
+  await expect(web.locator(".kui-skeleton")).toHaveCount(0);
+  await server.getByRole("tab", { name: "Текущие" }).press("End");
+  await expect(server.getByRole("tabpanel")).toContainText("Архив пуст");
+  await expect(web.getByRole("tabpanel")).toContainText("Готов");
+});
+
+test("Карточки Web и Server · длинное имя, ссылка, права и фокус", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await open(page, find("FileParity"), "dark");
+  const web = page.getByRole("region", { name: "Web" });
+  const server = page.getByRole("region", { name: "Server" });
+  const name = web.getByRole("button", { name: /^Регламент_/ });
+  await name.focus();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveText(await server.getByRole("link").first().innerText());
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Открыт локальный документ")).toBeVisible();
+  await expect(server.getByRole("link").first()).toHaveAttribute("href", "/documents/contract");
+  await expect(server.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
+  const trigger = server.getByRole("button", { name: /Действия с файлом «Памятка/ });
+  await trigger.press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByRole("menuitem")).toHaveText("Открыть документ");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("Навигация · независимые режимы, меню и тур", async ({ page }) => {
+  await open(page, find("WorkspaceParity"), "dark");
+  const web = page.getByRole("complementary", { name: "Web" });
+  const server = page.getByRole("complementary", { name: "Server" });
+  await web.getByRole("button", { name: "Свернуть" }).click();
+  await expect(server.getByRole("button", { name: "Свернуть" })).toBeVisible();
+  await web.getByRole("button", { name: "Настройки" }).press("Enter");
+  await expect(web.getByRole("button", { name: "Настройки" })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, find("MobileNavigation"));
+  const menu = page.getByRole("button", { name: "Меню" });
+  await menu.press("Enter");
+  await page.getByRole("button", { name: "Расходы" }).click();
+  await expect(page.getByText("Server · Расходы")).toBeVisible();
+  await expect(menu).toBeFocused();
+  await open(page, find("WebGuide"), "dark");
+  await page.getByRole("button", { name: "Как это работает" }).click();
+  const dialog = page.getByRole("dialog");
+  for (let n = 1; n <= 3; n++) {
+    await expect(dialog).toContainText("Шаг " + n + " из 3");
+    await dialog.getByRole("button", { name: n === 3 ? "Открыть цитату" : "Далее" }).click();
+  }
+  await expect(dialog).toHaveCount(0);
+});
+
+test("выход, повтор и переход между библиотеками без запросов к серверу", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, find("ExitRetry"), "dark");
+  const prompt = page.getByRole("dialog", { name: "Выйти из демо?" });
+  await prompt.getByRole("button", { name: "Выйти из демо" }).click();
+  await expect(prompt.getByRole("alert")).toContainText("Не удалось подтвердить выход");
+  await prompt.getByRole("button", { name: "Повторить" }).click();
+  await expect(page.getByText("Сессия завершена", { exact: true })).toBeVisible();
+  await open(page, find("GuestSession"));
+  await expect(page.getByRole("button", { name: "Войти в аккаунт" })).toHaveCount(0);
+  await open(page, find("PersonalFromExample"), "dark");
+  await page.getByRole("button", { name: "К своим PDF" }).click();
+  await expect(page.getByRole("heading", { name: "Мои документы" })).toBeVisible();
+});
+
+for (const theme of ["light", "dark"]) {
+  test("Цвет кнопки соответствует последствиям выхода · " + theme, async ({ page }) => {
+    await page.setViewportSize(theme === "dark" ? { width: 320, height: 568 } : { width: 1280, height: 800 });
+    await open(page, find("DemoSession"), theme);
+    const action = (name: string) => page.getByRole("button", { name, exact: true });
+    const exit = action("Выйти из демо");
+    const danger = await exit.evaluate((el) => getComputedStyle(el).getPropertyValue("--kui-danger").trim());
+    const red = await exit.evaluate((el, color) => {
+      const probe = document.createElement("span");
+      probe.style.color = color;
+      el.appendChild(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    }, danger);
+    await expect(exit).toHaveCSS("color", red);
+    await exit.hover();
+    await expect(exit).toHaveCSS("color", red);
+    const login = action("Войти в аккаунт");
+    await expect(login).toHaveAttribute("data-kind", "primary");
+    await login.click();
+    await expect(action("Завершить демо")).toHaveCSS("background-color", red);
+    await expect(action("Отмена")).toBeFocused();
+    await action("Отмена").click();
+    await exit.click();
+    const confirm = page.getByRole("dialog", { name: "Выйти из демо?" });
+    await expect(confirm.getByRole("button", { name: "Выйти из демо" })).toHaveCSS("background-color", red);
+    await expect(action("Отмена")).toHaveAttribute("data-kind", "outline");
+  });
+}
+
+test("Server · вкладки разделяют примеры и собственные документы", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, find("ServerCollections"), theme);
+    const mine = page.getByRole("tab", { name: "Мои документы" });
+    await mine.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Примеры" })).toBeFocused();
+    await expect(page.getByRole("tabpanel")).toContainText("Памятка пациента.pdf");
+    await expect(page.getByText("Моя памятка.pdf")).toHaveCount(0);
+    await page.keyboard.press("Home");
+    await expect(mine).toBeFocused();
+    await expect(page.getByRole("tabpanel")).toContainText("Моя памятка.pdf");
+  }
+});
+
+test("Первый запуск Server · независимый выбор примера и тура", async ({ page }) => {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, find("EntryChoiceStory"), width === 320 ? "dark" : "light");
+    const start = page.getByRole("group", { name: "Начало работы" });
+    await start.getByRole("button", { name: "Открыть пример" }).press("Enter");
+    await expect(page.getByText(/кабинете 214/)).toBeVisible();
+    await start.getByRole("button", { name: "Как это работает" }).click();
+    await expect(page.getByText(/Шаг 1 из 3/)).toBeVisible();
+  }
+});
+
+test("Server · сверка OCR на телефоне и компьютере", async ({ page }) => {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await open(page, find("ServerOcr"), width === 320 ? "dark" : "light");
+    await page.getByRole("tab", { name: "Оригинал" }).press("ArrowRight");
+    await expect(page.locator(".transcript mark")).toContainText("214");
+    const side = page.getByRole("tab", { name: "Рядом" });
+    if (width === 320) await expect(side).toHaveCount(0);
+    else {
+      await side.click();
+      await expect(page.getByRole("img", { name: "Памятка пациента" })).toBeVisible();
+      await expect(page.locator(".transcript mark")).toBeInViewport();
+    }
+  }
+});
+
+test("История · две записи, ошибка и повтор переименования", async ({ page }) => {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await open(page, find("HistoryRetry"), width === 320 ? "dark" : "light");
+    const actions = page.getByRole("button", { name: /^Действия с диалогом/ });
+    await expect(actions).toHaveCount(2);
+    await actions.last().press("Enter");
+    await page.getByRole("menuitem", { name: "Переименовать диалог" }).press("Enter");
+    const input = page.getByLabel("Название диалога");
+    await expect(input).toBeFocused();
+    await input.fill("Мои результаты");
+    await input.press("Enter");
+    await expect(input).toHaveValue("Мои результаты");
+    await page.getByRole("button", { name: "Повторить" }).click();
+    await expect(actions.last()).toHaveAccessibleName("Действия с диалогом «Мои результаты»");
+    await page.getByRole("searchbox").fill("МОИ");
+    await expect(actions).toHaveCount(1);
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Удалить диалог" }).click();
+    await expect(page.getByRole("button", { name: "Отмена" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
+  }
+});
+
+test("Область поиска · отмена не сбрасывает предыдущий выбор", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, find("MultipleFiles"), "dark");
+  const inputs = page.getByRole("checkbox");
+  await inputs.nth(1).press("Space");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Выбрано · 2" }).click();
+  await expect(inputs.nth(1)).not.toBeChecked();
+  await inputs.nth(0).uncheck();
+  await inputs.nth(2).uncheck();
+  await expect(page.getByRole("button", { name: "Применить" })).toBeDisabled();
+  await page.getByRole("button", { name: "Все документы" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

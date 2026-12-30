@@ -1,8 +1,8 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
+// Tests that need an empty conversation start directly in the guest workspace.
 export async function loginAsDemo(page: Page) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Попробовать демо" }).click();
-  await page.getByRole("button", { name: "Без тура" }).click();
-  await page.waitForURL(/\/chat/);
+  expect((await page.request.post("/api/auth/demo")).ok()).toBe(true);
+  await page.goto("/chat");
+  await expect(page.getByRole("textbox", { name: "Вопрос по документам" })).toBeVisible();
 }

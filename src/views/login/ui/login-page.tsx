@@ -71,6 +71,7 @@ function Account({ access }: { access: AuthProvidersDto }) {
 }
 
 export function LoginPage({ access }: { access: AuthProvidersDto }) {
+  const ended = useSearchParams().get("ended") === "1";
   return (
     <div className="entry">
       <header>
@@ -90,6 +91,7 @@ export function LoginPage({ access }: { access: AuthProvidersDto }) {
       </header>
       <main>
         <section className="entry-copy">
+          {ended && <p role="status">Сессия завершена. Войдите снова или откройте новое демо.</p>}
           <h1>
             От вопроса
             <br />

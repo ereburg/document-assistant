@@ -130,17 +130,20 @@ body {
   width: 52px;
   height: 52px;
 }
-.workspace-side {
-  width: 242px;
-  height: 100%;
-  flex: none;
-  flex-direction: column;
-  padding: 0 14px;
-  background: var(--side);
-  border-right: 1px solid var(--border);
+.workspace-side.kui-sidebar {
+  --kui-sidebar-width: 242px;
+  --kui-surface-muted: var(--side);
+  --kui-border-subtle: var(--border);
 }
-.workspace-side[data-rail="true"] {
-  width: 74px;
+@media (width < 64rem) {
+  .workspace-side[data-sidebar] {
+    display: none;
+  }
+}
+@media (width >= 64rem) {
+  .workspace-mobile-bar.kui-header {
+    display: none;
+  }
 }
 .workspace-drawer {
   margin: 0;
@@ -148,77 +151,14 @@ body {
   height: 100dvh;
   color: inherit;
 }
-.workspace-drawer .workspace-side {
-  display: flex;
-  width: min(88vw, 310px);
-}
-.brand-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 0 24px 8px;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.05em;
-}
-[data-rail="true"] .brand-row {
-  flex-direction: column;
-  padding: 22px 0 12px;
-  gap: 18px;
-}
-.workspace-side nav [data-slot="button"] {
-  justify-content: flex-start;
-  gap: 12px;
-  height: 43px;
-  color: var(--muted-foreground);
-}
 .workspace-side [data-slot="button"] svg {
   width: 18px;
   height: 18px;
-}
-.workspace-side nav :is([aria-current="page"], [data-variant="secondary"]) {
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-weight: 700;
-  margin-bottom: 5px;
-}
-.workspace-side kbd {
-  margin-left: auto;
-  font: 500 12px "Manrope Variable";
-}
-.workspace-side[data-rail="true"] [data-slot="button"] {
-  width: 100%;
-  padding-inline: 0;
-  justify-content: center;
-}
-.recent {
-  display: flex;
-  align-items: center;
-  color: var(--muted-foreground);
-  border-radius: 9px;
-  font-size: 13.5px;
-}
-.recent:is(:hover, :focus-within, [data-active="true"]) {
-  background: var(--muted);
-  color: var(--foreground);
-}
-.recent[data-active="true"] {
-  font-weight: 600;
 }
 @media (hover: hover) {
   .recent:not(:hover, :focus-within, [data-active="true"]) [data-slot="button"] {
     opacity: 0;
   }
-}
-.chat-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 68px;
-  padding: 0 22px;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-  flex: none;
 }
 .chat-width {
   max-width: 814px;
@@ -282,19 +222,20 @@ body {
 .answer .fact:hover {
   background: var(--accent);
 }
-.quote-card {
-  width: 100%;
-  text-align: left;
-  background: var(--quote);
-  border: 1px solid var(--quote-line);
-  padding: 17px 20px;
-  border-radius: 15px;
+.quote-card.kui-source,
+.source-extra.kui-source {
+  --kui-text: var(--foreground);
+  --kui-accent: var(--primary);
+  --kui-surface-primary: var(--background);
+  --kui-selection: var(--quote);
+  --kui-source-line: var(--quote-line);
+  --kui-source-hover: var(--accent);
+  --kui-sans: var(--font-sans, "Manrope Variable", sans-serif);
   margin-top: 6px;
-  font-size: 15px;
 }
-.quote-card:hover,
-.quote-card[aria-pressed="true"] {
-  border-color: var(--primary);
+button.quote-card.kui-source[data-variant="compact"] {
+  width: 100%;
+  border-radius: 16px;
 }
 [data-slot="message-footer"] button[aria-pressed="true"] {
   color: var(--primary);
@@ -372,9 +313,6 @@ body {
   .workspace-drawer {
     --origin: translateX(-22px);
   }
-  .workspace-side {
-    transition: width var(--reveal) var(--ease-out-ui);
-  }
   .working {
     animation: turn 2s linear infinite;
   }
@@ -421,19 +359,6 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot="button"],
-  .suggestion,
-  button[aria-pressed] {
-    transition:
-      background-color var(--press),
-      color var(--press),
-      transform var(--press) var(--ease-out-ui);
-  }
-  [data-slot="button"]:active,
-  .suggestion:active,
-  button[aria-pressed]:active {
-    transform: scale(0.97);
-  }
   dialog[open],
   .source-panel,
   .stationery {
@@ -585,15 +510,6 @@ dialog::backdrop {
   outline-offset: 2px;
 }
 
-/* Composite fields show one focus indicator around the whole control. */
-[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-[data-slot="input-group"] [data-slot="input-group-control"]:focus-visible,
-.history-search input:focus-visible {
-  outline: none;
-}
 @media (pointer: coarse), (width < 640px) {
   dialog.floating-surface [data-slot="button"]:not([data-size^="icon"]) {
     min-height: 44px;

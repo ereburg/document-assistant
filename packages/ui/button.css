@@ -1,0 +1,55 @@
+/* Next can load the client chunk before Tailwind preflight. */
+@layer theme, base, components, utilities;
+@import "@kotsarstvo/ui/button.css";
+
+/* Bind the shared controls to the nearest host, including dialogs in portals. */
+.kui-button {
+  --kui-text: var(--foreground);
+  --kui-action: var(--primary);
+  --kui-on-action: var(--primary-foreground);
+  --kui-selection: var(--accent);
+  --kui-accent: var(--accent-foreground);
+  --kui-danger: var(--danger);
+  --kui-on-danger: var(--danger-foreground);
+  --kui-surface-primary: var(--card);
+  --kui-surface-muted: var(--secondary);
+  --kui-button-border: var(--border);
+  --kui-focus: var(--ring);
+  --kui-label: 550 14px/1.4 var(--font-sans, sans-serif);
+  --kui-radius-control: var(--radius);
+  --kui-hit: 36px;
+  --kui-enter: 150ms;
+  --kui-press: 100ms;
+}
+.web .kui-button {
+  --kui-text: var(--ink);
+  --kui-action: var(--pop);
+  --kui-on-action: #16311c;
+  --kui-selection: var(--mint);
+  --kui-accent: var(--green);
+  --kui-danger: #ad302b;
+  --kui-on-danger: #fff;
+  --kui-surface-primary: var(--bg);
+  --kui-surface-muted: var(--side);
+  --kui-button-border: var(--line);
+  --kui-focus: var(--green);
+  --kui-label: 650 14px/1.45 "Manrope Variable", sans-serif;
+  --kui-hit: 44px;
+  --kui-radius-control: 14px;
+}
+.dark .kui-button {
+  --kui-press-brightness: 1.16;
+  --kui-hover-brightness: 1.06;
+}
+.web.dark .kui-button {
+  --kui-danger: #ff9792;
+  --kui-on-danger: var(--bg);
+}
+@media (pointer: coarse), (width <= 640px) {
+  /* Dense PDF toolbars share a line with page counts at 320px. */
+  .reader-tools .kui-button.kui-icon {
+    min-width: 32px;
+    width: 32px;
+    min-height: 40px;
+  }
+}

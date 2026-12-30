@@ -123,7 +123,7 @@ describe("chat stream start", () => {
     }
   }, 15000);
 
-  it("asks for the full question when the previous citation is outside the selection", async () => {
+  it("rejects a missing document instead of falling back to previous citations", async () => {
     const cookie = await visitorCookie();
     const id = "changed-selection";
     expect(await ask(id, cookie)).toContain("20:00");
@@ -146,11 +146,55 @@ describe("chat stream start", () => {
         }),
       }),
     );
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(400);
     const stream = await response.text();
-    expect(stream).toContain("Задайте вопрос целиком");
+    expect(stream).toContain("selection_unavailable");
     expect(stream).not.toContain("20:00");
     expect(stream).not.toContain("chat_save_failed");
+  }, 15000);
+
+  it("opens legacy history with its citations but refuses to reuse it for a new answer", async () => {
+    const cookie = await visitorCookie();
+    const id = "archived-example";
+    expect(await ask(id, cookie)).toContain("20:00");
+    const [chat] = await getDb()
+      .update(chats)
+      .set({ space: "legacy" })
+      .where(eq(chats.externalId, id))
+      .returning();
+    const { loadChat } = await import("@/server/rag/persist");
+    const archived = await loadChat(chat.userId, id);
+    expect(archived?.messages.at(-1)?.parts.some((part) => part.type === "data-citations")).toBe(true);
+    const response = await postChat(
+      new Request("http://local/api/chat", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          id,
+          provider: "demo",
+          previousId: archived?.messages.at(-1)?.id,
+          turn: { type: "question", id: "next", text: "Продолжи", space: "personal" },
+        }),
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("space_changed");
+    const { PATCH, DELETE } = await import("../chats/get-chat");
+    const context = { params: Promise.resolve({ id }) };
+    const url = "http://local/api/chats/" + id;
+    const rename = await PATCH(
+      new Request(url, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ title: "Переименованный" }),
+      }),
+      context,
+    );
+    expect(rename.status).toBe(404);
+    expect((await loadChat(chat.userId, id))?.chat.title).toBe(chat.title);
+    const remove = await DELETE(new Request(url, { method: "DELETE", headers: { cookie } }), context);
+    expect(remove.status).toBe(200);
+    expect(await loadChat(chat.userId, id)).toBeNull();
   }, 15000);
 
   it("reports a competing tab without overwriting the first committed turn", async () => {

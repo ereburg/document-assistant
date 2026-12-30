@@ -1,7 +1,7 @@
-import { useRef } from "react";
+import { DeleteIcon } from "@/shared/ui/icons";
 import Link from "next/link";
-import { Menu } from "@base-ui/react/menu";
-import { Ellipsis, FileText, MessageSquare, Trash2 } from "lucide-react";
+import { DropdownMenu } from "@/shared/ui/feedback";
+import { Ellipsis, FileText, MessageSquare } from "lucide-react";
 import type { DocumentState } from "@/entities/document";
 import { Button } from "@/shared/ui/button";
 
@@ -12,65 +12,39 @@ export function DocumentActions({
   row: DocumentState & { demo?: boolean };
   remove: () => void;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const confirm = useRef(false);
+  const label = "Действия с файлом «" + row.title + "»";
   return (
-    <Menu.Root
-      modal={false}
-      onOpenChangeComplete={(open) => {
-        if (!open && confirm.current) {
-          confirm.current = false;
-          // The native dialog restores focus to the element active on showModal.
-          trigger.current?.focus({ preventScroll: true });
-          remove();
-        }
-      }}
+    <DropdownMenu
+      label={label}
+      trigger={
+        <Button size="icon" variant="ghost" aria-label={label}>
+          <Ellipsis />
+        </Button>
+      }
     >
-      <Menu.Trigger
-        ref={trigger}
-        render={
-          <Button
-            size="icon"
-            variant="ghost"
-            title="Действия"
-            aria-label={`Действия с файлом «${row.title}»`}
-          />
-        }
-      >
-        <Ellipsis />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={4} collisionPadding={8}>
-          <Menu.Popup className="file-menu floating-surface">
-            <Menu.Group>
-              <Menu.LinkItem closeOnClick render={<Link href={"/documents/" + row.id} />}>
-                <FileText />
-                Открыть документ
-              </Menu.LinkItem>
-              {row.status === "ready" && (
-                <Menu.LinkItem
-                  closeOnClick
-                  render={<Link href={"/chat?document=" + encodeURIComponent(row.id)} />}
-                >
-                  <MessageSquare />
-                  Спросить по файлу
-                </Menu.LinkItem>
-              )}
-              {!row.demo && (
-                <Menu.Item
-                  className="text-destructive"
-                  onClick={() => {
-                    confirm.current = true;
-                  }}
-                >
-                  <Trash2 />
-                  Удалить
-                </Menu.Item>
-              )}
-            </Menu.Group>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+      <Link role="menuitem" tabIndex={-1} href={"/documents/" + row.id}>
+        <FileText />
+        Открыть документ
+      </Link>
+      {row.status === "ready" && (
+        <Link
+          role="menuitem"
+          tabIndex={-1}
+          href={"/chat?document=" + encodeURIComponent(row.id) + (row.demo ? "&space=examples" : "")}
+        >
+          <MessageSquare />
+          Спросить по файлу
+        </Link>
+      )}
+      {!row.demo && (
+        <>
+          <hr />
+          <button type="button" role="menuitem" tabIndex={-1} data-danger="" onClick={remove}>
+            <DeleteIcon />
+            Удалить
+          </button>
+        </>
+      )}
+    </DropdownMenu>
   );
 }

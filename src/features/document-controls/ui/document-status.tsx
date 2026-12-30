@@ -1,5 +1,8 @@
+import { Badge } from "@/shared/ui/states";
+import { Alert } from "@/shared/ui/feedback";
+import { RotateIcon } from "@/shared/ui/icons";
 import { useState } from "react";
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { CheckCircle, Clock, TriangleAlert } from "lucide-react";
 import { documentLabels, type DocumentState } from "@/entities/document";
 import { percent } from "@/shared/lib/percent";
 import { Button } from "@/shared/ui/button";
@@ -12,17 +15,38 @@ export function DocumentStatus({
   row: DocumentState & { pageCount?: number | null; originalPdf?: boolean; mime?: string };
 }) {
   const { status, title } = row;
-  const Icon = status === "failed" ? TriangleAlert : Spinner;
+  const Icon =
+    status === "failed"
+      ? TriangleAlert
+      : status === "ready"
+        ? CheckCircle
+        : status === "queued"
+          ? Clock
+          : Spinner;
   return (
-    <span role="status" aria-atomic="true" data-status={status} className="doc-status">
-      {status !== "ready" && <Icon aria-hidden="true" className="size-4" />}
+    <Badge
+      tone={
+        status === "failed"
+          ? "danger"
+          : status === "ready"
+            ? "success"
+            : status === "queued"
+              ? "neutral"
+              : "info"
+      }
+      role="status"
+      aria-atomic="true"
+      data-status={status}
+      className="doc-status"
+    >
+      <Icon aria-hidden="true" className="size-4" />
       <span className="sr-only">{title} · </span>
       <span>
         {status === "parsing" && row.pageCount && (row.originalPdf || row.mime === "application/pdf")
           ? "Распознавание"
           : documentLabels[status]}
       </span>
-    </span>
+    </Badge>
   );
 }
 
@@ -61,18 +85,19 @@ export function DocumentProgress({
         <p className="text-sm text-destructive wrap-anywhere">{row.error || "Не удалось обработать файл"}</p>
         {!row.demo && (
           <Button variant="outline" size="sm" disabled={busy} onClick={retry}>
-            <RotateCw />
+            <RotateIcon />
             Повторить обработку
           </Button>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <Alert tone="error" className="w-full">
             {error}
-          </p>
+          </Alert>
         )}
       </div>
     );
-  if (row.status !== "embedding" || !row.totalChunks) return null;
+  if (row.status !== "embedding") return null;
+  if (!row.totalChunks) return <Progress value={null} aria-label={`Индексация файла ${row.title}`} />;
   const value = Math.floor(percent(row.processedChunks, row.totalChunks));
   const text = `Фрагментов обработано — ${row.processedChunks} из ${row.totalChunks}`;
   return (

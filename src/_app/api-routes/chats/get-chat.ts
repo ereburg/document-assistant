@@ -3,6 +3,7 @@ import { chats } from "@/server/db/schema";
 import { ownedChat } from "@/server/rag/persist";
 import { renameChat } from "@/entities/chat";
 import { z } from "zod";
+import { and, ne } from "drizzle-orm";
 import { readChat } from "@/server/rag/history";
 import { jsonError } from "../lib/json-error";
 import { withApiUser } from "../lib/require-api-user";
@@ -23,7 +24,7 @@ export const PATCH = withApiUser(async (request, user, context: { params: Promis
   const [row] = await getDb()
     .update(chats)
     .set({ title: parsed.data.title, updatedAt: new Date() })
-    .where(ownedChat(user.id, (await context.params).id))
+    .where(and(ownedChat(user.id, (await context.params).id), ne(chats.space, "legacy")))
     .returning({ title: chats.title });
   return row ? Response.json(row) : jsonError(404, "not_found", "Чат не найден");
 });

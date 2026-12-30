@@ -1,0 +1,52 @@
+/* The host supplies its own palette, including when a native dialog is in the top layer. */
+.kui-modal {
+  --kui-sans: var(--font-sans, "Manrope Variable", sans-serif);
+  --kui-text: var(--foreground);
+  --kui-text-muted: var(--muted-foreground);
+  --kui-selection: var(--accent);
+  --kui-accent: var(--accent-foreground);
+  --kui-danger: var(--danger);
+  --kui-surface-raised: var(--popover);
+  --kui-border-subtle: var(--surface-line);
+  --kui-body: 500 14px/1.5 var(--kui-sans);
+  --kui-h2: 720 21px/1.22 var(--kui-sans);
+  --kui-shadow: 0 16px 54px #071a1229;
+  --kui-scrim: rgb(7 20 12 / 45%);
+}
+.web .kui-modal {
+  --kui-text: var(--ink);
+  --kui-text-muted: var(--sub);
+  --kui-danger: #ad302b;
+  --kui-selection: var(--mint);
+  --kui-accent: var(--green);
+  --kui-surface-raised: var(--bg);
+  --kui-border-subtle: var(--line);
+}
+.dark .kui-modal {
+  --kui-shadow: 0 20px 56px #0009;
+  --kui-scrim: rgb(1 5 3 / 74%);
+}
+.web.dark .kui-modal {
+  --kui-border-subtle: #48534b;
+
+  --kui-surface-raised: #242d27;
+  --kui-text-muted: #bac5bd;
+  --kui-danger: #ff9792;
+}
+dialog.kui-dialog::backdrop {
+  background: rgb(7 20 12 / 45%);
+}
+.dark dialog.kui-dialog::backdrop {
+  background: rgb(1 5 3 / 74%);
+}
+.kui-dialog .kui-confirm-actions .kui-button {
+  font-weight: 650;
+}
+
+.history-dialog {
+  --kui-dialog-width: 544px;
+}
+
+.kui-confirm-copy strong {
+  text-wrap: balance;
+}

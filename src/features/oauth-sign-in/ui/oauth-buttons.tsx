@@ -45,6 +45,7 @@ export function OAuthButtons() {
           type="button"
           variant="outline"
           disabled={pending !== null}
+          busy={pending === "github"}
           onClick={() => void start("github")}
         >
           {pending === "github" ? "Переходим в GitHub…" : "Войти через GitHub"}
@@ -55,6 +56,7 @@ export function OAuthButtons() {
           type="button"
           variant="outline"
           disabled={pending !== null}
+          busy={pending === "google"}
           onClick={() => void start("google")}
         >
           {pending === "google" ? "Переходим в Google…" : "Войти через Google"}

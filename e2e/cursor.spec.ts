@@ -16,13 +16,13 @@ async function expectPointer(locator: Locator) {
 
 test("chat controls distinguish available, editable and disabled actions", async ({ page }) => {
   await loginAsDemo(page);
-  await expectPointer(page.getByRole("link", { name: "Чат", exact: true }));
+  await expectPointer(page.getByRole("link", { name: "Контекст · Чат", exact: true }));
   for (const name of [
-    "Новый чат",
+    "Новый диалог",
     "Тёмная тема",
     "Выбрать документы",
     "Где получить результаты анализов?",
-    "История диалогов",
+    "Поиск по истории диалогов",
   ])
     await expectPointer(page.getByRole("button", { name }));
   await expectCursor(page.getByRole("textbox", { name: "Вопрос" }), "text");
@@ -38,7 +38,7 @@ test("library and expenses controls are interactive", async ({ page }) => {
   await expectPointer(page.getByRole("button", { name: "Загрузить файл" }));
   await expectCursor(page.getByRole("searchbox").first(), "text");
   await page.getByRole("link", { name: "Расходы" }).click();
-  for (const name of ["Сегодня", "За всё время"]) await expectPointer(page.getByRole("button", { name }));
+  for (const name of ["Сегодня", "За всё время"]) await expectPointer(page.getByRole("tab", { name }));
 });
 test("enabled send button uses pointer after typing", async ({ page }) => {
   await loginAsDemo(page);

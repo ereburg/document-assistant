@@ -41,15 +41,15 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   });
   await page.goto("/login");
   const button = (name: string | RegExp) => page.getByRole("button", { name });
-  await button("Попробовать демо").waitFor();
+  await button("Открыть пример").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   const login = await page.evaluate(() => window.sample);
   expect(login.lcp).toBeGreaterThan(0);
   const loginBytes = bytes;
   const t = Date.now();
-  await button("Попробовать демо").click();
-  await page.getByRole("button", { name: "Без тура" }).click();
+  await button("Открыть пример").click();
+  await expect(page.locator(".quote-card").first()).toContainText("214");
   const input = page.getByRole("textbox", { name: "Вопрос по документам" });
   await input.waitFor({ timeout: 15000 });
   const loginMs = Date.now() - t;
@@ -80,6 +80,7 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
     route.fulfill({
       json: {
         id: "bench",
+        space: "personal",
         title: "Памятка",
         messages: Array.from({ length: 28 }, (_, i) => ({
           id: String(i),

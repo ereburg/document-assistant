@@ -32,7 +32,8 @@ import { applyTurn } from "@/server/rag/turn";
 import { ChatConflict, loadChat, persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
 import { latestUserText } from "@/server/rag/question";
-import { retrieveForChat, type RetrievalResult } from "@/server/rag/retrieve";
+import { firstQuestion } from "@/shared/config/first-question";
+import { retrieve, retrieveForChat, selectionAvailable, type RetrievalResult } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId } from "@/server/observability/request-context";
 import { isPlatformProfile } from "@/server/llm/profiles";
@@ -47,6 +48,9 @@ function approvalSecret() {
 }
 
 export const POST = withApiUser(async (request, user) => {
+  const owner = request.headers.get("x-workspace-owner");
+  if (owner !== null && owner !== user.id)
+    return jsonError(403, "workspace_changed", "Сессия изменилась. Откройте чат заново.");
   const requestId = currentRequestId() ?? crypto.randomUUID();
   let aborted = false;
   request.signal.addEventListener("abort", () => {
@@ -104,6 +108,26 @@ export const POST = withApiUser(async (request, user) => {
   const { previousId, turn } = parsed.data;
   const stored = await loadChat(user.id, externalId);
   if (previousId && !stored) return jsonError(409, "conflict", "Обновите диалог");
+  // Never send an earlier, potentially mixed conversation to a different collection.
+  const prior = stored?.messages.findLast((m) => m.role === "user")?.metadata;
+  const previousSpace = stored?.chat.space;
+  if (
+    previousSpace === "legacy" ||
+    (previousSpace && turn.type === "question" && turn.space && turn.space !== previousSpace)
+  ) {
+    return jsonError(409, "space_changed", "Для другого раздела начните новый диалог.");
+  }
+  const space =
+    previousSpace ??
+    (turn.type === "question" ? turn.space : undefined) ??
+    (user.isDemo && !(turn.type === "question" && turn.documentIds) ? "examples" : "personal");
+  const scope = { space, ids: turn.type === "question" ? turn.documentIds : prior?.documentIds };
+  if (!(await selectionAvailable(user.id, scope)))
+    return jsonError(
+      400,
+      "selection_unavailable",
+      "Выбранные файлы недоступны в этом разделе. Выберите документы заново.",
+    );
   try {
     payload.messages = applyTurn(stored?.messages ?? [], parsed.data);
   } catch (error) {
@@ -113,10 +137,6 @@ export const POST = withApiUser(async (request, user) => {
   }
   const history = chatTooLarge(payload.messages);
   if (history) return jsonError(400, "bad_request", history);
-  const documentId =
-    turn.type === "question"
-      ? turn.documentIds
-      : stored?.messages.findLast((m) => m.role === "user")?.metadata?.documentIds;
   const question = latestUserText(payload.messages);
   if (!question) return jsonError(400, "empty_question", "Напишите вопрос");
   const longQuestion = questionTooLong(question);
@@ -194,7 +214,16 @@ export const POST = withApiUser(async (request, user) => {
     },
     execute: async ({ writer }) => {
       try {
-        const found = await retrieveForChat(payload.messages as UIMessage[], userId, documentId, requestId);
+        // The guided first answer must work even when the configured embedder is remote.
+        const firstExample =
+          resolvedModel?.profileId === "demo" &&
+          space === "examples" &&
+          !stored &&
+          !scope.ids &&
+          question === firstQuestion;
+        const found = firstExample
+          ? await retrieve(question, userId, "fts-fallback", scope, requestId)
+          : await retrieveForChat(payload.messages as UIMessage[], userId, scope, requestId);
         sources = found.sources;
         retrievalMs = found.latencyMs;
         retrievalMode = found.mode;
@@ -377,6 +406,7 @@ export const POST = withApiUser(async (request, user) => {
           }
         }
         await persistChat({
+          space,
           externalId: payload.id as string,
           userId,
           title: question,

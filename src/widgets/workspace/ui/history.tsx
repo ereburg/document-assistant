@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { FileText, MessageSquare, Pencil, Search, Trash2, X } from "lucide-react";
-import { Button } from "@/shared/ui/button";
+import { Tabs } from "@/shared/ui/states";
+import { HistoryEditor, type HistoryChange } from "@context/ui/history";
+import { Input } from "@/shared/ui/input";
+import { DialogSurface } from "@/shared/ui/dialog";
+import { Action, Button } from "@/shared/ui/button";
+import { CloseIcon, DeleteIcon, SearchIcon } from "@/shared/ui/icons";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FileText, MessageSquare, Pencil } from "lucide-react";
+
 import Link from "next/link";
 import { useResource } from "@/shared/lib/use-resource";
 import { useHistory } from "../model/use-history";
@@ -8,207 +14,130 @@ import { documentList, documentKeys } from "@/entities/document";
 import { type ChatSummary } from "@/entities/chat";
 
 type Props = {
-  renamed: (title: string) => void;
+  change: (command: HistoryChange) => Promise<void>;
   current: string;
-  busy: boolean;
+  space: "examples" | "personal" | "legacy";
+  close: () => void;
   select: (id: string | null) => void;
 };
 
 type Action = { row: ChatSummary; kind: "rename" | "delete" };
 
-export function HistoryDialog({
-  initial,
-  renamed,
-  current,
-  select,
-  close,
-}: Omit<Props, "busy"> & { initial: string; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [search, setSearch] = useState(initial.trim());
-  const { rows, refresh, hasMore, loading, more, error: loadError } = useHistory(search);
-  const [query, setQuery] = useState(initial);
+export function HistoryDialog({ space, change, current, select, close }: Props) {
+  const [section, choose] = useState(space);
+  const [search, setSearch] = useState("");
+  const { rows, refresh, hasMore, loading, more, error: loadError } = useHistory(search, section);
+  const [query, setQuery] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
   const { data } = useResource(documentKeys.list, documentList, "Файлы недоступны");
-  const files = query.trim()
-    ? data?.documents.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()))
-    : [];
+  const files =
+    section !== "legacy" && query.trim()
+      ? data?.documents.filter(
+          (row) =>
+            row.demo === (section === "examples") &&
+            row.title.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+      : [];
   const [action, setAction] = useState<Action | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
-  async function submit(data: FormData) {
-    if (!action || saving) return;
-    const { row, kind } = action;
-    const title = String(data.get("title") ?? "").trim();
-    if (kind === "rename" && !title) return setError("Введите название диалога");
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch(
-        "/api/chats/" + encodeURIComponent(row.id),
-        kind === "delete"
-          ? { method: "DELETE" }
-          : {
-              method: "PATCH",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ title }),
-            },
-      );
-      if (!response.ok) throw new Error();
-      refresh();
-      if (kind === "delete") {
-        if (row.id === current) select(null);
-      } else {
-        if (row.id === current) renamed(title);
-        setQuery("");
-      }
-      setAction(null);
-    } catch {
-      setError("Изменения не сохранены. Попробуйте ещё раз.");
-    } finally {
-      setSaving(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const focusSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (!action && focusSearch.current) {
+      focusSearch.current = false;
+      searchInput.current?.focus();
     }
-  }
-
+  }, [action]);
   const filtered = query.trim() === search ? rows : undefined;
   return (
-    <dialog
-      ref={dialog}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!saving) close();
-      }}
-      aria-labelledby="history-title"
-      className="fixed inset-0 m-auto w-[min(34rem,94vw)] floating-surface"
-    >
-      <div className="flex max-h-[85dvh] flex-col gap-4 p-4 sm:p-6">
-        <header className="flex items-center justify-between gap-2">
-          <h2 id="history-title" className="font-serif text-xl">
-            История диалогов
-          </h2>
-          <Button size="icon" variant="ghost" disabled={saving} aria-label="Закрыть историю" onClick={close}>
-            <X />
-          </Button>
-        </header>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {action ? (
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit(new FormData(event.currentTarget));
-            }}
-          >
-            {action.kind === "rename" ? (
-              <label className="text-sm">
-                Название диалога
-                <input
-                  autoFocus
-                  required
-                  maxLength={120}
-                  name="title"
-                  defaultValue={action.row.title}
-                  className="mt-2 block w-full rounded-md border border-border bg-background px-3 py-2 text-base"
-                />
-              </label>
-            ) : (
-              <p className="wrap-anywhere">
-                Удалить диалог «{action.row.title}» со всеми сообщениями? Документы останутся.
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                disabled={saving}
-                variant="ghost"
-                onClick={() => {
-                  setAction(null);
-                  setError("");
-                }}
-              >
-                Отмена
-              </Button>
-              <Button
-                type="submit"
-                disabled={saving}
-                variant={action.kind === "delete" ? "destructive" : "default"}
-              >
-                {action.kind === "delete" ? "Удалить" : "Сохранить"}
-              </Button>
+    <>
+      <DialogSurface open onRequestClose={close} aria-labelledby="history-title" className="history-dialog">
+        <div className="kui-dialog-content flex max-h-[85dvh] flex-col gap-4">
+          <header className="flex items-center justify-between gap-2">
+            <h2 id="history-title" className="font-serif text-xl">
+              История диалогов
+            </h2>
+            <Button size="icon" variant="ghost" aria-label="Закрыть историю" onClick={close}>
+              <CloseIcon />
+            </Button>
+          </header>
+          <Tabs
+            label="История по разделам"
+            value={section}
+            onChange={choose}
+            items={[
+              { value: "personal", label: "Мои" },
+              { value: "examples", label: "Примеры" },
+              { value: "legacy", label: "Архив" },
+            ]}
+          />
+          <label className="history-search kui-group flex items-center gap-2 px-3 py-2">
+            <SearchIcon className="shrink-0" size={16} />
+            <Input
+              embedded
+              type="search"
+              ref={searchInput}
+              data-kui-initial=""
+              aria-label="Поиск по названию"
+              maxLength={120}
+              placeholder={section === "legacy" ? "Найти старый диалог" : "Найти диалог или файл"}
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          {loadError && (
+            <Button variant="ghost" onClick={refresh}>
+              История недоступна · Повторить
+            </Button>
+          )}
+          {!filtered && !loadError && <p role="status">Загружаю диалоги…</p>}
+          {!!files?.length && (
+            <div className="max-h-40 overflow-auto">
+              {files.map((file) => (
+                <Link
+                  key={file.id}
+                  className="flex items-center gap-2 rounded-md p-2 text-sm hover:bg-muted"
+                  href={`/documents/${file.id}`}
+                  onClick={close}
+                >
+                  <FileText size={16} />
+                  <span className="truncate">{file.title}</span>
+                </Link>
+              ))}
             </div>
-          </form>
-        ) : (
-          <>
-            <label className="history-search flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-              <Search className="shrink-0" size={16} />
-              <input
-                className="min-w-0 flex-1 outline-none"
-                type="search"
-                aria-label="Поиск по названию"
-                maxLength={120}
-                placeholder="Найти диалог или файл"
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            {loadError && (
-              <Button variant="ghost" onClick={refresh}>
-                История недоступна · Повторить
-              </Button>
-            )}
-            {!filtered && !error && !loadError && <p role="status">Загружаю диалоги…</p>}
-            {!!files?.length && (
-              <div className="max-h-40 overflow-auto">
-                {files.map((file) => (
-                  <Link
-                    key={file.id}
-                    className="flex items-center gap-2 rounded-md p-2 text-sm hover:bg-muted"
-                    href={`/documents/${file.id}`}
-                    onClick={close}
-                  >
-                    <FileText size={16} />
-                    <span className="truncate">{file.title}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-            {!files?.length && filtered?.length === 0 && (
-              <p className="py-5 text-center text-sm text-muted-foreground">
-                {search ? "Диалоги не найдены" : "Здесь появятся ваши диалоги после первого ответа."}
-              </p>
-            )}
-            <ul className="min-h-0 flex flex-col gap-1 overflow-y-auto">
-              {filtered?.map((row) => (
-                <li key={row.id} className="flex items-center gap-1 rounded-lg bg-background p-1">
-                  <button
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-3 text-left hover:bg-muted aria-current:bg-primary/10 aria-current:text-primary"
-                    aria-current={row.id === current ? true : undefined}
-                    onClick={() => select(row.id)}
-                  >
-                    <MessageSquare className="hidden size-4 shrink-0 text-primary sm:block" />
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 text-sm font-semibold wrap-anywhere">{row.title}</span>
-                      <time className="text-xs text-muted-foreground" dateTime={row.updatedAt}>
-                        {new Date(row.updatedAt).toLocaleString("ru-RU", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
-                      </time>
-                    </span>
-                  </button>
+          )}
+          {!files?.length && filtered?.length === 0 && (
+            <p className="py-5 text-center text-sm text-muted-foreground">
+              {search
+                ? "Диалоги не найдены"
+                : section === "legacy"
+                  ? "Старых диалогов нет."
+                  : "Здесь появятся ваши диалоги после первого ответа."}
+            </p>
+          )}
+          <ul className="min-h-0 flex flex-col gap-1 overflow-y-auto">
+            {filtered?.map((row) => (
+              <li key={row.id} className="flex items-center gap-1 rounded-lg bg-background p-1">
+                <Action
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-3 text-left hover:bg-muted aria-current:bg-primary/10 aria-current:text-primary"
+                  aria-current={row.id === current ? true : undefined}
+                  onClick={() => select(row.id)}
+                >
+                  <MessageSquare className="hidden size-4 shrink-0 text-primary sm:block" />
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-sm font-semibold wrap-anywhere">{row.title}</span>
+                    <time className="text-xs text-muted-foreground" dateTime={row.updatedAt}>
+                      {new Date(row.updatedAt).toLocaleString("ru-RU", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </span>
+                </Action>
+                {section !== "legacy" && (
                   <Button
                     size="icon"
                     variant="ghost"
@@ -217,25 +146,38 @@ export function HistoryDialog({
                   >
                     <Pencil />
                   </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Удалить «${row.title}»`}
-                    onClick={() => setAction({ row, kind: "delete" })}
-                  >
-                    <Trash2 />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            {filtered && hasMore && !loadError && (
-              <Button variant="ghost" disabled={loading} onClick={more}>
-                Показать ещё
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-    </dialog>
+                )}
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  data-danger=""
+                  aria-label={`Удалить «${row.title}»`}
+                  onClick={() => setAction({ row, kind: "delete" })}
+                >
+                  <DeleteIcon />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {filtered && hasMore && !loadError && (
+            <Button variant="ghost" disabled={loading} onClick={more}>
+              Показать ещё
+            </Button>
+          )}
+        </div>
+      </DialogSurface>
+      {action && (
+        <HistoryEditor
+          row={action.row}
+          kind={action.kind}
+          change={async (command) => {
+            await change(command);
+            if (command.kind === "rename") setQuery("");
+            focusSearch.current = true;
+          }}
+          close={() => setAction(null)}
+        />
+      )}
+    </>
   );
 }

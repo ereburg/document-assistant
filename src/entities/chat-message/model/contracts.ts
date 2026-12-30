@@ -11,6 +11,7 @@ export const turnSchema = z.object({
   turn: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("question"),
+      space: z.enum(["personal", "examples"]).optional(),
       documentIds: z.array(z.string().uuid()).min(1).max(100).optional(),
       id: chatId,
       text: z.string().trim().min(1).max(8000),

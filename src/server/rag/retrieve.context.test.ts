@@ -195,6 +195,7 @@ it("restricts multi-document queries and restores citations after competing turn
   const { loadChat, persistChat } = await import("./persist");
   const externalId = crypto.randomUUID();
   const input = {
+    space: "examples" as const,
     externalId,
     userId: "demo",
     title: "Test",

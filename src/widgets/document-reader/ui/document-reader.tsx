@@ -1,22 +1,15 @@
 "use client";
 
+import { Header } from "@/shared/ui/workspace";
+import { DialogSurface } from "@/shared/ui/dialog";
+import { Action, Button } from "@/shared/ui/button";
+import { BackIcon, CloseIcon, CollapseIcon, ExpandIcon, SearchIcon } from "@/shared/ui/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DeleteDocument } from "@/features/document-controls/ui/delete-document";
 import { DocumentActions } from "@/features/document-controls/ui/document-actions";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  ListTree,
-  Maximize2,
-  MessageSquare,
-  Minimize2,
-  Search,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, ListTree, MessageSquare } from "lucide-react";
 import {
   documentLabel,
   matchRange,
@@ -27,10 +20,10 @@ import {
   fileInfo,
   formatSize,
 } from "@/entities/document";
-import { Button } from "@/shared/ui/button";
+
 import { Input } from "@/shared/ui/input";
 import { ReaderTools } from "@/features/read-pdf/ui/reader-tools";
-import { PdfPage } from "@/features/read-pdf/ui/pdf-page";
+import { PdfPage, usePageView } from "@/features/read-pdf/ui/pdf-page";
 import { DocumentProgress, DocumentStatus } from "@/features/document-controls/ui/document-status";
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -64,9 +57,10 @@ export function DocumentReader({
   const [hit, setHit] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [full, setFull] = useState(false);
+  const view = usePageView(full, setFull);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  const drawer = useRef<HTMLDialogElement>(null);
+  const [drawer, setDrawer] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const hits = useMemo(
     () => (query.trim() ? chunks.filter((c) => matchRange(c.content, query)) : []),
@@ -103,7 +97,7 @@ export function DocumentReader({
   }, [position, selected, search, query]);
 
   function go(number: number, id?: string) {
-    drawer.current?.close();
+    setDrawer(false);
     setSearch(false);
     setQuery("");
     setHit(0);
@@ -116,14 +110,14 @@ export function DocumentReader({
         Содержание
       </h2>
       {outline.map((o) => (
-        <button
+        <Action
           key={o.id}
           aria-current={activeSection?.id === o.id ? "true" : undefined}
           onClick={() => go(o.number, o.id)}
         >
           <span className="min-w-0 wrap-anywhere">{o.label}</span>
           {o.number}
-        </button>
+        </Action>
       ))}
       <div className="mt-6 border-t border-border pt-5 text-[13px] text-muted-foreground">
         {fileInfo(file.mime, file.pageCount)}
@@ -136,7 +130,7 @@ export function DocumentReader({
   );
   const ask = (
     <Button asChild className="bright">
-      <Link href={"/chat?document=" + encodeURIComponent(file.id)}>
+      <Link href={"/chat?document=" + encodeURIComponent(file.id) + (file.demo ? "&space=examples" : "")}>
         <MessageSquare />
         Спросить по файлу
       </Link>
@@ -147,7 +141,7 @@ export function DocumentReader({
       className="reading"
       data-full={full}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || drawer.current?.open) return;
+        if (event.key !== "Escape" || drawer) return;
         if (search) {
           setSearch(false);
           setQuery("");
@@ -155,10 +149,10 @@ export function DocumentReader({
         } else setFull(false);
       }}
     >
-      <header className="chat-bar bg-background">
+      <Header className="chat-bar bg-background">
         <Button asChild variant="ghost" aria-label="Все документы">
           <Link href="/documents">
-            <ArrowLeft />
+            <BackIcon />
             <span className="hidden md:inline">Документы</span>
           </Link>
         </Button>
@@ -177,11 +171,11 @@ export function DocumentReader({
             setHit(0);
           }}
         >
-          <Search />
+          <SearchIcon />
         </Button>
         <DocumentActions row={file} remove={() => setDeleting(true)} />
         {file.status === "ready" && <div className="hidden md:block">{ask}</div>}
-      </header>
+      </Header>
       {file.status === "failed" && (
         <div className="p-3">
           <DocumentProgress row={file} refresh={refresh} />
@@ -244,7 +238,7 @@ export function DocumentReader({
             zoom={zoom}
             onZoom={setZoom}
             onGo={go}
-            onJump={() => drawer.current?.showModal()}
+            onJump={() => setDrawer(true)}
           >
             <Button
               size="icon-sm"
@@ -252,11 +246,12 @@ export function DocumentReader({
               aria-label={full ? "Свернуть документ" : "Развернуть документ"}
               onClick={() => setFull(!full)}
             >
-              {full ? <Minimize2 /> : <Maximize2 />}
+              {full ? <CollapseIcon /> : <ExpandIcon />}
             </Button>
           </ReaderTools>
           <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-5 sm:px-7" ref={scroll}>
             <PdfPage
+              view={view}
               scanned={data.ocrPages?.includes(position)}
               enabled={file.originalPdf}
               id={file.id}
@@ -309,8 +304,8 @@ export function DocumentReader({
           </div>
         </div>
       </div>
-      <footer className="flex items-center justify-between border-t border-border bg-background p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] md:hidden">
-        <Button variant="ghost" onClick={() => drawer.current?.showModal()}>
+      <footer className="flex items-center justify-between border-t border-border bg-background px-3 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))] md:hidden">
+        <Button variant="ghost" onClick={() => setDrawer(true)}>
           <ListTree />
           Разделы
         </Button>
@@ -323,8 +318,10 @@ export function DocumentReader({
           removed={() => router.replace("/documents")}
         />
       )}
-      <dialog
-        ref={drawer}
+      <DialogSurface
+        open={drawer}
+        placement="custom"
+        onRequestClose={() => setDrawer(false)}
         aria-label="Разделы"
         className="outline-pane fixed inset-x-0 bottom-0 mx-auto mt-auto w-full max-w-none rounded-t-2xl text-foreground"
       >
@@ -333,9 +330,9 @@ export function DocumentReader({
           size="icon"
           className="float-right"
           aria-label="Закрыть разделы"
-          onClick={() => drawer.current?.close()}
+          onClick={() => setDrawer(false)}
         >
-          <X />
+          <CloseIcon />
         </Button>
         {file.originalPdf && (
           <form
@@ -361,7 +358,7 @@ export function DocumentReader({
           </form>
         )}
         {contents}
-      </dialog>
+      </DialogSurface>
     </div>
   );
 }

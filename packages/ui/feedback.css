@@ -1,0 +1,14 @@
+@import "./state-tokens.css";
+.kui-notice .kui-notice-copy > [data-slot="toast-title"] {
+  font-weight: 700;
+}
+.kui-toast[data-managed] {
+  height: 100%;
+  width: 100%;
+}
+.kui-float.quota-panel {
+  width: 346px;
+}
+.kui-float.kui-menu [role="menuitem"] {
+  font-size: 14px;
+}

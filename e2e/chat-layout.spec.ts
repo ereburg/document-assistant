@@ -76,6 +76,13 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
         ratio: 1,
       });
       await expect(page.getByRole("textbox")).toBeInViewport({ ratio: 1 });
+      const gap = await page.getByRole("textbox").evaluate((field) => {
+        const group = field.parentElement!;
+        const style = getComputedStyle(group);
+        const available = group.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return Math.abs(available - field.getBoundingClientRect().width);
+      });
+      expect(gap).toBeLessThan(1);
       await page.screenshot({ path: info.outputPath("empty.png") });
       await page.getByRole("button", { name: /Где получить/ }).click();
       const citation = page.getByRole("button", { name: /Источник \[1\]/ });
@@ -94,15 +101,14 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
         Math.min(width, 600),
       );
       if (width < 640) {
-        const height = (await source.boundingBox())!.height;
-        await source.getByRole("button", { name: "Развернуть источник" }).click();
-        expect((await source.boundingBox())!.height).toBeGreaterThan(height);
+        expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+        await expect(source.getByRole("button", { name: "Вернуться к ответу" })).toBeInViewport();
       }
       await page.keyboard.press("Escape");
       await expect(source).toBeHidden();
       await expect(citation).toBeFocused();
       await page.locator("summary").click();
-      await page.getByRole("button", { name: /\[2\] Правила/ }).click();
+      await page.getByRole("button", { name: /^2 Правила.*стр\. 8.*Сверить с оригиналом/ }).click();
       await expect(page.getByText("Дополнительная информация.")).toBeVisible();
     });
   }
@@ -217,7 +223,7 @@ test("workspace switches between rail, search, reader and mobile drawer", async 
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Где получить/ }).click();
-  await page.getByRole("button", { name: /Открыть цитату 1/ }).click();
+  await page.getByRole("button", { name: /^1 .*Страница 7.*Сверить с оригиналом/ }).click();
   const panel = page.getByRole("complementary", { name: /Источник/ });
   await expect(panel.getByText("стр. 7 из 10")).toBeVisible();
   await page.screenshot({ path: info.outputPath("wide.png"), animations: "disabled" });
@@ -260,6 +266,7 @@ test("scoped requests and local response ratings fit the narrow composer", async
       },
     }),
   );
+  await page.addInitScript(() => sessionStorage.setItem("da-library-space", "personal"));
   await fixture(page);
   await page.getByRole("button", { name: "Выбрать документы" }).click();
   await page.getByRole("checkbox").check();
@@ -302,11 +309,12 @@ test("restored conversation links a verbatim fact and offers related questions",
       "Если пациент опаздывает больше чем на 15 минут, приём переносят.",
     ].join("\n\n"),
   };
-  await page.route("**/api/chats", (route) => route.fulfill({ json: rows }));
+  await page.route("**/api/chats?space=*", (route) => route.fulfill({ json: rows }));
   await page.route("**/api/chats/chat-0", (route) =>
     route.fulfill({
       json: {
         ...rows[0],
+        space: "examples",
         messages: [
           {
             id: "question",
@@ -376,7 +384,7 @@ for (const limit of ["messages", "characters"] as const) {
     }));
     await page.addInitScript(() => sessionStorage.setItem("da-active-conversation", "full"));
     await page.route("**/api/chats/full", (route) =>
-      route.fulfill({ json: { id: "full", title: "История", messages } }),
+      route.fulfill({ json: { id: "full", space: "personal", title: "История", messages } }),
     );
     const requests: string[] = [];
     page.on("request", (r) => {

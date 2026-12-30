@@ -1,0 +1,2 @@
+ALTER TABLE "documents" ADD COLUMN "upload_operation_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "documents_owner_upload_operation" ON "documents" USING btree ("user_id","upload_operation_id");

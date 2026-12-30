@@ -15,7 +15,32 @@ const due = () =>
   );
 export const lease = sql`now() + interval '3 minutes'`;
 
-type Upload = Pick<typeof documents.$inferInsert, "title" | "mime" | "userId"> & { id: string };
+type Upload = Pick<typeof documents.$inferInsert, "title" | "mime" | "userId" | "uploadOperationId"> & {
+  id: string;
+};
+
+export async function findUploadOperation(
+  userId: string,
+  operation: string,
+  db: Pick<ReturnType<typeof getDb>, "select"> = getDb(),
+) {
+  const [row] = await db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      size: documents.sizeBytes,
+      status: documents.status,
+    })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.userId, userId),
+        eq(documents.uploadOperationId, operation),
+        eq(documents.isDemoCorpus, false),
+      ),
+    );
+  return row;
+}
 
 export class StorageLimitError extends Error {}
 export class DocumentLimitError extends Error {}
@@ -23,9 +48,14 @@ export class DocumentLimitError extends Error {}
 export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
   // Reserve the ID before writing. A crash leaves a recoverable cleanup job.
   const db = getDb();
-  await db.transaction(async (tx) => {
+  const previous = await db.transaction(async (tx) => {
     // Serialize the last free slot per owner. File I/O stays outside the lock.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, row.userId)).for("update");
+    // Another request may have reserved this operation while our body was in flight.
+    if (row.uploadOperationId) {
+      const saved = await findUploadOperation(row.userId, row.uploadOperationId, tx);
+      if (saved) return saved;
+    }
     const room = sessionDocumentRoom(await storedDocumentCount(row.userId, tx));
     if (!room.ok) throw new DocumentLimitError(room.message);
     // All owners reserve from one budget. Separate statements ensure the sum
@@ -44,6 +74,7 @@ export async function enqueueDocument(row: Upload, bytes: Uint8Array) {
       availableAt: lease,
     });
   });
+  if (previous) return previous;
   const pending = and(eq(documents.id, row.id), eq(documents.status, "uploading"));
   try {
     await saveUpload(row.id, bytes);

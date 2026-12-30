@@ -30,6 +30,28 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect((await page.request.post("/api/auth/demo")).ok()).toBe(true);
       await page.goto("/chat");
       await expect(page.getByRole("textbox").first()).toBeVisible();
+      const tip = page.getByRole("tooltip");
+      await page.locator('label[aria-label="Прикрепить файл"]').hover();
+      await expect(tip).toHaveText("Прикрепить файл");
+      await page.keyboard.press("Escape");
+      await expect(tip).toHaveCount(0);
+      const file = page.locator('label[aria-label="Прикрепить файл"] input[type="file"]');
+      await page.mouse.move(2, 2);
+      await page.keyboard.press("Tab");
+      await file.focus();
+      await expect(tip).toHaveText("Прикрепить файл");
+      await page.keyboard.press("Escape");
+      await expect(file).toBeFocused();
+      if (width === 1280) {
+        const docs = page
+          .getByRole("navigation", { name: "Основная навигация" })
+          .getByRole("link", { name: "Документы" });
+        await docs.focus();
+        await expect(tip).toHaveText("Документы");
+        await expect(docs).toHaveAccessibleDescription("");
+        await page.keyboard.press("Escape");
+        await expect(docs).toBeFocused();
+      }
       const trigger = page.getByRole("combobox", { name: "Провайдер" });
       await trigger.press("Enter");
       const menu = page.locator('[data-slot="select-content"]');

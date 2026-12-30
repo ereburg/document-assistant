@@ -6,7 +6,13 @@ import { announcedBody } from "@/server/ingest/body-limit";
 import { detectDocumentKind } from "@/server/ingest/detect";
 import { tryIndex } from "@/server/ingest/worker";
 import { BodyTooLargeError, InvalidUploadFormError, readUploadForm } from "@/server/ingest/read-upload-form";
-import { DocumentLimitError, StorageLimitError, enqueueDocument } from "@/server/ingest/queue";
+import {
+  DocumentLimitError,
+  StorageLimitError,
+  enqueueDocument,
+  findUploadOperation,
+} from "@/server/ingest/queue";
+import { readUpload } from "@/server/ingest/storage";
 import { logger } from "@/server/observability/logger";
 import { safeErrorFields } from "@/server/observability/safe-error";
 import { isPayloadTooLarge, payloadTooLargeMessage } from "@/server/observability/humanize";
@@ -28,15 +34,25 @@ export const POST = withApiUser(async (request, user) => {
   if (announced === "too_large") return jsonError(413, "payload_too_large", payloadTooLargeMessage());
   try {
     const userId = user.id;
-    try {
-      if (getEmbeddingProvider().id === "openai-compatible") await assertWithinDailyLimit(userId);
-    } catch (error) {
-      if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
-      throw error;
+    const owner = request.headers.get("x-workspace-owner");
+    if (owner !== null && owner !== userId)
+      return jsonError(403, "workspace_changed", "Сессия изменилась. Выберите файл заново.");
+    const operation = request.headers.get("idempotency-key");
+    if (operation !== null && !z.string().uuid().safeParse(operation).success)
+      return jsonError(400, "invalid_operation", "Некорректный идентификатор загрузки.");
+    const existing = operation ? await findUploadOperation(userId, operation) : undefined;
+    if (!existing) {
+      try {
+        if (getEmbeddingProvider().id === "openai-compatible") await assertWithinDailyLimit(userId);
+      } catch (error) {
+        if (error instanceof DailyLimitError) return jsonError(429, "daily_limit", error.message);
+        throw error;
+      }
+      const room = sessionDocumentRoom(await storedDocumentCount(userId));
+      if (!room.ok) return jsonError(429, "session_document_limit", room.message);
     }
-    const room = sessionDocumentRoom(await storedDocumentCount(userId));
-    if (!room.ok) return jsonError(429, "session_document_limit", room.message);
-    const limited = await takeActorRateLimit(request.headers, userId, "upload");
+    // Confirming a received upload must work even after the last upload slot.
+    const limited = await takeActorRateLimit(request.headers, userId, existing ? "document_retry" : "upload");
     if (!limited.ok) return rateLimitedError(limited.retryAfterSeconds, limited.message);
     const form = await readUploadForm(request, env.MAX_UPLOAD_BYTES);
     const file = form.get("file");
@@ -57,7 +73,24 @@ export const POST = withApiUser(async (request, user) => {
     if (!detected) return jsonError(415, "unsupported_type", TYPE_ERROR);
 
     const id = crypto.randomUUID();
-    await enqueueDocument({ id, userId, title, mime: detected.mime }, bytes);
+    const previous =
+      existing ??
+      (await enqueueDocument(
+        { id, userId, title, mime: detected.mime, uploadOperationId: operation },
+        bytes,
+      ));
+    if (previous) {
+      if (previous.status === "uploading")
+        return jsonError(409, "upload_pending", "Файл ещё загружается. Повторите проверку чуть позже.");
+      if (previous.status === "deleting")
+        return jsonError(409, "upload_removed", "Файл удаляется. Выберите файл заново.");
+      const original = await readUpload(previous.id).catch(() => null);
+      if (!original)
+        return jsonError(503, "upload_unavailable", "Не удалось подтвердить загрузку. Попробуйте ещё раз.");
+      if (previous.title !== title || previous.size !== bytes.byteLength || !original.equals(bytes))
+        return jsonError(409, "upload_mismatch", "Состав загрузки изменился. Выберите файл заново.");
+      return Response.json({ id: previous.id, status: previous.status });
+    }
     const requestId = currentRequestId() ?? id;
     after(async () => {
       await tryIndex(id, requestId);

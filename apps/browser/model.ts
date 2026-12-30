@@ -20,12 +20,16 @@ export type Turn = {
   additionalSources?: Citation[];
   choices?: Citation[];
   searchedIn?: string;
+  searchedIds?: string[];
 };
 export type Chat = {
   space?: import("./spaces").Space;
   id: string;
   turns: Turn[];
+  title?: string;
   scope?: string;
+  scopeIds?: string[];
+  scopeNeedsReview?: boolean;
   updated: number;
 };
 export type Library = { documents: DocumentItem[]; chats: Chat[]; revision: number };
@@ -53,7 +57,8 @@ export function selectChoice(chat: Chat, index: number, choice?: Citation): Chat
   if (!turn.choices || (choice && !turn.choices.includes(choice))) return chat;
   const turns = chat.turns.map((t, i) => (i === index ? { ...turn, source: choice } : t));
   const scope = index === turns.length - 1 ? (choice?.id ?? turn.searchedIn) : chat.scope;
-  return { ...chat, turns, scope };
+  if (index !== turns.length - 1) return { ...chat, turns };
+  return { ...chat, turns, scope, scopeIds: choice ? undefined : turn.searchedIds };
 }
 
 export function withoutDocument(data: Library, id: string): Library {
@@ -68,13 +73,32 @@ export function withoutDocument(data: Library, id: string): Library {
           turn.additionalSources?.some((s) => s.id === id)
         )
           return [];
+        if (turn.searchedIds?.includes(id)) {
+          const left = turn.searchedIds.filter((key) => key !== id);
+          turn = {
+            ...turn,
+            searchedIds: left.length > 1 ? left : undefined,
+            searchedIn: left.length === 1 ? left[0] : undefined,
+          };
+        }
         if (!turn.choices?.some((s) => s.id === id)) return [turn];
         // Never infer a selection after deletion. Keep an explicit choice from another PDF.
         if (!turn.source) return [];
         const choices = turn.choices.filter((s) => s.id !== id);
         return [{ ...turn, choices: choices.length > 1 ? choices : undefined }];
       });
-      return turns.length ? [{ ...chat, turns, scope: chat.scope === id ? undefined : chat.scope }] : [];
+      if (!turns.length) return [];
+      if (chat.scope !== id && !chat.scopeIds?.includes(id)) return [{ ...chat, turns }];
+      const left = chat.scopeIds?.filter((key) => key !== id) ?? [];
+      return [
+        {
+          ...chat,
+          turns,
+          scope: left.length === 1 ? left[0] : undefined,
+          scopeIds: left.length > 1 ? left : undefined,
+          scopeNeedsReview: true,
+        },
+      ];
     }),
   };
 }

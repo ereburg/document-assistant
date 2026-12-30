@@ -289,6 +289,55 @@ test("обновление v2 сохраняет каталог и оригин�
   await expect(page.locator(".answer")).toContainText("среду");
 });
 
+test("Устаревшая цитата не скрывает скан и не заменяет текст Markdown", async ({ page }) => {
+  const btn = controls(page);
+  await page.goto("/");
+  await btn("Открыть пример").click();
+  await expect(page.locator(".answer")).toContainText("214");
+  await page.goto("/resources.json");
+  // A restored chat may refer to a different revision of the text.
+  await page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction(["chats", "pages"], "readwrite");
+    const store = tx.objectStore("chats");
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result!;
+      const chat = cursor.value;
+      chat.turns[0].source.hit.quote = "Цитата из предыдущей редакции";
+      chat.turns[0].additionalSources = [
+        { id: "tarify", hit: { page: 1, quote: "Повтор.", score: 1 } },
+        { id: "pravila", hit: { page: 1, quote: "Пропавший текст", score: 1 } },
+      ];
+      cursor.update(chat);
+    };
+    tx.objectStore("pages").put(["Начало. Повтор. Повтор. Конец."], "tarify");
+    tx.objectStore("pages").put(["Исходный текст."], "pravila");
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  }, database);
+  await page.goto("/");
+  await btn("Цитата 1").click();
+  await expect(page.locator(".paper img, .paper canvas")).toBeVisible();
+  await expect(page.locator(".citation-warning")).toBeVisible();
+  await expect(page.locator(".paper mark")).toHaveCount(0);
+  await btn("Вернуться к ответу").click();
+  await btn("Цитата 2").click();
+  await expect(page.locator(".markdown")).toContainText("Начало. Повтор. Повтор. Конец.");
+  await expect(page.locator(".markdown mark")).toHaveCount(0);
+  await btn("Вернуться к ответу").click();
+  await btn("Цитата 3").click();
+  await expect(page.locator(".markdown")).toContainText("Исходный текст.");
+  await expect(page.locator(".markdown")).not.toContainText("Пропавший текст");
+});
+
 test("старый смешанный обзор · одинаковые имена, переходы и сброс примеров", async ({ page }) => {
   const btn = controls(page);
   await page.goto("/");
@@ -348,7 +397,7 @@ test("старый смешанный обзор · одинаковые име�
   await expect(page.locator(".quote strong")).toHaveText(["Памятка пациента.pdf"]);
   await btn("Цитата 1").click();
   await expect(page.locator(".filename")).not.toContainText("Пример");
-  await btn("Распознанный текст").click();
+  await page.getByRole("tab", { name: "Распознанный текст", exact: true }).click();
   await expect(page.locator(".transcript mark")).toContainText("214");
   await btn("Вернуться к ответу").click();
   await page.reload();
@@ -398,12 +447,13 @@ test("после сброса примеров и отказа по размер
   const verify = async () => {
     await expect(reopened.getByRole("combobox").locator("option")).toHaveText([
       "Все документы",
+      "Выбрать несколько…",
       ...filenames.slice().reverse(),
     ]);
     await expect(reopened.locator(".quote strong")).toHaveText("results.pdf");
     await click("Цитата 1");
     await expect(reopened.locator(".ocr-layer mark").filter({ hasText: "214" })).toBeVisible();
-    await click("Распознанный текст");
+    await reopened.getByRole("tab", { name: "Распознанный текст", exact: true }).click();
     await expect(reopened.locator(".transcript mark")).toContainText("214");
     await click("Вернуться к ответу");
   };

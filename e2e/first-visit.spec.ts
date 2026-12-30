@@ -5,7 +5,9 @@ const target = "/documents?tab=files&q=a%26b";
 async function openAuthPage(page: Page, path: string) {
   // The server-rendered button is visible before hydration attaches its click handler.
   await page.goto(path);
-  await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: path === "/login" ? "Открыть пример" : "Продолжить в демо" }),
+  ).toBeEnabled();
 }
 
 test("mobile demo recovers from network and service errors without losing the destination", async ({
@@ -13,7 +15,7 @@ test("mobile demo recovers from network and service errors without losing the de
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openAuthPage(page, target);
-  const demo = page.getByRole("button", { name: "Попробовать демо" });
+  const demo = page.getByRole("button", { name: "Продолжить в демо" });
   await page.route("**/api/auth/demo", (route) => route.abort(), { times: 1 });
   await demo.click();
   await expect(page.getByText("Демо-вход недоступен")).toBeVisible();
@@ -43,7 +45,10 @@ test("registration and email login preserve credentials for retry and return to 
     const prefix = signup ? "#register" : "#login";
     await page.locator(prefix + "-email").fill(email);
     await page.locator(prefix + "-password").fill(password);
-    const submit = page.getByRole("button", { name: signup ? "Зарегистрироваться" : "Войти", exact: true });
+    const submit = (signup ? page : page.getByRole("dialog", { name: "Войти в Контекст" })).getByRole(
+      "button",
+      { name: signup ? "Зарегистрироваться" : "Войти", exact: true },
+    );
     await page.route(signup ? "**/api/auth/sign-up/email" : "**/api/auth/sign-in/email", (r) => r.abort(), {
       times: 1,
     });
@@ -83,8 +88,34 @@ test("a stalled request times out and releases the demo button", async ({ page }
     await r.abort();
   });
   await openAuthPage(page, "/login");
-  const button = page.getByRole("button", { name: "Попробовать демо" });
+  const button = page.getByRole("button", { name: "Открыть пример" });
   await button.click();
   await expect(page.getByText("Сервер долго не отвечает. Попробуйте ещё раз.")).toBeVisible();
   await expect(button).toBeEnabled();
+});
+
+test("Ошибки авторизации связаны с полями и снимаются после исправления", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await openAuthPage(page, target);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Войти в Контекст" });
+  const email = page.locator("#login-email");
+  const password = page.locator("#login-password");
+  await form.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAccessibleDescription("Введите корректный email");
+  await expect(password).toHaveAccessibleDescription(/не короче 8 символов/);
+  await email.fill("demo@example.org");
+  await expect(email).not.toHaveAttribute("aria-describedby");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await password.fill("test-only");
+  await form.getByRole("button", { name: "Показать пароль" }).click();
+  await expect(password).toHaveValue("test-only");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole("link", { name: "Создать аккаунт" }).click();
+  await page.getByRole("button", { name: "Зарегистрироваться", exact: true }).click();
+  await expect(page.locator("#register-name")).toHaveAccessibleDescription("Укажите имя");
 });

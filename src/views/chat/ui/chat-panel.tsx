@@ -1,5 +1,9 @@
 "use client";
 
+import { firstQuestion } from "@/shared/config/first-question";
+import { Header } from "@/shared/ui/workspace";
+import { Action, IconAction } from "@/shared/ui/button";
+import { CloseIcon } from "@/shared/ui/icons";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { ArrowDownIcon, ChevronRight, PanelRight } from "lucide-react";
@@ -11,13 +15,17 @@ import { Workspace } from "@/widgets/workspace/ui/workspace";
 import { Mark } from "@/shared/ui/context/brand";
 import {
   ConversationLoader,
+  useDrafts,
   rememberConversation,
   type OpenChat,
   type SelectChat,
 } from "@/widgets/workspace/ui/conversation";
 import { Composer } from "@/widgets/conversation/ui/composer";
-import { useDemo } from "@/entities/session";
-import { demoTitle, DemoInfo, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
+import { readLibrarySpace, rememberLibrarySpace, type LibrarySpace } from "@/entities/document";
+import { useDemo, useWorkspaceOwner } from "@/entities/session";
+import { leaveWorkspace } from "@/features/session-exit";
+import { DemoInfo } from "@/widgets/conversation/ui/demo-info";
+import { demoTitle, DemoExamples, DemoIntro } from "@/widgets/conversation/ui/demo";
 import { Welcome, Examples } from "@/widgets/conversation/ui/welcome";
 import { Tour, useTour } from "@/widgets/conversation/ui/tour";
 import { LimitDialog } from "@/widgets/conversation/ui/quota";
@@ -73,29 +81,73 @@ function LastQuestion() {
   return visible ? (
     <div className="quota-warning" role="status">
       Остался один вопрос к ИИ
-      <button type="button" aria-label="Скрыть предупреждение" onClick={() => show(false)}>
-        ×
-      </button>
+      <IconAction type="button" label="Скрыть предупреждение" onClick={() => show(false)}>
+        <CloseIcon size={18} />
+      </IconAction>
     </div>
   ) : null;
 }
 function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
+  const owner = useWorkspaceOwner();
+  const drafts = useDrafts();
+  const live = useRef(false);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const demo = useDemo();
+  const legacy = chat.messages.length > 0 && (!chat.space || chat.space === "legacy");
+  const [space] = useState<LibrarySpace>(
+    () =>
+      (chat.space === "legacy" ? undefined : chat.space) ??
+      chat.initialSpace ??
+      chat.draft?.space ??
+      readLibrarySpace() ??
+      (demo ? "examples" : "personal"),
+  );
+  useLayoutEffect(() => {
+    if (!legacy) rememberLibrarySpace(space);
+  }, [space, legacy]);
+  const pendingText = useRef(chat.draft?.text ?? "");
+  const [hasDraft, setHasDraft] = useState(!!chat.draft?.text);
+  const [saved, setSaved] = useState(chat.messages.length > 0);
+  const draftKey = saved ? "chat:" + chat.id : "new:" + space;
+  function switchLibrary(next: LibrarySpace) {
+    const draft = drafts.get("new:" + next);
+    select(null, { space: next, text: draft?.text ?? "", ids: draft?.ids ?? [] });
+  }
   useEffect(() => {
     if (chat.initialFile || chat.draft) window.history.replaceState(null, "", "/chat");
   }, [chat.initialFile, chat.draft]);
-  const [title, setTitle] = useState(chat.title);
+  const [savedTitle, setTitle] = useState(chat.title);
   const [ids, setIds] = useState(
     chat.draft?.ids ??
       chat.messages.findLast((m) => m.role === "user")?.metadata?.documentIds ??
       (chat.initialFile ? [chat.initialFile] : []),
   );
-  const demo = useDemo();
-  const tour = useTour(demo);
+  // Keep the text and explicit selection together, even across a trip to
+  // the library. An empty field must not resurrect an earlier draft.
+  function rememberDraft(text: string) {
+    pendingText.current = text;
+    setHasDraft(!!text.trim());
+    if (text.trim()) drafts.set(draftKey, { text, ids, space });
+    else drafts.delete(draftKey);
+  }
+  useLayoutEffect(() => {
+    if (legacy) return;
+    const text = pendingText.current;
+    if (text.trim()) drafts.set(draftKey, { text, ids, space });
+    else drafts.delete(draftKey);
+  }, [draftKey, drafts, ids, legacy, space]);
+  const tour = useTour();
   const profiles = useProfiles();
   const quota = profiles?.quota;
   const [notice, notify] = useState<Limit>();
   const [draft, setDraft] = useState({ text: chat.draft?.text, revision: 0 });
   const submitted = useRef("");
+  const beforeSubmit = useRef(0);
   const provider = useProviderId();
   useEffect(() => {
     if (
@@ -108,7 +160,8 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   }, [provider, profiles]);
   const limit = isCloud(provider) ? quotaLimit(quota) : undefined;
   const [dismissed, dismiss] = useState<Limit>();
-  const visibleNotice = notice ?? (limit !== dismissed && limit !== "pending" ? limit : undefined);
+  const [exampleFailed, setExampleFailed] = useState(false);
+  const exampleRequest = useRef(false);
   function closeNotice() {
     notify(undefined);
     dismiss(limit);
@@ -118,14 +171,15 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
     setProviderId("demo");
     closeNotice();
   }
-  const demoStart = demo && !ids.length;
-  const heading = title ? (demoStart ? demoTitle(title) : title) : "Новый диалог";
+  const demoStart = space === "examples" && !ids.length && !legacy;
   const [transport] = useState(
     () =>
       new DefaultChatTransport<ChatUIMessage>({
         api: "/api/chat",
+        headers: owner ? { "x-workspace-owner": owner } : undefined,
         prepareSendMessagesRequest: ({ id, messages, body }) => {
-          const request = makeTurn(id, messages, readProviderId());
+          const request = makeTurn(id, messages, body?.example ? "demo" : readProviderId());
+          if (request.turn.type === "question") request.turn.space = space;
           if (request.turn.type === "question" && Array.isArray(body?.ids) && body.ids.length) {
             request.turn.documentIds = body.ids;
           }
@@ -140,23 +194,84 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       throttle: 60,
       transport,
       onError: (err) => {
+        if (!live.current) return;
+        const code = chatError(err.message).code;
+        if (code === "unauthorized" || code === "workspace_changed") {
+          drafts.clear();
+          leaveWorkspace("/login?ended=1");
+          return;
+        }
+        if (exampleRequest.current) {
+          exampleRequest.current = false;
+          if (code !== "chat_save_failed") setExampleFailed(true);
+          return;
+        }
+        // No automatic resend. Preserve a new draft typed during a slow
+        // request, and keep a streamed answer visible if saving failed.
+        if (submitted.current && code !== "chat_save_failed") {
+          if (!pendingText.current.trim()) {
+            const text = submitted.current;
+            rememberDraft(text);
+            setDraft((current) => ({ text, revision: current.revision + 1 }));
+          }
+          // A disconnected stream can already contain an incomplete assistant
+          // message. Its provisional id is not a valid parent for the retry.
+          const end = beforeSubmit.current;
+          setMessages((current) => current.slice(0, end));
+        }
+        if (code === "selection_unavailable") return;
         if (!isCloud(readProviderId()) || !quota || quota.platform === "unconfigured") return;
         const reason = errorLimit(err.message);
         if (!reason) return;
         notify(reason);
-        if (err.message.startsWith("{")) {
-          // A pre-stream rejection did not add the last turn to server history.
-          const text = submitted.current;
-          setDraft((current) => ({ text, revision: current.revision + 1 }));
-          setMessages((current) => (current.at(-1)?.role === "user" ? current.slice(0, -1) : current));
-        }
       },
-      onFinish: ({ isError }) => {
+      onFinish: ({ isError, isAbort }) => {
+        if (!live.current) return;
+        exampleRequest.current = false;
+        submitted.current = "";
         refreshQuota();
-        if (!isError) rememberConversation(chat.id);
+        if (!isError && !isAbort) {
+          if (!saved) drafts.delete(draftKey);
+          setSaved(true);
+          rememberConversation(chat.id);
+        }
       },
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     });
+  const title = savedTitle || (messages[0] ? messageText(messages[0]).slice(0, 120) : "");
+  const firstAnswer = demoStart && title === firstQuestion && messages.length <= 2;
+  const visibleNotice =
+    notice ?? (!firstAnswer && limit !== dismissed && limit !== "pending" ? limit : undefined);
+  const heading = title ? (demoStart ? demoTitle(title) : title) : "Новый диалог";
+  const openExample = useCallback(() => {
+    exampleRequest.current = true;
+    submitted.current = firstQuestion;
+    void sendMessage({ text: firstQuestion }, { body: { example: true } });
+  }, [sendMessage]);
+
+  useEffect(() => {
+    if (!sessionStorage.getItem("da-first-example")) return;
+    // The chat subscription cancels pending requests on unmount. Only the live
+    // mount should consume the login action, even during a Strict Mode replay.
+    let live = true;
+    queueMicrotask(() => {
+      if (!live || !sessionStorage.getItem("da-first-example")) return;
+      sessionStorage.removeItem("da-first-example");
+      if (
+        demo &&
+        demoStart &&
+        !chat.messages.length &&
+        !chat.draft &&
+        !chat.initialFile &&
+        location.pathname === "/chat"
+      )
+        openExample();
+    });
+    return () => {
+      live = false;
+    };
+  }, [demo, demoStart, chat, openExample]);
+
   const [active, setActive] = useState<Selection | null>(null);
   const [previous, setPrevious] = useState<Selection | null>(null);
   const close = useCallback(() => {
@@ -166,7 +281,21 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
   // The citation remains inert until the modal unmounts. After a viewport
   // change the browser may otherwise restore focus to a removed panel button.
   useLayoutEffect(() => {
-    if (!active && previous?.trigger.isConnected) previous.trigger.focus({ preventScroll: true });
+    if (active || !previous?.trigger.isConnected) return;
+    const { trigger, offset } = previous;
+    trigger.focus({ preventScroll: true });
+    const viewport = trigger.closest<HTMLElement>('[data-slot="message-scroller-viewport"]');
+    if (!viewport || offset === undefined) return;
+    const restore = () => {
+      if (!trigger.isConnected || document.activeElement !== trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      const top = Math.max(0, Math.min(offset, bounds.height - rect.height));
+      viewport.scrollTop += rect.top - bounds.top - top;
+    };
+    restore();
+    const frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
   }, [active, previous]);
   const failure = error ? chatError(error.message) : undefined;
   const busy = status === "submitted" || status === "streaming";
@@ -184,14 +313,17 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       return false;
     }
     dismiss(undefined);
-    if (!title) setTitle(question.slice(0, 120));
+    setExampleFailed(false);
     submitted.current = question;
+    beforeSubmit.current = messages.length;
     void sendMessage({ text: question }, { body: { ids } });
     return true;
   }
 
   return (
     <Workspace
+      space={legacy ? "legacy" : space}
+      switchLibrary={switchLibrary}
       reading={!!active && demo}
       mobileTitle={
         demo ? (
@@ -206,12 +338,16 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       busy={busy}
       select={select}
     >
-      <section data-demo={demo} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header
+      <section
+        data-first-answer={firstAnswer || undefined}
+        data-demo={demo}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+      >
+        <Header
           className={
             demo
-              ? "chat-bar max-lg:hidden! group-data-keyboard/shell:hidden"
-              : "chat-bar group-data-keyboard/shell:hidden"
+              ? "chat-bar max-lg:hidden! group-data-keyboard/shell:hidden!"
+              : "chat-bar group-data-keyboard/shell:hidden!"
           }
         >
           <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
@@ -221,16 +357,16 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           <div className="ml-auto flex items-center shrink-0">
             {demo && <DemoInfo startTour={() => tour.go(1)} />}
             {(active || previous) && (
-              <button
+              <IconAction
                 className="p-2 text-muted-foreground"
-                aria-label={active ? "Скрыть панель" : "Показать панель"}
+                label={active ? "Скрыть панель" : "Показать панель"}
                 onClick={active ? close : () => setActive(previous)}
               >
                 <PanelRight size={18} />
-              </button>
+              </IconAction>
             )}
           </div>
-        </header>
+        </Header>
         <div
           className={
             messages.length
@@ -241,7 +377,9 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           }
         >
           {!messages.length ? (
-            <div className="mt-auto pt-3 pb-4 sm:pb-7">{demoStart ? <DemoIntro /> : <Welcome />}</div>
+            <div className="mt-auto pt-3 pb-4 sm:pb-7">
+              {demoStart ? <DemoIntro /> : <Welcome scoped={!!ids.length} />}
+            </div>
           ) : (
             <div className="min-h-0 flex-1">
               <MessageScrollerProvider>
@@ -255,8 +393,12 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
                             demo={demoStart}
                             active={active}
                             open={setActive}
-                            approve={addToolApprovalResponse}
-                            ask={message === last && !busy && !message.metadata?.aborted ? ask : undefined}
+                            approve={legacy ? undefined : addToolApprovalResponse}
+                            ask={
+                              !legacy && message === last && !busy && !message.metadata?.aborted
+                                ? ask
+                                : undefined
+                            }
                             remaining={message === last ? remaining : undefined}
                             question={
                               message === last && messages.length > 1
@@ -288,48 +430,97 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
           )}
           {failure && !notice ? (
             <div className="mx-auto w-full max-w-3xl px-4 pb-2">
-              <Alert variant="destructive">
+              <Alert tone="error">
                 <AlertTitle>
                   {failure.code === "chat_save_failed" ? "Ответ не сохранён" : "Не удалось получить ответ"}
                 </AlertTitle>
                 <AlertDescription>
-                  {failure.message}
-                  <button className="underline" onClick={() => select(chat.id)}>
-                    Восстановить сохранённый диалог
-                  </button>
+                  {failure.code
+                    ? failure.message
+                    : "Соединение прервалось. Проверьте историю перед повторной отправкой."}
+                  {exampleFailed && !hasDraft ? (
+                    <Action
+                      className="underline"
+                      onClick={() => {
+                        sessionStorage.setItem("da-first-example", "1");
+                        select(null);
+                      }}
+                    >
+                      Повторить пример
+                    </Action>
+                  ) : failure.code === "selection_unavailable" ||
+                    (!saved && failure.code !== "chat_save_failed" && failure.code !== "conflict") ? null : (
+                    <Action className="underline" onClick={() => select(chat.id)}>
+                      Восстановить сохранённый диалог
+                    </Action>
+                  )}
                 </AlertDescription>
               </Alert>
             </div>
           ) : null}
-          <Composer
-            key={draft.revision}
-            profiles={profiles}
-            warning={
-              quota?.remaining === 1 && !quota.pending && isCloud(provider) && !limit && <LastQuestion />
-            }
-            initialText={draft.text}
-            remaining={remaining}
-            continueChat={(text) => select(null, { text, ids })}
-            ids={ids}
-            change={setIds}
-            ask={ask}
-            busy={busy}
-            stop={stop}
-          />
+          {legacy ? (
+            <div className="chat-width mx-auto p-4 text-sm">
+              <p>
+                Диалог создан до разделения библиотеки. Источники сохранены. Для нового вопроса выберите
+                раздел.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Action className="font-semibold text-primary" onClick={() => switchLibrary("personal")}>
+                  Мои документы
+                </Action>
+                <Action className="font-semibold text-primary" onClick={() => switchLibrary("examples")}>
+                  Примеры
+                </Action>
+              </div>
+            </div>
+          ) : (
+            <Composer
+              space={space}
+              switchLibrary={switchLibrary}
+              onDraft={rememberDraft}
+              key={draft.revision}
+              profiles={profiles}
+              warning={
+                quota?.remaining === 1 && !quota.pending && isCloud(provider) && !limit && <LastQuestion />
+              }
+              initialText={draft.text}
+              remaining={remaining}
+              continueChat={(text) => {
+                drafts.delete(draftKey);
+                select(null, { text, ids, space });
+              }}
+              ids={ids}
+              change={(next) => {
+                setIds(next);
+                if (failure?.code === "selection_unavailable") clearError();
+              }}
+              ask={ask}
+              busy={busy}
+              stop={stop}
+            />
+          )}
           {demoStart && messages.length > 0 && !busy && (
-            <button
-              type="button"
-              className="mx-auto mb-2 px-4 py-2 text-xs text-muted-foreground hover:text-primary"
-              onClick={() => select(null)}
-            >
-              Другие примеры
-            </button>
+            <div className="flex justify-center gap-2 pb-1 group-data-keyboard/shell:hidden!">
+              <Action
+                type="button"
+                className="min-h-11 px-2 text-sm text-muted-foreground hover:text-primary"
+                onClick={() => select(null)}
+              >
+                Другие примеры
+              </Action>
+              <Action
+                className="min-h-11 px-2 text-sm font-semibold text-primary hover:underline"
+                onClick={() => switchLibrary("personal")}
+              >
+                К своим документам
+              </Action>
+            </div>
           )}
           {!messages.length && (
             <div
               className={
                 demoStart
-                  ? "chat-width mx-auto w-full group-data-keyboard/shell:hidden"
+                  ? "chat-width mx-auto w-full group-data-keyboard/shell:hidden!"
                   : "mb-auto pb-5 sm:pb-[10dvh]"
               }
             >
@@ -345,14 +536,7 @@ function ChatSession({ chat, select }: { chat: OpenChat; select: SelectChat }) {
       <Tour
         {...tour}
         cloud={!!quota && quota.platform !== "unconfigured"}
-        example={
-          demoStart && !messages.length
-            ? () => {
-                local();
-                ask("Где получить результаты анализов?");
-              }
-            : undefined
-        }
+        example={demoStart && !messages.length && !hasDraft ? openExample : undefined}
       />
       {quota && (
         <LimitDialog

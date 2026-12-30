@@ -1,9 +1,23 @@
 "use client";
 
 import { Workspace } from "@/widgets/workspace/ui/workspace";
+import { WorkspaceDrafts } from "./conversation";
+import { useWorkspaceEnd } from "@/features/session-exit";
+import { useWorkspaceOwner } from "@/entities/session";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 export function Shell({ children }: { children: ReactNode }) {
+  const owner = useWorkspaceOwner();
+  const ended = useWorkspaceEnd();
+  if (ended) return <p role="status">Сессия завершена</p>;
+  return (
+    <WorkspaceDrafts key={owner}>
+      <Frame>{children}</Frame>
+    </WorkspaceDrafts>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const chat = pathname.startsWith("/chat");
   const shell = useRef<HTMLDivElement>(null);

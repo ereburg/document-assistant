@@ -1,5 +1,7 @@
+import { Tooltip } from "@/shared/ui/feedback";
+import { CopyIcon, DoneIcon } from "@/shared/ui/icons";
 import { useEffect, useState } from "react";
-import { Check, Copy, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 
 export function AnswerActions({ id, text }: { id: string; text: string }) {
@@ -17,43 +19,54 @@ export function AnswerActions({ id, text }: { id: string; text: string }) {
   }, [key]);
   return (
     <div className="flex items-center gap-0.5 text-muted-foreground">
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        title="Скопировать ответ"
-        aria-label="Скопировать ответ"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-          } catch {
-            setCopied(false);
-          }
-        }}
-      >
-        {copied ? <Check className="text-primary" /> : <Copy />}
-      </Button>
+      <Tooltip
+        text="Скопировать ответ"
+        describe={false}
+        trigger={
+          <Button
+            size="icon-sm"
+            variant="ghost"
+
+            aria-label="Скопировать ответ"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(text);
+                setCopied(true);
+              } catch {
+                setCopied(false);
+              }
+            }}
+          >
+            {copied ? <DoneIcon className="text-primary" /> : <CopyIcon />}
+          </Button>
+        }
+      />
       {(
         [
           ["up", "Полезно", ThumbsUp],
           ["down", "Не помогло", ThumbsDown],
         ] as const
       ).map(([value, label, Icon]) => (
-        <Button
+        <Tooltip
           key={value}
-          size="icon-sm"
-          variant="ghost"
-          aria-label={label}
-          title={label + " · оценка в этой вкладке"}
-          aria-pressed={rating === value}
-          onClick={() => {
-            if (rating === value) sessionStorage.removeItem(key);
-            else sessionStorage.setItem(key, value);
-            setRating(sessionStorage.getItem(key));
-          }}
-        >
-          <Icon />
-        </Button>
+          text={label + " · оценка в этой вкладке"}
+          trigger={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={label}
+
+              aria-pressed={rating === value}
+              onClick={() => {
+                if (rating === value) sessionStorage.removeItem(key);
+                else sessionStorage.setItem(key, value);
+                setRating(sessionStorage.getItem(key));
+              }}
+            >
+              <Icon />
+            </Button>
+          }
+        />
       ))}
       <span role="status">
         {copied === true ? "Скопировано" : copied === false ? "Не удалось скопировать" : ""}

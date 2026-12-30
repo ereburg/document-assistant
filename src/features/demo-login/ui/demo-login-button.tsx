@@ -1,56 +1,48 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-
+import { useRef, useState } from "react";
 import { attemptAuth, nextPath } from "@/entities/session";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/shared/ui/button";
+import { rememberLibrarySpace } from "@/entities/document";
+import { EntryActions, type Intent } from "./entry-actions";
 import { useHydrated } from "@/shared/lib/use-hydrated";
 
 export function DemoLoginButton({ primary = false }: { primary?: boolean } = {}) {
   const ready = useHydrated();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [pending, setPending] = useState(false);
+  const destination = nextPath(useSearchParams().get("next"));
+  const direct = primary && ["/", "/chat"].includes(destination);
+  const [pending, setPending] = useState<Intent>();
+  const locked = useRef(false);
 
-  async function login() {
-    setPending(true);
+  async function login(intent: Intent) {
+    if (locked.current) return;
+    locked.current = true;
+    setPending(intent);
+    let navigating = false;
     try {
       if (
-        await attemptAuth(
+        !(await attemptAuth(
           "Демо-вход недоступен",
           "Попробуйте ещё раз чуть позже.",
           async (signal) => (await fetch("/api/auth/demo", { method: "POST", signal })).status,
-        )
-      ) {
-        sessionStorage.setItem("demo-intro", "1");
-        router.replace(nextPath(searchParams.get("next")));
-        router.refresh();
-      }
+        ))
+      )
+        return;
+      sessionStorage.removeItem("da-active-conversation");
+      rememberLibrarySpace("examples");
+      if (intent === "example") sessionStorage.setItem("da-first-example", "1");
+      else sessionStorage.removeItem("da-first-example");
+      router.replace(intent === "tour" ? "/chat?tour=1" : destination);
+      router.refresh();
+      navigating = true;
     } finally {
-      setPending(false);
+      if (!navigating) {
+        locked.current = false;
+        setPending(undefined);
+      }
     }
   }
 
-  return (
-    <Button
-      type="button"
-      className={primary ? "entry-go" : "outline w-full"}
-      variant={primary ? "default" : "outline"}
-      disabled={!ready || pending}
-      aria-busy={!ready || pending}
-      onClick={() => void login()}
-    >
-      {pending ? (
-        "Открываем демо…"
-      ) : primary ? (
-        <>
-          Попробовать демо <ArrowRight className="size-5" />
-        </>
-      ) : (
-        "Войти в демо"
-      )}
-    </Button>
-  );
+  return <EntryActions primary={primary} direct={direct} ready={ready} pending={pending} login={login} />;
 }

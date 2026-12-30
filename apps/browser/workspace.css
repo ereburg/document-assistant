@@ -31,9 +31,9 @@
     --mint: #2a402d;
     --tint: #202b22;
   }
-  button,
-  input,
-  select {
+  button:where([data-kind="plain"]),
+  input:not(.kui-choice, .kui-control),
+  select:not(.kui-control) {
     font: inherit;
     color: inherit;
     letter-spacing: inherit;
@@ -41,46 +41,37 @@
     border: 0;
     min-width: 0;
   }
-  button,
+  button:where([data-kind="plain"]),
   .row,
   header,
   .author,
   .tools,
   .search,
   .actions,
-  .line,
-  .safe,
-  .brand {
+  .line {
     display: flex;
     align-items: center;
     gap: 11px;
   }
-  button {
+  button:where([data-kind="plain"]) {
     border-radius: 11px;
     padding: 10px 12px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     font-weight: 600;
-    transition:
-      background 0.16s,
-      transform 0.15s;
     text-align: left;
   }
   @media (hover: hover) {
-    button:hover {
+    button:where([data-kind="plain"]):hover:where(
+        :not(:disabled, [aria-disabled="true"], [aria-current="page"])
+      ) {
       background: var(--line);
     }
-  }
-  button:active svg {
-    transform: scale(0.91);
-  }
-  button:disabled {
-    cursor: default;
   }
   svg {
     width: 19px;
     height: 19px;
-    stroke-width: 1.75;
+    stroke-width: 1.8;
     flex-shrink: 0;
   }
   .icon {
@@ -88,60 +79,46 @@
     justify-content: center;
     color: var(--sub);
   }
-  nav,
-  aside {
-    display: flex;
-    flex-direction: column;
-    background: var(--side);
-    border-right: 1px solid var(--line);
-    gap: 5px;
-    width: 256px;
-    padding: 0 15px 19px;
-    flex-shrink: 0;
+  .skip-content {
+    position: fixed;
+    z-index: 20;
+    top: 8px;
+    left: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 12px;
+    border-radius: 12px;
+    transform: translateY(-150%);
   }
-  nav {
-    width: 72px;
-    align-items: center;
-    padding-top: 20px;
-    gap: 15px;
+  .skip-content:focus {
+    transform: none;
+    outline: 2px solid var(--green);
   }
-  .bottom {
-    margin-top: auto;
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
+  .kui-sidebar .spaces {
+    flex: none;
+    margin-bottom: 6px;
   }
-  .bottom button {
-    width: 100%;
+  .kui-sidebar .kui-navigation > button,
+  .kui-sidebar .kui-sidebar-footer > button {
+    min-height: 44px;
   }
-  .brand {
-    font-size: 20px;
-    letter-spacing: -0.055em;
-    font-weight: 800;
-    padding: 0 6px;
-    height: 78px;
-    margin-bottom: 12px;
+  .kui-sidebar .kui-history-item .chat-link {
+    font-size: 13px;
+    font-weight: 550;
+    display: block;
+    padding: 11px 9px;
   }
-  .brand button,
   .row > :last-child,
-  .file > svg,
   .line span,
   small:not(:only-child) {
     margin-left: auto;
-  }
-  .new,
-  .selected {
-    background: var(--mint);
-    color: var(--green);
-  }
-  .new {
-    margin-bottom: 10px;
   }
   .caption,
   small,
   .hint,
   .tools,
   .line,
-  .row span,
+  .row span:not(.kui-badge),
   p {
     color: var(--sub);
   }
@@ -154,14 +131,6 @@
     font-size: 12px;
     font-weight: 500;
     line-height: 1.6;
-  }
-  .chat-link {
-    font-size: 13px;
-    font-weight: 500;
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   main,
   article {
@@ -185,7 +154,8 @@
     border-radius: 20px;
     gap: 8px;
   }
-  i {
+  .status i,
+  .line i {
     display: inline-block;
     width: 7px;
     height: 7px;
@@ -200,7 +170,6 @@
     animation: web-enter 0.22s ease-out;
   }
 
-  .tile,
   .send {
     display: grid;
     place-items: center;
@@ -238,8 +207,7 @@
     color: #16311c;
   }
   @media (hover: hover) {
-    .primary:hover,
-    .send:hover {
+    .send:hover:not(:disabled) {
       background: #a2e47a;
     }
   }
@@ -293,19 +261,18 @@
     box-shadow: 0 5px 25px #1229150b;
     margin-bottom: 32px;
   }
-  input {
+  input.kui-control[data-embedded] {
+    font: inherit;
+    letter-spacing: inherit;
     width: 100%;
     padding: 5px;
     outline: none;
     font-size: 16px;
   }
-  form input:focus-visible,
-  .search input:focus-visible {
-    outline: none;
-  }
-  form:has(input:focus),
-  .search:has(input:focus) {
+  form.kui-group:has(input:focus-visible),
+  .search.kui-group:has(input:focus-visible) {
     border-color: var(--green);
+    outline-offset: -2px;
   }
   form .row {
     margin-top: 16px;
@@ -330,7 +297,7 @@
   article header button:first-of-type + svg + div {
     margin-right: auto;
   }
-  &.wide nav,
+  &.wide > aside,
   &.wide main {
     display: none;
   }
@@ -358,43 +325,11 @@
   .inner h2 {
     font-size: 30px;
   }
-  .search,
-  .file {
-    padding: 11px 15px;
-    border-radius: 13px;
+  .search {
+    padding: 6px 12px;
   }
   .search {
     margin: 25px 0 12px;
-  }
-  .file {
-    width: 100%;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    padding: 20px 6px;
-    gap: 15px;
-  }
-  .tile {
-    background: var(--tint);
-    color: var(--green);
-    width: 44px;
-    height: 48px;
-    border-radius: 12px;
-    flex: none;
-  }
-  .file span {
-    overflow-wrap: anywhere;
-  }
-  .safe {
-    background: var(--tint);
-    color: var(--green);
-    padding: 22px;
-    border-radius: 16px;
-    font-weight: 700;
-    margin-bottom: 32px;
-  }
-  .safe svg {
-    width: 32px;
-    height: 32px;
   }
   .bar {
     height: 9px;
@@ -418,10 +353,6 @@
     border-bottom: 1px solid var(--line);
     margin: 30px 0;
   }
-  .danger {
-    color: #d36455;
-  }
-  .toast,
   .drawer {
     position: fixed;
     z-index: 3;
@@ -434,29 +365,11 @@
     inset: 0 auto 0 0;
     width: min(315px, 88%);
   }
-  .toast {
-    z-index: 5;
-    left: 50%;
-    top: 20%;
-    transform: translateX(-50%);
-    background: var(--bg);
-    padding: 22px;
-    width: min(350px, 92%);
-    border-radius: 20px;
-    box-shadow: 0 10px 40px #0002;
-  }
-  .coach p {
-    font-size: 14px;
-  }
-  .coach h3 {
-    margin-top: 8px;
-  }
   .mobile {
     display: none;
   }
   @media (max-width: 900px) {
     & > aside,
-    nav,
     .desktop,
     &.source main {
       display: none;
@@ -513,9 +426,6 @@
     }
     .sheet {
       padding: 0 12px 12px;
-    }
-    .safe {
-      padding: 16px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -583,28 +493,6 @@
     white-space: normal;
     max-width: 100%;
   }
-  .history {
-    min-height: 0;
-    overflow: auto;
-  }
-  .chat-link {
-    width: 100%;
-  }
-  .row.brand {
-    flex-shrink: 0;
-  }
-  .file {
-    flex: 1;
-    min-width: 0;
-    border-bottom: 0;
-  }
-  .file span {
-    min-width: 0;
-  }
-  .item {
-    border-bottom: 1px solid var(--line);
-    gap: 2px;
-  }
   .message + .message {
     margin-top: 42px;
   }
@@ -615,7 +503,10 @@
   dialog h3 {
     overflow-wrap: anywhere;
   }
-  form select {
+  form select.kui-control {
+    font: inherit;
+    letter-spacing: inherit;
+    min-height: 36px;
     max-width: 60%;
     text-overflow: ellipsis;
     font-size: 13px;
@@ -630,9 +521,7 @@
   input::placeholder {
     color: var(--sub);
   }
-  input {
-    font-size: 16px;
-  }
+
   .paper {
     position: relative;
     background: white;
@@ -686,20 +575,7 @@
   article header {
     gap: 6px;
   }
-  .toast {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    top: auto;
-    bottom: 22px;
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    z-index: 10;
-  }
-  .toast[role="status"] svg {
-    animation: spin-web 0.9s linear infinite;
-  }
-  dialog {
+  dialog:where(:not(.kui-dialog)) {
     background: var(--bg);
     color: var(--ink);
     border: 0;
@@ -710,10 +586,10 @@
     padding: 0;
     animation: web-enter 180ms ease-out;
   }
-  dialog > div {
+  dialog:where(:not(.kui-dialog)) > div {
     padding: 22px;
   }
-  dialog::backdrop {
+  dialog:where(:not(.kui-dialog))::backdrop {
     background: #061a1366;
   }
   dialog.drawer {
@@ -734,12 +610,6 @@
     width: 100%;
     height: 100%;
   }
-  .danger {
-    color: #ad302b;
-  }
-  &.dark .danger {
-    color: #ff9792;
-  }
   .coach {
     position: fixed;
     inset: auto;
@@ -748,6 +618,36 @@
     margin: 0;
     width: min(350px, 92vw);
     max-height: 90dvh;
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 36px #07140c38;
+  }
+  &.dark .coach {
+    background: #29352e;
+    border-color: #839f8a;
+    box-shadow: 0 12px 36px #0008;
+  }
+  .coach h3 {
+    margin-top: 10px;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .coach p {
+    margin: 8px 0 20px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--ink) 70%, var(--sub));
+  }
+  @media (max-width: 370px), (max-height: 600px) {
+    .coach > div {
+      padding: 16px;
+    }
+    .coach .row button {
+      padding-inline: 8px;
+      gap: 5px;
+    }
+    .coach p {
+      margin: 6px 0 12px;
+    }
   }
   .coach::backdrop {
     background: transparent;
@@ -755,6 +655,9 @@
   }
   &.guide section {
     animation: none;
+  }
+  &.dark.guide {
+    --coach-scrim: rgb(1 5 3 / 78%);
   }
   &.guide .actions {
     width: min(100%, 410px);
@@ -766,8 +669,9 @@
     position: relative;
     z-index: 5;
     box-shadow:
-      0 0 0 8px var(--bg),
-      0 0 0 200vmax #07140c77;
+      0 0 0 6px var(--bg),
+      0 0 0 8px var(--green),
+      0 0 0 200vmax var(--coach-scrim, #07140c77);
     border-radius: 16px;
     background: var(--bg);
   }
@@ -782,7 +686,46 @@
   &.g3 .quote {
     background: var(--tint);
   }
+  /* Keep the spotlight in view when a phone is turned sideways. */
+  @media (max-height: 540px) {
+    &.g1 .actions,
+    &.g3 .quote {
+      position: fixed;
+      inset-inline: 0;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      margin-inline: auto;
+      max-width: 91%;
+    }
+  }
+  @media (max-height: 420px) and (min-width: 520px) {
+    .coach {
+      width: min(540px, 90vw);
+    }
+    .coach > div {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      column-gap: 22px;
+      align-items: center;
+    }
+    .coach h3,
+    .coach p {
+      margin: 4px 0 0;
+    }
+    .coach .row {
+      grid-area: 1 / 2 / 4;
+      flex-direction: column-reverse;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .coach .row button {
+      justify-content: center;
+      margin: 0;
+    }
+  }
   @media (max-width: 900px) {
+    &.guide .actions {
+      width: min(100%, 340px);
+    }
     .tools button,
     button.icon,
     .actions button,
@@ -812,9 +755,6 @@
     }
     .inner .row {
       flex-wrap: wrap;
-    }
-    .item.row {
-      flex-wrap: nowrap;
     }
   }
   @media (max-height: 600px) {
@@ -858,13 +798,6 @@
     transform: translateY(5px);
   }
 }
-.web .temporary {
-  background: var(--mint);
-  color: var(--green);
-  padding: 10px 20px;
-  font-size: 13px;
-  text-align: center;
-}
 .web .backup-actions {
   display: flex;
   flex-wrap: wrap;
@@ -877,16 +810,6 @@
   .web .backup-actions button {
     width: 100%;
   }
-}
-.web .toast {
-  width: min(440px, 94%);
-  padding: 14px;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.web .toast > span {
-  flex: 1 1 130px;
-  overflow-wrap: anywhere;
 }
 .web .job-action {
   padding: 0 10px;
@@ -931,6 +854,15 @@
 }
 
 .web {
+  .example-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .example-actions button.more-examples {
+    margin: 0;
+  }
   button.more-examples {
     border: 1px solid var(--line);
     color: var(--green);
@@ -945,7 +877,7 @@
     }
   }
   dialog.examples {
-    width: min(460px, 94%);
+    --kui-dialog-width: 460px;
     max-height: 92dvh;
   }
   dialog.examples .row {
@@ -988,5 +920,58 @@
     dialog.examples button {
       gap: 8px;
     }
+  }
+}
+
+.web .offline-notice {
+  margin-bottom: 20px;
+}
+.web .temporary {
+  margin: 0 12px 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.web .web-toast {
+  position: fixed;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.web .web-toast .job-action {
+  justify-self: start;
+  margin-top: 6px;
+}
+.web .storage-heading,
+.web .storage-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.web .storage-title {
+  justify-content: space-between;
+}
+.web .storage-heading .kui-popover p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 6px 0 0;
+  color: var(--kui-text-muted);
+}
+.web .kui-float.kui-menu {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .web .web-toast {
+    animation: notice-in 160ms ease-out;
+  }
+}
+@keyframes notice-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
   }
 }
