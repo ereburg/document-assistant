@@ -1,6 +1,13 @@
 import { makeScan } from "./scan";
 import { createServer } from "node:http";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function askWhenReady(page: Page, text: string) {
+  const input = page.getByRole("textbox", { name: "Вопрос по документам" });
+  await input.fill(text);
+  await expect(page.getByRole("button", { name: "Спросить", exact: true })).toBeEnabled();
+  await input.press("Enter");
+}
 
 test("two answers, restored sources, deleted document and isolated history", async ({
   page,
@@ -34,6 +41,9 @@ test("two answers, restored sources, deleted document and isolated history", asy
   try {
     await page.goto("/chat");
     await page.getByRole("button", { name: "Мои документы", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Добавить документ", exact: true })).toBeVisible();
+    const field = page.getByRole("textbox", { name: "Вопрос по документам" });
+    await field.focus();
     const docs = ["Запись до 20:00", "Тарифы 500 рублей"];
     const ids = [];
     for (const [i, text] of docs.entries()) {
@@ -59,12 +69,11 @@ test("two answers, restored sources, deleted document and isolated history", asy
       )
       .toBe(2);
 
+    await expect(field).toBeFocused();
     const history = page.getByRole("button", { name: "Поиск по истории диалогов" });
-    const input = page.getByRole("textbox", { name: "Вопрос по документам" });
     const citations = page.getByRole("button", { name: /Источник \[1\]/ });
     for (const [i, text] of docs.entries()) {
-      await input.fill(text);
-      await input.press("Enter");
+      await askWhenReady(page, text);
       await expect(citations).toHaveCount(i + 1);
       await expect(history).toBeEnabled();
     }
@@ -99,8 +108,7 @@ test("two answers, restored sources, deleted document and isolated history", asy
     await expect(page).toHaveURL(/expenses$/);
     await page.getByRole("link", { name: "Чат" }).click();
     await expect(citations).toHaveCount(2);
-    await input.fill(docs[1]);
-    await input.press("Enter");
+    await askWhenReady(page, docs[1]);
     await expect(citations).toHaveCount(3);
     await expect(history).toBeEnabled();
     const continued = await (await api.get(path)).json();
@@ -113,8 +121,7 @@ test("two answers, restored sources, deleted document and isolated history", asy
 
     await page.getByRole("button", { name: "Новый диалог" }).click();
     await expect(citations).toHaveCount(0);
-    await input.fill(docs[1]);
-    await input.press("Enter");
+    await askWhenReady(page, docs[1]);
     await expect(citations).toHaveCount(1);
     await expect(history).toBeEnabled();
     expect((await (await api.get("/api/chats")).json()).chats).toHaveLength(2);
@@ -225,16 +232,12 @@ test("upload, refusal, cancellation and explicit CRM approval", async ({ page })
     await page.getByRole("link", { name: "Контекст · Чат", exact: true }).click();
     const input = page.getByRole("textbox");
     const fresh = page.getByRole("button", { name: "Новый диалог" });
-    async function ask(text: string) {
-      await input.fill(text);
-      await input.press("Enter");
-    }
-    await ask("Астероиды");
+    await askWhenReady(page, "Астероиды");
     await expect(page.getByText("В документах этого нет.", { exact: true })).toBeVisible();
     expect(calls).toBe(0);
     for (const approved of [false, true]) {
       await fresh.click();
-      await ask("Записаться");
+      await askWhenReady(page, "Записаться");
       await expect(page.getByText("Отправить заявку?")).toBeVisible();
       await expect(fresh).toBeEnabled();
       expect(deliveries).toEqual([]);
@@ -244,7 +247,7 @@ test("upload, refusal, cancellation and explicit CRM approval", async ({ page })
       expect(deliveries).toEqual(approved ? [{ ...lead, source: "document-assistant" }] : []);
     }
     await fresh.click();
-    await ask("Ответь медленно");
+    await askWhenReady(page, "Ответь медленно");
     await expect(page.getByText("Начало ответа")).toBeVisible();
     await page.getByRole("button", { name: "Стоп" }).click();
     await expect(fresh).toBeEnabled();

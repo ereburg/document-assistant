@@ -61,7 +61,7 @@
   border: 1px solid var(--border);
   margin-bottom: 12px;
 }
-.catalog label:not(.kui-button, .demo-switch, .catalog-choice) {
+.catalog label[data-slot="label"]:not(.catalog-choice) {
   display: grid;
   gap: 8px;
   font-size: 14px;

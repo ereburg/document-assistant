@@ -1,3 +1,4 @@
+import { scopeButton } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 import { makeScan } from "../../e2e/scan";
@@ -50,7 +51,7 @@ test("отмена, повтор и два скана с текстовой ну
   });
   const previous = workers;
   await page.getByRole("button", { name: "Повторить" }).click();
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("Смешанный.pdf", {
+  await expect(scopeButton(page)).toHaveText("Смешанный.pdf", {
     timeout: 60000,
   });
   console.log({
@@ -110,7 +111,7 @@ test("мобильный профиль · верхняя граница оче�
   );
   try {
     await input.setInputFiles({ name: "10.pdf", mimeType: "application/pdf", buffer: ten });
-    await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("10.pdf", {
+    await expect(scopeButton(page)).toHaveText("10.pdf", {
       timeout: 75000,
     });
   } finally {
@@ -165,7 +166,7 @@ test("мелкая таблица · сумма и название остают
   await expect(page.getByRole("button", { name: "Доступно офлайн" })).toBeVisible();
   await context.setOffline(true);
   await page.getByLabel("PDF · до").setInputFiles({ name: "table.pdf", mimeType: "application/pdf", buffer });
-  await expect(page.locator("select option:checked")).toHaveText("table.pdf");
+  await expect(scopeButton(page)).toHaveText("table.pdf");
   await page.getByLabel("Вопрос по PDF").fill("Отопление");
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer")).toContainText(/Отопление.*582[,.]47/);
@@ -201,7 +202,7 @@ test("ошибка выделения памяти для скана позво�
     .setInputFiles({ name: "Повтор.pdf", mimeType: "application/pdf", buffer });
   await expect(page.getByRole("alert")).toContainText("Не хватает памяти");
   await page.getByRole("button", { name: "Повторить", exact: true }).click();
-  await expect(page.locator("select option:checked")).toHaveText("Повтор.pdf");
+  await expect(scopeButton(page)).toHaveText("Повтор.pdf");
 });
 
 test("похожие сканы с разными номерами и повтором сохраняют порядок и разметку", async ({
@@ -240,7 +241,7 @@ test("похожие сканы с разными номерами и повто
     Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
   });
   await page.getByLabel("PDF · до").setInputFiles({ name: "rooms.pdf", mimeType: "application/pdf", buffer });
-  await expect(page.locator("select option:checked")).toHaveText("rooms.pdf");
+  await expect(scopeButton(page)).toHaveText("rooms.pdf");
   await page.getByLabel("Вопрос по PDF").fill("Кабинет 202");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Цитата 1" }).click();

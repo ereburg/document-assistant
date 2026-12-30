@@ -1,3 +1,4 @@
+import { scopeButton } from "./scope-test";
 import { expect, test, type Page } from "@playwright/test";
 import { startDownload } from "./download-test";
 
@@ -9,7 +10,6 @@ async function ready(page: Page) {
   await page.context().setOffline(true);
 }
 const paths = ["receipt", "rental", "october"].map((name) => "eval/demo/" + name + ".pdf");
-const selection = (page: Page) => page.getByLabel("Область поиска").locator("option:checked");
 const field = (page: Page) => page.getByLabel("Вопрос по PDF");
 async function openLibrary(page: Page) {
   if (page.viewportSize()!.width <= 900) await button(page, "Меню").click();
@@ -31,7 +31,7 @@ test("Пакет офлайн · обрыв записи второго файл
   });
   await page.getByLabel("PDF · до").setInputFiles(paths.slice(0, 2));
   await button(page, "Повторить загрузку rental.pdf · 2").click();
-  await expect(selection(page)).toHaveText("Выбрано · 2");
+  await expect(scopeButton(page)).toHaveText("Выбрано · 2");
   await expect(page.getByRole("region", { name: "Результаты загрузки" }).getByText("Сохранён")).toHaveCount(
     2,
   );
@@ -40,7 +40,7 @@ test("Пакет офлайн · обрыв записи второго файл
   await expect(page.locator("button.file")).toHaveCount(2);
   await button(page, "rental.pdf").click();
   await button(page, "Спросить по файлу").click();
-  await expect(selection(page)).toHaveText("rental.pdf");
+  await expect(scopeButton(page)).toHaveText("rental.pdf");
 });
 for (const width of [320, 1280]) {
   test("Область поиска Web · выбор, история и удаление " + width, async ({ page }) => {
@@ -48,9 +48,9 @@ for (const width of [320, 1280]) {
     await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce" });
     await ready(page);
     await page.getByLabel("PDF · до").setInputFiles(paths);
-    await expect(selection(page)).toHaveText("Выбрано · 3");
+    await expect(scopeButton(page)).toHaveText("Выбрано · 3");
     await button(page, "Скрыть отчёт").click();
-    const picker = button(page, "Выбрать документы");
+    const picker = scopeButton(page);
     await picker.click();
     const dialog = page.getByRole("dialog", { name: "Выбор документов" });
     const check = (name: string) => dialog.getByRole("checkbox", { name });
@@ -60,15 +60,15 @@ for (const width of [320, 1280]) {
     await expect(button(page, "Применить")).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(picker).toBeFocused();
-    await expect(selection(page)).toHaveText("Выбрано · 3");
-    await page.getByLabel("Область поиска").selectOption({ label: "Выбрать несколько…" });
+    await expect(scopeButton(page)).toHaveText("Выбрано · 3");
+    await picker.click();
     await check("october.pdf").uncheck();
     await button(page, "Применить · 2").click();
     await field(page).fill("Обзор документов");
     await field(page).press("Enter");
     await expect(page.locator(".answer")).toBeVisible();
     await page.reload();
-    await expect(selection(page)).toHaveText("Выбрано · 2");
+    await expect(scopeButton(page)).toHaveText("Выбрано · 2");
     await expect(page.locator(".message")).not.toContainText("october.pdf");
     const prompt = "Где получить результаты анализов?";
     await field(page).fill(prompt);
@@ -89,12 +89,13 @@ for (const width of [320, 1280]) {
     await button(page, prompt).click();
     await expect(field(page)).toHaveValue("Мой черновик");
     await expect(button(page, "Найти ответ")).toBeDisabled();
-    await button(page, "Уточнить выбор").click();
+    await expect(picker).toHaveText("Уточнить выбор");
+    await picker.click();
     await expect(check("rental.pdf")).toBeChecked();
     await button(page, "Применить · 1").click();
-    await expect(selection(page)).toHaveText("rental.pdf");
+    await expect(scopeButton(page)).toHaveText("rental.pdf");
     await expect(button(page, "Найти ответ")).toBeEnabled();
     await page.reload();
-    await expect(button(page, "Уточнить выбор")).toBeVisible();
+    await expect(picker).toHaveText("Уточнить выбор");
   });
 }

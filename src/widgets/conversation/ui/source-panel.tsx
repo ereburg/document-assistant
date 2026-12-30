@@ -78,7 +78,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
   const visible = layout?.pages.get(position) ?? [];
   const reader = useRef<HTMLDivElement>(null);
 
-  const dismiss = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useLayoutEffect(() => {
     let frame: number | undefined;
@@ -90,7 +90,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
           ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
           ?.focus({ preventScroll: true });
       });
-    } else dismiss.current?.focus({ preventScroll: true });
+    } else heading.current?.focus({ preventScroll: true });
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]"))
         close();
@@ -139,17 +139,21 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
     <div className="flex h-full flex-col">
       <Header className="chat-bar bg-background">
         <FileText size={18} className="shrink-0" />
-        <h2 id="source-title" className="sr-only">
-          Источник [{source.n}]
-        </h2>
-        <strong className="min-w-0 flex-1 truncate" title={source.documentTitle}>
+        <h2
+          id="source-title"
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 flex-1 truncate font-bold outline-none"
+          title={source.documentTitle}
+        >
+          <span className="sr-only">Источник [{source.n}] </span>
           {documentLabel(source.documentTitle, source.demo)}
           {!missing && data?.ocrPages?.includes(position) && (
             <span className="block text-xs font-medium text-muted-foreground">
               Скан PDF · Текст распознан
             </span>
           )}
-        </strong>
+        </h2>
         <Button
           size="icon"
           variant="ghost"
@@ -162,7 +166,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
         >
           {full ? <CollapseIcon /> : <ExpandIcon />}
         </Button>
-        <Button ref={dismiss} variant="ghost" size="icon" aria-label="Закрыть источник" onClick={close}>
+        <Button variant="ghost" size="icon" aria-label="Закрыть источник" onClick={close}>
           <CloseIcon />
         </Button>
       </Header>
@@ -262,7 +266,7 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
   ) : (
     <DialogSurface
       open
-      initialFocus={dismiss}
+      initialFocus={heading}
       placement="custom"
       aria-labelledby="source-title"
       onRequestClose={close}

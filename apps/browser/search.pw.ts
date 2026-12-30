@@ -1,3 +1,4 @@
+import { scopeButton, scopeFiles } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 test("уточнение, отказ и источники обзора после перезагрузки офлайн", async ({ page, context }) => {
@@ -79,7 +80,7 @@ for (const width of [390, 1360]) {
     await button("Закрыть примеры").click();
     await choose("Сумма в квитанции");
     await expect(page.locator(".answer")).toContainText("3 480 ₽");
-    await expect(page.getByLabel("Область поиска")).toHaveValue("receipt");
+    await expect(scopeButton(page)).toHaveText("Квитанция.pdf");
     await expect(page.locator(".source-thumb canvas")).toBeVisible();
     await show(1, "480");
     await choose("Срок договора");
@@ -113,7 +114,7 @@ for (const width of [390, 1360]) {
     await show(1, "480");
     await show(2, "октября");
     await show(3, "214");
-    await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(7);
+    expect(await scopeFiles(page)).toHaveLength(5);
   });
 }
 
@@ -127,7 +128,7 @@ test("обзор примеров изолирован от своих файл�
   await expect(button("Доступно офлайн")).toBeVisible();
   await context.setOffline(true);
   await page.getByLabel("PDF · до").setInputFiles("eval/demo/receipt.pdf");
-  await expect(page.getByLabel("Область поиска").locator("option:checked")).toHaveText("receipt.pdf");
+  await expect(scopeButton(page)).toHaveText("receipt.pdf");
   await button("Примеры вопросов").click();
   await page.getByRole("button", { name: /Три документа/ }).click();
   await expect(page.locator(".quote strong")).toHaveText([
@@ -135,10 +136,9 @@ test("обзор примеров изолирован от своих файл�
     "Договор аренды.pdf",
     "Памятка пациента.pdf",
   ]);
-  await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(7);
-  await expect(
-    page.getByLabel("Область поиска").locator("option").filter({ hasText: "receipt.pdf" }),
-  ).toHaveCount(0);
+  const examples = await scopeFiles(page);
+  expect(examples).toHaveLength(5);
+  expect(examples).not.toContain("receipt.pdf");
   await button("Хранилище").click();
   const download = page.waitForEvent("download");
   await button("Скачать копию").click();
@@ -150,10 +150,7 @@ test("обзор примеров изолирован от своих файл�
   await expect(page.locator("article mark").filter({ hasText: "октября" })).toBeInViewport();
   await button("Вернуться к ответу").click();
   await button("Свои PDF").click();
-  await expect(page.getByLabel("Область поиска").locator("option")).toHaveCount(2);
-  await expect(
-    page.getByLabel("Область поиска").locator("option").filter({ hasText: "receipt.pdf" }),
-  ).toHaveCount(1);
+  expect(await scopeFiles(page)).toEqual(["receipt.pdf"]);
 });
 
 test("быстрый вопрос из примера не подставляет совпадение из личного PDF", async ({ page }) => {
@@ -168,7 +165,7 @@ test("быстрый вопрос из примера не подставляе�
   await button("Новый диалог").click();
   await page.locator(".empty").getByRole("button", { name: "Сколько всего к оплате?" }).click();
   await expect(page.locator(".quote strong")).toHaveText("Квитанция.pdf", { timeout: 4000 });
-  await expect(page.getByLabel("Область поиска")).toHaveValue("receipt");
+  await expect(scopeButton(page)).toHaveText("Квитанция.pdf");
 });
 
 test("обзор примера сохраняет прежний диалог с другой подборкой цитат", async ({ page }) => {
@@ -185,7 +182,7 @@ test("обзор примера сохраняет прежний диалог �
   await button("Свои PDF").click();
   await button("Действия с файлом «rental.pdf»").click();
   await page.getByRole("menuitem", { name: "Спросить по файлу" }).click();
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("rental.pdf");
+  await expect(scopeButton(page)).toHaveText("rental.pdf");
   await page.getByRole("button", { name: /^Документы/ }).click();
   await button("Действия с файлом «rental.pdf»").click();
   await page.getByRole("menuitem", { name: "Удалить" }).click();

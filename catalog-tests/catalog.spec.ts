@@ -49,6 +49,25 @@ test("every section has examples", () => {
     new Set(["Основы", "Компоненты", "Сценарии", "Состояния", "Доступность"]),
   );
 });
+for (const theme of ["light", "dark"]) {
+  test("Действия в сообщении об ошибке · " + theme, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, find("RetryNotice"), theme);
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveAttribute("data-tone", "error");
+    await expect(alert.locator('[data-slot="alert-title"]')).toHaveCSS(
+      "color",
+      await alert.locator(".kui-notice-icon").evaluate((icon) => getComputedStyle(icon).color),
+    );
+    await expect(alert.getByRole("button")).toHaveCount(2);
+    for (const action of await alert.getByRole("button").all()) {
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await alert.getByRole("button", { name: "Позже" }).click();
+    await expect(alert).toHaveCount(0);
+  });
+}
 for (const story of stories) {
   test(story.title + " · " + story.name, async ({ page }) => {
     const errors: string[] = [];
@@ -880,6 +899,58 @@ test("История · две записи, ошибка и повтор пер
   }
 });
 
+test("Выбор файлов · подпись справа от флажка, фокус на заголовке", async ({ page }) => {
+  for (const [width, theme] of [
+    [320, "dark"],
+    [420, "light"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 746 });
+    for (const name of ["SingleScope", "MultipleFiles", "PersonalScope"]) {
+      await open(page, find(name), theme);
+      if (name === "SingleScope") await page.locator("[data-document-scope]").click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByRole("heading")).toBeFocused();
+      await expect(sheet.getByRole("heading")).toHaveCSS("outline-style", "none");
+      const rows = sheet.locator(".kui-choice-list > label");
+      await expect(rows).toHaveCount(name === "PersonalScope" ? 2 : 3);
+      await expect
+        .poll(() =>
+          rows.evaluateAll((items) =>
+            items.every((row) => {
+              const box = row.querySelector("input")!.getBoundingClientRect();
+              const text = row.querySelector("span")!.getBoundingClientRect();
+              return text.left > box.right && Math.abs(text.y + text.height / 2 - box.y - box.height / 2) < 2;
+            }),
+          ),
+        )
+        .toBe(true);
+      await page.keyboard.press("Tab");
+      await expect(sheet.getByRole("button", { name: "Закрыть" })).toBeFocused();
+      await expect(sheet.getByRole("button", { name: "Закрыть" })).toHaveCSS("outline-style", "solid");
+    }
+  }
+});
+
+test("Область поиска · одна кнопка для одного и нескольких файлов", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, find("SingleScope"), theme);
+    const trigger = page.getByRole("button", { name: / · Выбрать документы$/ });
+    await expect(trigger).toHaveCount(1);
+    await expect(trigger).toHaveText("Выписка.pdf · 1 стр. · №1");
+    await trigger.press("Enter");
+    const items = page.getByRole("checkbox");
+    await expect(items.first()).toBeChecked();
+    await items.nth(1).check();
+    await page.getByRole("button", { name: "Применить · 2" }).click();
+    await expect(trigger).toHaveText("Выбрано · 2");
+    await expect(trigger).toBeFocused();
+    await trigger.press("Space");
+    await page.getByRole("dialog").getByRole("button", { name: "Все документы" }).click();
+    await expect(trigger).toHaveText("Все документы");
+  }
+});
+
 test("Область поиска · отмена не сбрасывает предыдущий выбор", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page, find("MultipleFiles"), "dark");
@@ -893,4 +964,41 @@ test("Область поиска · отмена не сбрасывает пр
   await expect(page.getByRole("button", { name: "Применить" })).toBeDisabled();
   await page.getByRole("button", { name: "Все документы" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Обработка скана · отмена не получает фокус сама", async ({ page }) => {
+  await open(page, find("ScanProgress"), "dark");
+  const heading = page.getByRole("heading", { name: "Распознаём скан" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  const stop = page.getByRole("button", { name: "Отменить обработку" });
+  await expect(stop).toBeFocused();
+  await expect(stop).toHaveCSS("outline-style", "solid");
+});
+
+test("Офлайн-пакет · закрытие, повтор и ошибка", async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 746 });
+  await open(page, find("DownloadPrompt"));
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", "light dark");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light dark");
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "light");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Позже" }).click();
+  await expect(page.getByText(/Файлы не скачиваются/)).toBeVisible();
+  await page.getByRole("button", { name: "Показать запрос" }).click();
+  await expect(dialog).toContainText("Работать без интернета?");
+  for (const [theme, danger] of [
+    ["light", "rgb(173, 48, 43)"],
+    ["dark", "rgb(255, 151, 146)"],
+  ] as const) {
+    await open(page, find("DownloadError"), theme);
+    await expect(dialog.getByRole("alert")).toHaveCSS("color", danger);
+    await dialog.getByRole("button", { name: "Повторить загрузку" }).click();
+    await expect(dialog.getByRole("progressbar")).toBeVisible();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Свернуть уведомление" }).click();
+    await page.getByRole("button", { name: "Показать ошибку" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+  }
 });

@@ -101,13 +101,26 @@ test("обрыв установки, повтор и восстановлени�
   const app = await fixture();
   try {
     app.state.broken = true;
+    await page.setViewportSize({ width: 420, height: 746 });
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(app.url);
-    await startDownload(page);
-    await expect(page.getByRole("dialog")).toContainText("Не удалось сохранить ресурсы");
+    const dialog = page.getByRole("dialog");
+    await button(page, "Офлайн-режим").click();
+    await expect(dialog).toHaveCSS("border-bottom-width", "0px");
+    await expect(dialog.locator(".prepare")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(dialog.locator(".prepare")).toHaveCSS("border-bottom-left-radius", "0px");
+    await page.getByRole("button", { name: /^Скачать ·/ }).click();
+    const error = dialog.getByRole("alert");
+    await expect(error).toHaveText("Не удалось сохранить ресурсы");
+    const danger = "rgb(255, 151, 146)";
+    await expect(error).toHaveCSS("color", danger);
+    await expect(dialog.locator(".prepare > div:first-child > svg")).toHaveCSS("color", danger);
+    await expect(page.locator("header .status")).toHaveCSS("color", danger);
     expect(await versions(page)).toEqual([]);
     app.state.broken = false;
     await button(page, "Повторить загрузку").click();
     await expect(button(page, ready)).toBeVisible();
+    await expect(button(page, ready)).toHaveAttribute("data-tone", "success");
     expect(await versions(page)).toHaveLength(1);
     await page.evaluate(async () => {
       const cache = await caches.open((await caches.keys())[0]);

@@ -29,3 +29,10 @@ export function fileLabels(files: DocumentItem[]) {
     return name + " · " + pages.length + " стр. · №" + index;
   });
 }
+
+export function scopeLabel(files: DocumentItem[], ids: string[], samples: boolean, review = false) {
+  if (review) return "Уточнить выбор";
+  if (!ids.length) return samples ? "Все примеры" : "Все документы";
+  if (ids.length > 1) return "Выбрано · " + ids.length;
+  return fileLabels(files)[files.findIndex((doc) => doc.id === ids[0])] ?? "Уточнить выбор";
+}

@@ -368,6 +368,9 @@ dialog.outline-pane {
 .source-panel {
   background: var(--desk);
 }
+.source-panel .chat-bar button:focus-visible {
+  outline-offset: -2px;
+}
 .source-panel .reader-sheet {
   display: flex;
   flex-direction: column;
@@ -401,6 +404,11 @@ dialog.outline-pane {
   float: left;
   margin-left: -24px;
   margin-top: 4px;
+}
+@media (max-width: 380px) {
+  .ask-box [data-document-scope] > svg:first-child {
+    display: none;
+  }
 }
 .ask-box [role="combobox"] {
   background: transparent;

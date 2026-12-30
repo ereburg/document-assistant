@@ -122,7 +122,7 @@ async function run() {
     try {
       await page.getByLabel("PDF · до").setInputFiles("eval/demo/results.pdf");
       await page.waitForFunction(
-        () => document.querySelector("option:checked")?.textContent === "results.pdf",
+        () => document.querySelector("[data-document-scope]")?.textContent === "results.pdf",
       );
     } finally {
       clearInterval(heap);

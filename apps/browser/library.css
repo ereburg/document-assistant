@@ -61,13 +61,7 @@
     margin-inline-end: 6px;
   }
   .citation-warning {
-    display: block;
-    background: var(--tint);
-    color: var(--green);
-    padding: 10px 12px;
     margin-block: 0 12px;
-    border-radius: 12px;
-    font-size: 14px;
   }
   .page-placeholder {
     display: grid;
@@ -199,19 +193,13 @@
     flex: 1 1 auto;
   }
   .scope-alert {
+    color: var(--kui-danger);
     font-size: 0.88rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 4px 8px;
-  }
-  form .scope-button {
-    flex-shrink: 0;
-  }
-  form .scope-button + select.kui-control {
-    min-width: 0;
-    flex-shrink: 1;
   }
   .reader-return button {
     white-space: normal;

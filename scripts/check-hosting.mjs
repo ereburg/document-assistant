@@ -185,7 +185,7 @@ async function rehearse(context, site) {
   await page
     .getByLabel("PDF · до")
     .setInputFiles({ name: "offline.pdf", mimeType: "application/pdf", buffer: scan });
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("offline.pdf", {
+  await expect(page.locator("[data-document-scope]")).toHaveText("offline.pdf", {
     timeout: 60000,
   });
   async function checkScan() {

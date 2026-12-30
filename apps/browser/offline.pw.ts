@@ -1,3 +1,4 @@
+import { scopeButton } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 import { makeScan } from "../../e2e/scan";
@@ -28,7 +29,7 @@ test("новый скан, поиск, подсветка и восстанов�
   const before = await heap();
   const start = Date.now();
   await input.setInputFiles({ name: "новый.pdf", mimeType: "application/pdf", buffer: scan });
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("новый.pdf", {
+  await expect(scopeButton(page)).toHaveText("новый.pdf", {
     timeout: 60000,
   });
   console.log({ ingestMs: Date.now() - start, mainHeapMiBBefore: before, mainHeapMiBAfter: await heap() });
@@ -102,7 +103,7 @@ test("новый скан, поиск, подсветка и восстанов�
   await page.getByText("Вернуться к ответу").click();
   await input.setInputFiles({ name: "bad.pdf", mimeType: "application/pdf", buffer: Buffer.from("broken") });
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("combobox").locator("option:checked")).toHaveText("новый.pdf");
+  await expect(scopeButton(page)).toHaveText("новый.pdf");
   await page.getByRole("button", { name: "Скрыть ошибку" }).click();
   await page.getByRole("button", { name: "Меню" }).click();
   await page.getByRole("button", { name: /^Документы/ }).click();

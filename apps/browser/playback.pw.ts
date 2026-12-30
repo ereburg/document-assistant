@@ -1,6 +1,24 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+test("Длинный вопрос не прячет ожидание и отмену за полем ввода", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const start = Date.UTC(2026, 0, 1);
+  await page.clock.install({ time: start });
+  await page.goto("/?demo=1");
+  await page.clock.pauseAt(start + 60_000);
+  await button(page, "Открыть пример").click();
+  await button(page, "Показать сразу").click();
+  const input = page.getByLabel("Вопрос по PDF");
+  const question = "Подскажите, пожалуйста, ".repeat(18) + "сколько стоит первичный приём терапевта?";
+  await input.fill(question);
+  await input.press("Enter");
+  await expect(page.locator(".demo-phase")).toBeInViewport({ ratio: 1 });
+  const cancel = button(page, "Отменить");
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await cancel.click();
+  await expect(input).toHaveValue(question);
+});
 for (const width of [390, 1360]) {
   test("демо · ожидание, отмена, уточнение и цитата · " + width, async ({ page, browserName }) => {
     await page.setViewportSize({ width, height: 844 });

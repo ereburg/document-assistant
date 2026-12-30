@@ -1,4 +1,5 @@
 import { Alert } from "@context/ui/feedback";
+import { Button } from "@context/ui/button";
 import { Removal } from "../../apps/browser/removal";
 import { AnswerPlayback, PreferencesDialog } from "../../apps/browser/playback";
 import "../../apps/browser/playback.css";
@@ -8,7 +9,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { Modal, Availability, Documents, Message, ready, ExampleActions } from "../../apps/browser/controls";
 import { Start, Processing, Preparation } from "../../apps/browser/welcome";
-import { idle, loading } from "../../apps/browser/use-offline";
+import { idle, loading, failed } from "../../apps/browser/use-offline";
 import "../../apps/browser/workspace.css";
 import "../../apps/browser/welcome.css";
 import { sample, turn, thumbnail, SourceExample } from "./source-example";
@@ -30,8 +31,8 @@ export const OfflineStatus: StoryObj = {
   render: () => (
     <>
       <Availability status={ready} />
-      <Availability status="Загрузка ресурсов…" />
-      <Availability status="Не удалось сохранить ресурсы" />
+      <Availability status={loading} />
+      <Availability status={failed} />
     </>
   ),
 };
@@ -156,34 +157,68 @@ function FirstVisit() {
 }
 export const Welcome: StoryObj = { name: "Первый визит", render: () => <FirstVisit /> };
 
-function DownloadExample({ prompt = false }: { prompt?: boolean }) {
-  const [offer, show] = useState(prompt);
-  const [started] = useState(Date.now);
+function DownloadExample({ initial }: { initial: string }) {
+  const [status, show] = useState(initial);
+  const [started, start] = useState(Date.now);
   const [open, toggle] = useState(true);
   return (
     <>
-      {open ? (
+      <div className="catalog-panel catalog-stack">
+        <h2>Офлайн-режим</h2>
+        <p className="catalog-note">
+          {initial === idle
+            ? "Посмотрите, как приложение запрашивает разрешение на скачивание файлов для чтения PDF и распознавания сканов."
+            : initial === failed
+              ? "Проверьте, как выглядит ошибка и что происходит при повторной попытке."
+              : "Посмотрите, как приложение показывает объём загрузки и оставшееся время."}{" "}
+          Это демонстрация. Файлы не скачиваются.
+        </p>
+        <Button
+          onClick={() => {
+            show(initial);
+            start(Date.now());
+            toggle(true);
+          }}
+        >
+          {initial === idle
+            ? "Показать запрос"
+            : initial === failed
+              ? "Показать ошибку"
+              : "Показать загрузку"}
+        </Button>
+      </div>
+      {open && (
         <Modal name="Подготовка к работе без сети" kind="download" close={() => toggle(false)}>
           <Preparation
-            status={offer ? idle : loading}
-            retry={() => show(false)}
-            transfer={offer ? undefined : { started, updated: started, loaded: 10080000, total: 16000000 }}
+            status={status}
+            retry={() => {
+              start(Date.now());
+              show(loading);
+            }}
+            transfer={
+              status === loading
+                ? { started, updated: started, loaded: 10080000, total: 16000000 }
+                : undefined
+            }
             close={() => toggle(false)}
           />
         </Modal>
-      ) : (
-        <button className="status" onClick={() => toggle(true)}>
-          {offer ? "Офлайн-режим" : "Загрузка · 63%"}
-        </button>
       )}
     </>
   );
 }
 export const DownloadPrompt: StoryObj = {
-  name: "Перед скачиванием",
-  render: () => <DownloadExample prompt />,
+  name: "Запрос на скачивание офлайн-пакета",
+  render: () => <DownloadExample initial={idle} />,
 };
-export const Download: StoryObj = { name: "Подготовка к работе без сети", render: () => <DownloadExample /> };
+export const Download: StoryObj = {
+  name: "Подготовка к работе без сети",
+  render: () => <DownloadExample initial={loading} />,
+};
+export const DownloadError: StoryObj = {
+  name: "Ошибка загрузки офлайн-пакета",
+  render: () => <DownloadExample initial={failed} />,
+};
 
 function ScanExample() {
   const [job] = useState(() => ({

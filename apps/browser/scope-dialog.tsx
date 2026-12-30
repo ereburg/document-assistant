@@ -24,7 +24,9 @@ export function ScopeDialog({
   return (
     <Modal name="Выбор документов" kind="pick-documents" close={close}>
       <div className="row">
-        <h2>Искать в документах</h2>
+        <h2 tabIndex={-1} data-kui-initial="">
+          Искать в документах
+        </h2>
         <IconAction label="Закрыть" onClick={close}>
           <CloseIcon />
         </IconAction>

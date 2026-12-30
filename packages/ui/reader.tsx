@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { pdfMatch } from "@context/core/pdf-match";
 import { Columns2 } from "lucide-react";
 import { Tabs } from "./states";
-import { Tooltip } from "./feedback";
+import { Alert, Tooltip } from "./feedback";
 import { IconAction } from "./button";
 import { CopyIcon, DoneIcon } from "./icons";
 
@@ -26,9 +26,9 @@ export function CitedText({
   if (!match)
     return (
       <>
-        <small role="status" className="citation-warning">
+        <Alert tone="warning" className="citation-warning">
           Не удалось однозначно выделить цитату. Сверьте текст страницы.
-        </small>
+        </Alert>
         {text}
       </>
     );

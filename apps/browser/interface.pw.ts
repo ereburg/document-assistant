@@ -1,3 +1,4 @@
+import { scopeButton, selectFile } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect } from "@playwright/test";
 
@@ -94,7 +95,7 @@ test("Узкий экран, уменьшенное движение, истор
   await expect(page.getByRole("button", { name: "Меню" })).toBeFocused();
   await click("Меню");
   await click("Новый диалог");
-  await page.getByLabel("Область поиска").selectOption("tarify");
+  await selectFile(page, "Тарифы клиники.md");
   await page.getByLabel("Вопрос по PDF").fill("Терапевт, первичный приём");
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer")).toContainText("2 400");
@@ -121,15 +122,15 @@ test("Чат · клавиатура проходит по вложенным д
   const text = form.getByLabel("Вопрос по PDF");
   await text.fill("Где получить результаты?");
   const attach = form.getByRole("button", { name: "Добавить PDF" });
-  const picker = form.getByRole("button", { name: "Выбрать документы" });
-  const scope = form.getByRole("combobox", { name: "Область поиска" });
+  const picker = scopeButton(page);
+  await expect(form.getByRole("combobox")).toHaveCount(0);
   const send = form.getByRole("button", { name: "Найти ответ" });
-  for (const control of [attach, picker, scope, send]) {
+  for (const control of [attach, picker, send]) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
     await expect(form).toHaveCSS("outline-style", "none");
   }
-  for (const control of [scope, picker, attach, text]) {
+  for (const control of [picker, attach, text]) {
     await page.keyboard.press("Shift+Tab");
     await expect(control).toBeFocused();
   }
@@ -155,6 +156,9 @@ test("Навигация сохраняет активный раздел, по�
   await button("Меню").press("Enter");
   const dialog = page.getByRole("dialog", { name: "Меню" });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toBeFocused();
+  await expect(dialog).toHaveCSS("outline-style", "none");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Как это работает" }).focus();
   await expect(dialog.getByRole("button", { name: "Как это работает" })).toBeInViewport();
   await page.setViewportSize({ width: 1220, height: 700 });

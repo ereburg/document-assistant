@@ -1,3 +1,4 @@
+import { scopeButton, scopeFiles, selectFile } from "./scope-test";
 import { startDownload } from "./download-test";
 import { test, expect, type Page } from "@playwright/test";
 const database = "context-browser-poc";
@@ -102,12 +103,12 @@ test("Офлайн-копия возвращает диалоги, выбран�
   await expect(page.locator(".answer")).toContainText("214");
   await btn("Сменить тему").click();
   await btn("Новый диалог").click();
-  await page.getByLabel("Область поиска").selectOption("tarify");
+  await selectFile(page, "Тарифы клиники.md");
   await page.getByLabel("Вопрос по PDF").fill("Терапевт, первичный приём");
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer")).toContainText("2 400");
   await page.reload();
-  await expect(page.getByLabel("Область поиска")).toHaveValue("tarify");
+  await expect(scopeButton(page)).toHaveText("Тарифы клиники.md");
   await btn("Где получить результаты анализов?").click();
   await btn("Хранилище").click();
   const download = page.waitForEvent("download", { timeout: 5000 });
@@ -281,7 +282,7 @@ test("обновление v2 сохраняет каталог и оригин�
     db.close();
   }, database);
   await page.goto("/");
-  await expect(page.getByRole("combobox").locator("option")).toContainText(["Архив.pdf"]);
+  expect(await scopeFiles(page)).toContain("Архив.pdf");
   await page.getByLabel("Вопрос по PDF").fill("Встреча?");
   await page.keyboard.press("Enter");
   await expect(page.locator(".answer")).toContainText("среду");
@@ -327,6 +328,7 @@ test("Устаревшая цитата не скрывает скан и не �
   await btn("Цитата 1").click();
   await expect(page.locator(".paper img, .paper canvas")).toBeVisible();
   await expect(page.locator(".citation-warning")).toBeVisible();
+  await expect(page.locator(".citation-warning")).toHaveAttribute("data-tone", "warning");
   await expect(page.locator(".paper mark")).toHaveCount(0);
   await btn("Вернуться к ответу").click();
   await btn("Цитата 2").click();
@@ -401,7 +403,7 @@ test("старый смешанный обзор · одинаковые име�
   await expect(page.locator(".transcript mark")).toContainText("214");
   await btn("Вернуться к ответу").click();
   await page.reload();
-  await expect(page.locator("select option")).toHaveCount(2);
+  expect(await scopeFiles(page)).toHaveLength(1);
   await expect(page.locator(".quote strong")).toHaveCount(1);
 });
 
@@ -420,7 +422,7 @@ test("после сброса примеров и отказа по размер
   const filenames = ["receipt.pdf", "rental.pdf", "results.pdf"];
   for (const name of filenames) {
     await input.setInputFiles("eval/demo/" + name);
-    await expect(page.getByRole("combobox").locator("option:checked")).toHaveText(name);
+    await expect(scopeButton(page)).toHaveText(name);
   }
   await page.getByLabel("Вопрос по PDF").fill("Где получить результаты анализов?");
   await page.keyboard.press("Enter");
@@ -445,11 +447,7 @@ test("после сброса примеров и отказа по размер
   await reopened.goto("/");
   const click = (name: string) => controls(reopened)(name).click();
   const verify = async () => {
-    await expect(reopened.getByRole("combobox").locator("option")).toHaveText([
-      "Все документы",
-      "Выбрать несколько…",
-      ...filenames.slice().reverse(),
-    ]);
+    expect(await scopeFiles(reopened)).toEqual(filenames.slice().reverse());
     await expect(reopened.locator(".quote strong")).toHaveText("results.pdf");
     await click("Цитата 1");
     await expect(reopened.locator(".ocr-layer mark").filter({ hasText: "214" })).toBeVisible();

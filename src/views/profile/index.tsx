@@ -1,6 +1,7 @@
 "use client";
 import { Avatar, Tabs, tabPanel, Skeleton } from "@/shared/ui/states";
 import { Action } from "@/shared/ui/button";
+import { Alert } from "@/shared/ui/feedback";
 import { useAccountLogin, usePersonalKeys } from "@/entities/session";
 import { leaveWorkspace, useSessionExit } from "@/features/session-exit";
 import Link from "next/link";
@@ -49,7 +50,7 @@ export function Profile() {
     return (
       <AccountFrame settings>
         <section>
-          <p role="alert">Не удалось проверить сессию. Проверьте соединение.</p>
+          <Alert tone="error">Не удалось проверить сессию. Проверьте соединение.</Alert>
           <Action className="primary" onClick={() => void refetch()}>
             Повторить
           </Action>

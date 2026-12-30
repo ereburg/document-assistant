@@ -165,9 +165,9 @@ body {
   padding-inline: clamp(16px, 3vw, 44px);
 }
 .ask-box[data-slot] {
-  background: var(--card);
+  background: transparent;
   border-radius: 20px;
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 .ask-box:focus-within {
   border-color: var(--primary);
