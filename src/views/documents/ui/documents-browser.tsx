@@ -52,7 +52,7 @@ export function DocumentsBrowser() {
   const examples = space === "examples";
   function changeSpace(next: LibrarySpace) {
     rememberLibrarySpace(next);
-    sessionStorage.removeItem("da-active-conversation");
+    if (next !== space) sessionStorage.removeItem("da-active-conversation");
     setQuery("");
     setFormat("");
     setStatus("");

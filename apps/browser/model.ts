@@ -58,7 +58,13 @@ export function selectChoice(chat: Chat, index: number, choice?: Citation): Chat
   const turns = chat.turns.map((t, i) => (i === index ? { ...turn, source: choice } : t));
   const scope = index === turns.length - 1 ? (choice?.id ?? turn.searchedIn) : chat.scope;
   if (index !== turns.length - 1) return { ...chat, turns };
-  return { ...chat, turns, scope, scopeIds: choice ? undefined : turn.searchedIds };
+  return {
+    ...chat,
+    turns,
+    scope,
+    scopeIds: choice ? undefined : turn.searchedIds,
+    scopeNeedsReview: choice ? undefined : chat.scopeNeedsReview,
+  };
 }
 
 export function withoutDocument(data: Library, id: string): Library {

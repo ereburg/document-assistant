@@ -5,7 +5,7 @@ import { getDb } from "@/server/db/client";
 import { chunks, documents, user } from "@/server/db/schema";
 import { localEmbedding } from "@/server/ingest/embed";
 import { resetEnvCache } from "@/server/config/env";
-import { retrieve, retrieveForChat, selectionAvailable } from "./retrieve";
+import { retrieve, retrieveForChat, selectedSpace } from "./retrieve";
 
 describe("hybrid rag isolation", () => {
   beforeAll(async () => {
@@ -86,8 +86,12 @@ describe("hybrid rag isolation", () => {
     const examples = await retrieveForChat(overview, "rag-alice", { space: "examples" });
     expect(examples.sources.length).toBeGreaterThan(0);
     expect(examples.sources.every((s) => s.demo)).toBe(true);
-    expect(await selectionAvailable("rag-alice", { space: "personal", ids: [aliceDoc, bobDoc] })).toBe(false);
-    expect(await selectionAvailable("rag-alice", { space: "examples", ids: [aliceDoc] })).toBe(false);
+    const example = examples.sources[0].documentId;
+    expect(await selectedSpace("rag-alice", [aliceDoc])).toBe("personal");
+    expect(await selectedSpace("rag-alice", [example])).toBe("examples");
+    expect(await selectedSpace("rag-alice", [aliceDoc, bobDoc])).toBeNull();
+    expect(await selectedSpace("rag-alice", [aliceDoc, example])).toBeNull();
+    expect(await selectedSpace("rag-alice", [])).toBeNull();
     const clarification = await retrieveForChat(
       [
         ...overview,

@@ -22,6 +22,17 @@ describe("contextual and overview retrieval", () => {
     await ensureDatabase();
   }, 60_000);
 
+  it("prefers an explicitly named format among matching handouts", async () => {
+    for (const question of [
+      "Какие документы взять на визит по памятке DOCX?",
+      "В памятке Word какой полис просят принести?",
+    ]) {
+      const result = await retrieve(question, "demo", "hybrid", { space: "examples" });
+      expect(result.sources[0].documentTitle).toEndWith(".docx");
+      expect(result.sources.some((source) => source.documentTitle.endsWith(".pdf"))).toBe(true);
+    }
+  });
+
   it("returns an overview of available documents for a catalog question", async () => {
     const found = await retrieveForChat([userMessage("q1", "А что там есть?")], "demo");
     expect(found.mode).toBe("overview");

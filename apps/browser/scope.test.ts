@@ -21,6 +21,17 @@ test("Область старого чата и отмена уточнения 
   expect(selected(choice).ids).toEqual(["y"]);
   expect(selected(selectChoice(choice, 1)).ids).toEqual(["x", "y"]);
 });
+test("Явный выбор оставшегося источника подтверждает область после удаления", () => {
+  const prior = {
+    ...chat,
+    scopeIds: ["x", "y", "z"],
+    turns: [{ question: "Уточнить", choices, searchedIds: ["x", "y", "z"] }],
+  };
+  const [remaining] = withoutDocument({ documents: files, chats: [prior], revision: 0 }, "z").chats;
+  expect(selected(remaining).review).toBe(true);
+  expect(matches(selectChoice(remaining, 0, choices[1]), ["y"])).toBe(true);
+});
+
 test("Потеря одного или всех файлов требует явного выбора даже после перезагрузки", () => {
   const data = { documents: files, chats: [chat], revision: 0 };
   const first = withoutDocument(data, "x");

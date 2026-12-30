@@ -1,4 +1,4 @@
-import { readLibrarySpace, type LibrarySpace } from "@/entities/document";
+import { documentList, readLibrarySpace, type LibrarySpace } from "@/entities/document";
 import { Alert } from "@/shared/ui/feedback";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
@@ -33,6 +33,7 @@ export function ConversationLoader({ children }: Props) {
   const drafts = useDrafts();
   const [selection, setSelection] = useState<{ id: string | null; draft?: Draft }>();
   const [chat, setChat] = useState<OpenChat>();
+  const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState(false);
 
   function select(id: string | null, draft?: Draft) {
@@ -67,13 +68,22 @@ export function ConversationLoader({ children }: Props) {
         }
         if (response.status !== 404) throw new Error();
       }
+      let initialSpace: LibrarySpace | undefined;
+      if (initialFile) {
+        const requested = new URLSearchParams(location.search).get("space");
+        if (requested === "examples" || requested === "personal") initialSpace = requested;
+        else {
+          // Bookmarks created before collections only carried a document ID.
+          const response = await fetch("/api/documents", { signal: controller.signal, cache: "no-store" });
+          if (!response.ok) throw new Error();
+          const files = documentList.parse(await response.json()).documents;
+          const file = files.find((item) => item.id === initialFile);
+          if (!file) throw new Error();
+          initialSpace = file.demo ? "examples" : "personal";
+        }
+      }
       if (controller.signal.aborted) return;
       rememberConversation(null);
-      const initialSpace = initialFile
-        ? new URLSearchParams(location.search).get("space") === "examples"
-          ? "examples"
-          : "personal"
-        : undefined;
       setChat({
         initialFile,
         initialSpace,
@@ -89,7 +99,7 @@ export function ConversationLoader({ children }: Props) {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [selection, drafts]);
+  }, [selection, drafts, attempt]);
 
   if (failed)
     return (
@@ -97,7 +107,13 @@ export function ConversationLoader({ children }: Props) {
         <Alert tone="error" className="w-full">
           Не удалось открыть диалог
         </Alert>
-        <Button variant="outline" onClick={() => select(selection?.id ?? sessionStorage.getItem(activeKey))}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setFailed(false);
+            retry((n) => n + 1);
+          }}
+        >
           Повторить
         </Button>
         <Button variant="ghost" onClick={() => select(null)}>

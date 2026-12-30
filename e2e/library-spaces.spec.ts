@@ -70,6 +70,42 @@ for (const width of [320, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+test("Старая ссылка на пример сохраняет раздел при повторе после ошибки сети", async ({ page }) => {
+  const { example } = await prepare(page);
+  await page.route("**/api/documents", (route) => route.abort());
+  await page.goto("/chat?document=" + example);
+  await expect(page.getByText("Не удалось открыть диалог")).toBeVisible();
+  await page.unroute("**/api/documents");
+  await button(page, "Повторить").click();
+  await expect(page.getByRole("button", { name: /Примеры · Выбрано 1 · Выбрать документы/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
+test("API определяет раздел старого клиента по доступным файлам", async ({ page }) => {
+  const { id, example } = await prepare(page);
+  const ask = (chat: string, documentIds: string[]) =>
+    page.request.post("/api/chat", {
+      data: {
+        id: chat,
+        previousId: null,
+        provider: "demo",
+        turn: { type: "question", id: crypto.randomUUID(), documentIds, text: question },
+      },
+    });
+  expect((await ask(crypto.randomUUID(), [id, example])).status()).toBe(400);
+  for (const [file, space] of [
+    [id, "personal"],
+    [example, "examples"],
+  ] as const) {
+    const chat = crypto.randomUUID();
+    const response = await ask(chat, [file]);
+    expect(response.ok()).toBe(true);
+    await response.text();
+    const saved = await (await page.request.get("/api/chats/" + chat)).json();
+    expect(saved.space).toBe(space);
+  }
+});
+
 test("API отклоняет файл другого раздела и смену раздела в том же диалоге", async ({ page }) => {
   const { id, example } = await prepare(page);
   const chat = crypto.randomUUID();

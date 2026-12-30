@@ -30,7 +30,11 @@ export function DocumentActions({
         <Link
           role="menuitem"
           tabIndex={-1}
-          href={"/chat?document=" + encodeURIComponent(row.id) + (row.demo ? "&space=examples" : "")}
+          href={
+            "/chat?document=" +
+            encodeURIComponent(row.id) +
+            (row.demo ? "&space=examples" : "&space=personal")
+          }
         >
           <MessageSquare />
           Спросить по файлу

@@ -130,7 +130,13 @@ export function DocumentReader({
   );
   const ask = (
     <Button asChild className="bright">
-      <Link href={"/chat?document=" + encodeURIComponent(file.id) + (file.demo ? "&space=examples" : "")}>
+      <Link
+        href={
+          "/chat?document=" +
+          encodeURIComponent(file.id) +
+          (file.demo ? "&space=examples" : "&space=personal")
+        }
+      >
         <MessageSquare />
         Спросить по файлу
       </Link>

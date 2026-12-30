@@ -33,7 +33,7 @@ import { ChatConflict, loadChat, persistChat } from "@/server/rag/persist";
 import { buildSystemPrompt } from "@/server/rag/prompt";
 import { latestUserText } from "@/server/rag/question";
 import { firstQuestion } from "@/shared/config/first-question";
-import { retrieve, retrieveForChat, selectionAvailable, type RetrievalResult } from "@/server/rag/retrieve";
+import { retrieve, retrieveForChat, selectedSpace, type RetrievalResult } from "@/server/rag/retrieve";
 import { NO_ANSWER, type ChatMetadata, type ChatUIMessage } from "@/server/rag/types";
 import { currentRequestId } from "@/server/observability/request-context";
 import { isPlatformProfile } from "@/server/llm/profiles";
@@ -117,17 +117,19 @@ export const POST = withApiUser(async (request, user) => {
   ) {
     return jsonError(409, "space_changed", "Для другого раздела начните новый диалог.");
   }
-  const space =
-    previousSpace ??
-    (turn.type === "question" ? turn.space : undefined) ??
-    (user.isDemo && !(turn.type === "question" && turn.documentIds) ? "examples" : "personal");
-  const scope = { space, ids: turn.type === "question" ? turn.documentIds : prior?.documentIds };
-  if (!(await selectionAvailable(user.id, scope)))
+  // Older clients sent document IDs without a space. Infer it only from a complete, visible selection.
+  const requestedSpace = previousSpace ?? (turn.type === "question" ? turn.space : undefined);
+  const ids = turn.type === "question" ? turn.documentIds : prior?.documentIds;
+  const space = ids
+    ? await selectedSpace(user.id, ids)
+    : (requestedSpace ?? (user.isDemo ? "examples" : "personal"));
+  if (!space || (requestedSpace && requestedSpace !== space))
     return jsonError(
       400,
       "selection_unavailable",
       "Выбранные файлы недоступны в этом разделе. Выберите документы заново.",
     );
+  const scope = { space, ids };
   try {
     payload.messages = applyTurn(stored?.messages ?? [], parsed.data);
   } catch (error) {

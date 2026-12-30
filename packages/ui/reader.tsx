@@ -58,6 +58,7 @@ export function PageText({
 }) {
   const [feedback, report] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const [start, end] = range ?? [];
   useEffect(() => {
     const node = ref.current!;
     const mark = node.querySelector("mark");
@@ -70,7 +71,7 @@ export function PageText({
     const observer = new ResizeObserver(center);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [text, quote]);
+  }, [page, text, quote, start, end, zoom]);
   useEffect(() => {
     if (!feedback) return;
     const timer = setTimeout(() => report(""), 2400);

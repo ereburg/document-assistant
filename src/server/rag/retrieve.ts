@@ -53,10 +53,14 @@ function readyFilter(userId: string, selection?: Selection) {
   );
 }
 
-export async function selectionAvailable(userId: string, scope: LibraryScope) {
-  if (!scope.ids) return true;
-  const rows = await getDb().select({ id: documents.id }).from(documents).where(readyFilter(userId, scope));
-  return rows.length === new Set(scope.ids).size;
+export async function selectedSpace(userId: string, ids: string[]): Promise<LibraryScope["space"] | null> {
+  if (!ids.length) return null;
+  const rows = await getDb()
+    .select({ demo: documents.isDemoCorpus })
+    .from(documents)
+    .where(readyFilter(userId, ids));
+  if (rows.length !== new Set(ids).size || rows.some((row) => row.demo !== rows[0].demo)) return null;
+  return rows[0].demo ? "examples" : "personal";
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -212,7 +216,15 @@ export async function retrieve(
     const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
     const query = normalize(question);
     const exact = (hit: Hit) => Number(normalize(hit.content) === query);
-    hits.sort((left, right) => exact(right) - exact(left));
+    // A format hint breaks ties between topical passages. It never expands the search scope.
+    const formats = new Set(
+      query
+        .split(/[^\p{L}\p{N}]+/u)
+        .map((token) => (token === "word" ? "docx" : token))
+        .filter((token) => ["docx", "pdf", "txt", "md"].includes(token)),
+    );
+    const formatMatch = (hit: Hit) => Number(formats.has(hit.documentTitle.toLowerCase().split(".").at(-1)!));
+    hits.sort((left, right) => exact(right) - exact(left) || formatMatch(right) - formatMatch(left));
   }
   return {
     sources: hits.map(toSource),

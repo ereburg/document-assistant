@@ -155,10 +155,10 @@ test("login, streamed answer with history, PDF citation and OCR page", async ({ 
   await page.waitForFunction(() => !!document.querySelector(".ocr-layer mark"));
   await frame();
   const openMs = Date.now() - open;
-  await button("Назад по документу").click();
+  await button("Предыдущая страница").click();
   await page.locator('[aria-label="Страница PDF 1"] canvas').waitFor();
   const turn = Date.now();
-  await button("Вперёд по документу").click();
+  await button("Следующая страница").click();
   await page.waitForFunction(() => !!document.querySelector(".ocr-layer mark"));
   await frame();
   const pageMs = Date.now() - turn;
