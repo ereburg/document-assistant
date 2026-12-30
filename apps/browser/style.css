@@ -27,7 +27,7 @@ body,
     env(safe-area-inset-left);
 }
 .web dialog.drawer {
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 0 0 env(safe-area-inset-left);
 }
 .web .logo {
   display: block;
@@ -39,8 +39,5 @@ body,
 }
 .web .author .logo {
   width: 24px;
-}
-.web nav .logo {
-  margin-bottom: 18px;
 }
 @source "../../packages/ui";

@@ -91,3 +91,67 @@ test("варианты сохраняются вместе с выбором, п
   };
   expect((await importCopy(await exportCopy(valid, prefs))).data.chats).toEqual([chat]);
 });
+
+test("копия сохраняет названия одноимённых диалогов, выбор и требование его подтвердить", async () => {
+  const documents = [...data.documents, { ...data.documents[0], id: "other" }];
+  const scopeIds = ["pdf", "other"];
+  const chats = [
+    {
+      ...data.chats[0],
+      title: "Новый заголовок",
+      scope: undefined,
+      scopeIds,
+      turns: [{ ...data.chats[0].turns[0], searchedIds: scopeIds }],
+    },
+    { ...data.chats[0], id: "second", scopeNeedsReview: true },
+  ];
+  const { data: restored } = await importCopy(await exportCopy({ ...data, documents, chats }, prefs));
+  expect(restored.chats).toEqual(chats);
+});
+
+test("не расширяет повреждённый выбор до всей библиотеки", async () => {
+  const documents = [
+    ...data.documents,
+    { ...data.documents[0], id: "other" },
+    { ...data.documents[0], id: "third" },
+    { ...data.documents[0], id: "scan", prompt: "Демо" },
+  ];
+  const chat = { ...data.chats[0], scope: undefined };
+  for (const scopeIds of [[], ["pdf"], ["pdf", "pdf"], ["pdf", "missing"], ["pdf", "scan"]]) {
+    await expect(exportCopy({ ...data, documents, chats: [{ ...chat, scopeIds }] }, prefs)).rejects.toThrow();
+    await expect(
+      exportCopy(
+        { ...data, documents, chats: [{ ...chat, turns: [{ ...chat.turns[0], searchedIds: scopeIds }] }] },
+        prefs,
+      ),
+    ).rejects.toThrow();
+  }
+  for (const entry of [
+    { ...chat, title: " " },
+    { ...data.chats[0], scopeIds: ["pdf", "other"] },
+    { ...chat, turns: [{ ...chat.turns[0], searchedIds: ["other", "third"] }] },
+    { ...chat, turns: [{ ...chat.turns[0], searchedIds: ["pdf", "other"], searchedIn: "pdf" }] },
+  ])
+    await expect(exportCopy({ ...data, documents, chats: [entry] }, prefs)).rejects.toThrow();
+});
+
+test("старый ответ по примеру не мешает сохранить новый выбор личных файлов", async () => {
+  const source = data.chats[0].turns[0].source;
+  const documents = [
+    ...data.documents,
+    { ...data.documents[0], id: "other" },
+    { ...data.documents[0], id: "scan", prompt: "Демо" },
+  ];
+  const scopeIds = ["pdf", "other"];
+  const chat = {
+    ...data.chats[0],
+    scope: undefined,
+    scopeIds,
+    turns: [
+      { question: "Пример", source: { ...source, id: "scan" } },
+      { question: "Уточнение", source, searchedIds: scopeIds },
+    ],
+  };
+  const result = await importCopy(await exportCopy({ ...data, documents, chats: [chat] }, prefs));
+  expect(result.data.chats[0].scopeIds).toEqual(scopeIds);
+});

@@ -19,6 +19,7 @@ const message = z.object({
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export const chatDetail = renameChat.extend({
+  space: z.enum(["personal", "examples", "legacy"]).optional(),
   id: chatId,
   messages: z.array(message).transform((rows) => rows as ChatUIMessage[]),
 });

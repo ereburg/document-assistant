@@ -53,8 +53,8 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-1. Open [localhost:3000](http://localhost:3000), click **Попробовать демо** (enter demo) then take the tour or select **Без тура** (skip). Choose **Демо** in the provider selector. This mode extracts sentences locally. Each visitor gets a temporary account with private history and access to six shared documents.
-2. Select **Где получить результаты анализов?** and click the citation. Verify **214** on page 2. Try the phone number question in a new chat. The documents contain no reception phone number.
+1. Open [localhost:3000](http://localhost:3000), click **Открыть пример** (open example) to start a 24-hour session. The server extracts the first answer locally. **Как это работает** opens the optional tour. Each visitor gets a temporary account with private history and access to six shared documents.
+2. Click the citation under the answer to **Где получить результаты анализов?**. Verify **214** on page 2. Choose **Демо** to keep using local search. Try the phone number question in a new chat. The documents contain no reception phone number.
 3. To reproduce the video, download the [handout](eval/demo/results.pdf) as `Выдача анализов.pdf`. Upload it under **Документы**. Once marked **Готов**, use **Спросить по файлу** in its menu. Ask the same question and check the file name on the citation. The bundled copy has a verified OCR cache. A new upload runs Tesseract again.
 
 Demo accounts expire after 24 hours. Use a regular account for work you want to keep. The default development database is PGlite in `.pglite`.

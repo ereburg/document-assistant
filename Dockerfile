@@ -3,6 +3,7 @@ FROM node:22-bookworm-slim AS base
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
+COPY vendor/kotsarstvo-ui-*.tgz ./vendor/
 COPY apps/browser/package.json ./apps/browser/
 COPY packages/core/package.json ./packages/core/
 COPY packages/ui/package.json ./packages/ui/

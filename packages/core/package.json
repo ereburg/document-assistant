@@ -6,6 +6,7 @@
   "exports": {
     "./clean": "./clean.ts",
     "./lexical": "./lexical.ts",
+    "./demo-scan": "./demo-scan.ts",
     "./ocr": "./ocr.ts",
     "./recognized-page": "./recognized-page.ts",
     "./pdf-match": "./pdf-match.ts"

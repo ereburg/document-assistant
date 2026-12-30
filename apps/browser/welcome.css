@@ -212,8 +212,8 @@
     text-align: left;
     box-shadow: 0 8px 28px -16px #132f241e;
   }
-  .meter > div,
-  .prepare > div {
+  .meter > div:not(.job-progress),
+  .prepare > div:not(.job-progress) {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -267,18 +267,8 @@
     box-shadow: 0 0 10px #67e756;
     animation: scan-line 2s ease-in-out infinite alternate;
   }
-  .meter .bar,
-  .prepare .bar {
-    display: block;
-    height: 6px;
-    background: var(--line);
+  .job-progress {
     margin: 14px 0 11px;
-  }
-  .meter .bar > div,
-  .prepare .bar > div {
-    transform-origin: left;
-    border-radius: 9px;
-    transition: transform 150ms linear;
   }
   .meter .labels,
   .prepare .labels {
@@ -297,11 +287,11 @@
     text-overflow: ellipsis;
   }
   dialog.download {
-    width: min(420px, 92%);
+    --kui-dialog-width: 420px;
     overscroll-behavior: contain;
     max-height: calc(100dvh - 24px - env(safe-area-inset-top));
   }
-  dialog.download > div {
+  dialog.download.kui-dialog > div.kui-dialog-content {
     padding: 0;
   }
   .download .prepare {

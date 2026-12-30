@@ -1,0 +1,8 @@
+@import "./state-tokens.css";
+.identity .kui-avatar {
+  --kui-avatar-size: 60px;
+}
+.web .author .kui-avatar {
+  --kui-avatar-size: 26px;
+  border-radius: 8px;
+}

@@ -1,0 +1,72 @@
+.upload-report {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin: 4px 0;
+  padding: 6px 12px;
+  border: 1px solid var(--kui-border-subtle);
+  border-radius: 14px;
+  background: var(--kui-surface-primary);
+  color: var(--kui-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.upload-report > ul {
+  max-height: min(24dvh, 15rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.upload-report > ul:focus-visible {
+  outline: 2px solid var(--kui-focus);
+  outline-offset: 2px;
+}
+.upload-report > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 2px;
+}
+.upload-report li + li {
+  border-top: 1px solid var(--kui-border-subtle);
+}
+.upload-report li > div {
+  min-width: 0;
+  flex: 1 1 9rem;
+  overflow-wrap: anywhere;
+}
+.upload-report li > div > strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-report li > div > span {
+  color: var(--kui-text-muted);
+}
+.upload-report li[data-state="failed"] > div > span {
+  color: var(--kui-danger);
+}
+
+.upload-report li[data-state="accepted"] > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.upload-report li[data-state="accepted"] > div > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.upload-report li[data-state="accepted"] svg {
+  color: var(--kui-accent-text, currentColor);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}

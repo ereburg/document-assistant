@@ -1,14 +1,29 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Folders, X } from "lucide-react";
-import { documentLabel, documentList, documentKeys } from "@/entities/document";
+import { ChoiceList } from "@context/ui/fields";
+import { DialogSurface } from "@/shared/ui/dialog";
+import { CloseIcon } from "@/shared/ui/icons";
+import { useState } from "react";
+import { ChevronDown, Folders } from "lucide-react";
+import {
+  type LibrarySpace,
+  documentLabel,
+  documentList,
+  documentKeys,
+  formatSize,
+} from "@/entities/document";
 import { Button } from "@/shared/ui/button";
 import { useResource } from "@/shared/lib/use-resource";
 import { ResourceError } from "@/shared/ui/context/resource-error";
 
-export type Scope = { ids: string[]; change: (ids: string[]) => void };
+export type Scope = {
+  space: LibrarySpace;
+  switchLibrary: (next: LibrarySpace) => void;
+  ids: string[];
+  change: (ids: string[]) => void;
+};
 
-export function DocumentScope({ ids, change, busy }: Scope & { busy: boolean }) {
+export function DocumentScope({ space, switchLibrary, ids, change, busy }: Scope & { busy: boolean }) {
   const [open, setOpen] = useState(false);
+  const label = space === "examples" ? "Примеры" : "Мои документы";
   return (
     <>
       <Button
@@ -16,92 +31,146 @@ export function DocumentScope({ ids, change, busy }: Scope & { busy: boolean }) 
         type="button"
         variant="ghost"
         disabled={busy}
-        aria-label="Выбрать документы"
+        data-document-scope=""
+        aria-label={label + (ids.length ? " · Выбрано " + ids.length : "") + " · Выбрать документы"}
         onClick={() => setOpen(true)}
       >
-        <Folders />
-        <span className="hidden min-[380px]:inline max-sm:text-xs">
+        <Folders className="max-[380px]:hidden" />
+        <span className="max-sm:text-xs">
           {ids.length ? (
             "Выбрано"
+          ) : space === "examples" ? (
+            "Примеры"
           ) : (
             <>
-              <span className="hidden sm:inline">Все </span>документы
+              Мои<span className="max-sm:hidden"> документы</span>
             </>
           )}
         </span>
         {!!ids.length && ids.length}
         <ChevronDown />
       </Button>
-      {open && <ScopeDialog ids={ids} change={change} close={() => setOpen(false)} />}
+      {open && (
+        <ScopeDialog
+          space={space}
+          switchLibrary={switchLibrary}
+          ids={ids}
+          change={change}
+          close={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-function ScopeDialog({ ids, change, close }: Scope & { close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function ScopeDialog({ space, switchLibrary, ids, change, close }: Scope & { close: () => void }) {
   const [draft, setDraft] = useState(ids);
-  const { data, error, refresh } = useResource(documentKeys.list, documentList, "Не удалось получить файлы");
-  const ready = data?.documents.filter((row) => row.status === "ready");
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
+  const { data, error, refresh, checked } = useResource(
+    documentKeys.list,
+    documentList,
+    "Не удалось получить файлы",
+  );
+  const ready =
+    !checked || error
+      ? undefined
+      : data?.documents.filter((row) => row.status === "ready" && row.demo === (space === "examples"));
+  const available = draft.filter((id) => ready?.some((row) => row.id === id));
+  const missing = !!ready && available.length !== draft.length;
+  const labels = new Map<string, number>();
+  for (const row of ready ?? []) {
+    const label = documentLabel(row.title, row.demo);
+    labels.set(label, (labels.get(label) ?? 0) + 1);
+  }
+  const [reset, setReset] = useState(!ids.length);
+  const needsChoice = !draft.length && !reset;
   return (
-    <dialog
-      ref={dialog}
-      onCancel={close}
-      aria-label="Область поиска"
-      className="m-auto w-[min(94vw,28rem)] floating-surface p-5"
-    >
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl">Искать в документах</h2>
-        <Button type="button" size="icon" variant="ghost" aria-label="Закрыть" onClick={close}>
-          <X />
-        </Button>
-      </div>
-      <p className="my-3 text-sm text-muted-foreground">
-        Выбор действует в этом диалоге. Без отметок поиск идёт по всем готовым файлам.
-      </p>
-      {error && <ResourceError message={error} retry={refresh} />}
-      {!data && !error && <p role="status">Загружаю…</p>}
-      {ready?.length === 0 && <p>Пока нет готовых документов.</p>}
-      {ready && draft.some((id) => !ready.some((row) => row.id === id)) && (
-        <p role="status">Часть файлов недоступна. Выберите заново.</p>
-      )}
-      <div className="max-h-[45dvh] overflow-auto">
-        {ready?.map((row) => (
-          <label
-            key={row.id}
-            className="flex cursor-pointer items-center gap-3 rounded-lg p-2 text-sm wrap-anywhere hover:bg-muted"
-          >
-            <input
-              className="size-4 shrink-0 accent-primary"
-              type="checkbox"
-              checked={draft.includes(row.id)}
-              onChange={(event) =>
-                setDraft(event.target.checked ? [...draft, row.id] : draft.filter((id) => id !== row.id))
-              }
-            />
-            {documentLabel(row.title, row.demo)}
-          </label>
-        ))}
-      </div>
-      <div className="mt-4 flex justify-between gap-2">
-        <Button type="button" variant="ghost" onClick={() => setDraft([])}>
-          Сбросить
-        </Button>
+    <DialogSurface open onRequestClose={close} aria-label="Область поиска">
+      <div className="kui-dialog-content">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl">Искать в документах</h2>
+          <Button type="button" size="icon" variant="ghost" aria-label="Закрыть" onClick={close}>
+            <CloseIcon />
+          </Button>
+        </div>
+        <p className="my-3 text-sm text-muted-foreground">
+          {draft.length
+            ? "Выбрано файлов: " + draft.length
+            : needsChoice
+              ? "Отметьте файлы или выберите поиск по всему разделу."
+              : "Поиск по всем готовым файлам раздела «" +
+                (space === "examples" ? "Примеры" : "Мои документы") +
+                "»."}
+        </p>
         <Button
           type="button"
-          disabled={!ready || draft.some((id) => !ready.some((row) => row.id === id))}
+          className="mb-2"
+          variant="link"
           onClick={() => {
-            change(draft);
             close();
+            switchLibrary(space === "examples" ? "personal" : "examples");
           }}
         >
-          Применить
+          {space === "examples" ? "Новый диалог по своим файлам" : "Новый диалог по примерам"}
         </Button>
+        {error && <ResourceError message={error} retry={refresh} />}
+        {!ready && !error && <p role="status">Загружаю…</p>}
+        {ready?.length === 0 && <p>Пока нет готовых документов.</p>}
+        {missing && (
+          <div className="mb-2 text-sm">
+            <p role="status">Недоступно файлов: {draft.length - available.length}. Уточните выбор.</p>
+            <Button type="button" variant="link" onClick={() => setDraft(available)}>
+              {available.length ? "Оставить доступные" : "Выбрать заново"}
+            </Button>
+          </div>
+        )}
+        <div className="max-h-[45dvh] overflow-auto">
+          {ready?.length ? (
+            <ChoiceList
+              label="Готовые документы"
+              items={ready.map((row) => {
+                const label = documentLabel(row.title, row.demo);
+                const detail =
+                  labels.get(label)! > 1
+                    ? [
+                        new Date(row.createdAt).toLocaleString("ru-RU"),
+                        formatSize(row.sizeBytes),
+                        row.id.slice(0, 6),
+                      ].join(" · ")
+                    : undefined;
+                return { id: row.id, label, detail };
+              })}
+              value={draft}
+              onChange={(next) => {
+                setReset(false);
+                setDraft(next);
+              }}
+            />
+          ) : null}
+        </div>
+        {draft.length > 100 && <p role="status">Можно выбрать не более 100 файлов.</p>}
+        <div className="mt-4 flex flex-wrap justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setDraft([]);
+              setReset(true);
+            }}
+          >
+            Весь раздел
+          </Button>
+          <Button
+            type="button"
+            disabled={!ready || missing || needsChoice || draft.length > 100}
+            onClick={() => {
+              change(draft);
+              close();
+            }}
+          >
+            Применить
+          </Button>
+        </div>
       </div>
-    </dialog>
+    </DialogSurface>
   );
 }

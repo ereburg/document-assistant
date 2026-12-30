@@ -5,7 +5,7 @@ import { getDb } from "@/server/db/client";
 import { chunks, documents, user } from "@/server/db/schema";
 import { localEmbedding } from "@/server/ingest/embed";
 import { resetEnvCache } from "@/server/config/env";
-import { retrieve } from "./retrieve";
+import { retrieve, retrieveForChat, selectedSpace } from "./retrieve";
 
 describe("hybrid rag isolation", () => {
   beforeAll(async () => {
@@ -73,6 +73,43 @@ describe("hybrid rag isolation", () => {
     const bob = await retrieve("телефон Боба", "rag-bob", "hybrid");
     expect(bob.sources.some((source) => source.content.includes("Боба"))).toBe(true);
     expect(bob.sources.some((source) => source.content.includes("Алисы"))).toBe(false);
+
+    const overview = [
+      {
+        role: "user" as const,
+        id: "q",
+        parts: [{ type: "text" as const, text: "Какие документы доступны?" }],
+      },
+    ];
+    const personal = await retrieveForChat(overview, "rag-alice", { space: "personal" });
+    expect(personal.sources.map((s) => s.documentId)).toEqual([aliceDoc]);
+    const examples = await retrieveForChat(overview, "rag-alice", { space: "examples" });
+    expect(examples.sources.length).toBeGreaterThan(0);
+    expect(examples.sources.every((s) => s.demo)).toBe(true);
+    const example = examples.sources[0].documentId;
+    expect(await selectedSpace("rag-alice", [aliceDoc])).toBe("personal");
+    expect(await selectedSpace("rag-alice", [example])).toBe("examples");
+    expect(await selectedSpace("rag-alice", [aliceDoc, bobDoc])).toBeNull();
+    expect(await selectedSpace("rag-alice", [aliceDoc, example])).toBeNull();
+    expect(await selectedSpace("rag-alice", [])).toBeNull();
+    const clarification = await retrieveForChat(
+      [
+        ...overview,
+        {
+          id: "a",
+          role: "assistant",
+          parts: [
+            { type: "text", text: "Ответ [1]" },
+            { type: "data-citations", data: examples.sources },
+          ],
+        },
+        { role: "user", id: "next", parts: [{ type: "text", text: "Не понял" }] },
+      ],
+      "rag-alice",
+      { space: "personal" },
+    );
+    expect(clarification.mode).toBe("context");
+    expect(clarification.sources).toEqual([]);
 
     await db.delete(documents).where(eq(documents.id, aliceDoc));
     await db.delete(documents).where(eq(documents.id, bobDoc));

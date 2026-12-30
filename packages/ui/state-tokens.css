@@ -1,0 +1,113 @@
+:is(
+  .kui-notice,
+  .kui-float,
+  .kui-tabs,
+  .kui-sidebar,
+  .kui-header,
+  .kui-count,
+  .kui-toolbar,
+  .kui-file-list,
+  .kui-file-card,
+  .kui-badge,
+  .kui-avatar,
+  .kui-empty,
+  .kui-progress,
+  .kui-skeleton,
+  [data-kui-panel]
+) {
+  --kui-sans: var(--font-sans, "Manrope Variable", sans-serif);
+  --kui-surface-primary: var(--background);
+  --kui-surface-muted: var(--secondary);
+  --kui-surface-raised: var(--popover);
+  --kui-border-subtle: var(--surface-line);
+  --kui-shadow: var(--surface-shadow);
+  --kui-file-pdf: #a0352c;
+  --kui-file-docx: #245891;
+  --kui-text: var(--foreground);
+  --kui-text-muted: var(--muted-foreground);
+  --kui-accent: var(--primary);
+  --kui-warning: #875514;
+  --kui-selection: var(--accent);
+  --kui-danger: var(--danger);
+  --kui-tip: #193627;
+  --kui-tip-text: #fff;
+  --kui-focus: var(--ring);
+}
+.web
+  :is(
+    .kui-notice,
+    .kui-float,
+    .kui-tabs,
+    .kui-sidebar,
+    .kui-header,
+    .kui-count,
+    .kui-toolbar,
+    .kui-file-list,
+    .kui-file-card,
+    .kui-badge,
+    .kui-avatar,
+    .kui-empty,
+    .kui-progress,
+    .kui-skeleton,
+    [data-kui-panel]
+  ) {
+  --kui-sans: "Manrope Variable", sans-serif;
+  --kui-surface-primary: var(--bg);
+  --kui-surface-muted: var(--side);
+  --kui-surface-raised: var(--bg);
+  --kui-border-subtle: var(--line);
+  --kui-shadow: 0 12px 32px rgb(15 35 21 / 16%);
+  --kui-text: var(--ink);
+  --kui-text-muted: var(--sub);
+  --kui-accent: var(--green);
+  --kui-selection: var(--mint);
+  --kui-danger: #ad302b;
+  --kui-focus: var(--green);
+}
+.dark
+  :is(
+    .kui-notice,
+    .kui-float,
+    .kui-tabs,
+    .kui-sidebar,
+    .kui-header,
+    .kui-count,
+    .kui-toolbar,
+    .kui-file-list,
+    .kui-file-card,
+    .kui-badge,
+    .kui-avatar,
+    .kui-empty,
+    .kui-progress,
+    .kui-skeleton,
+    [data-kui-panel]
+  ) {
+  --kui-warning: #ffce80;
+  --kui-file-pdf: #ff9f91;
+  --kui-file-docx: #90beff;
+  --kui-tip: #e4f6d8;
+  --kui-tip-text: #132e20;
+}
+.web.dark
+  :is(
+    .kui-notice,
+    .kui-float,
+    .kui-tabs,
+    .kui-sidebar,
+    .kui-header,
+    .kui-count,
+    .kui-toolbar,
+    .kui-file-list,
+    .kui-file-card,
+    .kui-badge,
+    .kui-avatar,
+    .kui-empty,
+    .kui-progress,
+    .kui-skeleton,
+    [data-kui-panel]
+  ) {
+  --kui-surface-raised: #242d27;
+  --kui-border-subtle: #48534b;
+  --kui-danger: #ff9792;
+  --kui-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+}

@@ -1,8 +1,8 @@
-import { pdfMatch } from "@context/core/pdf-match";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SampleScan } from "./sample-scan";
+import { useState, useSyncExternalStore } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { ReaderView } from "../../apps/browser/reader-view";
-import { sample, turn, page as scan } from "./source-example";
+import { sample, turn } from "./source-example";
 import "../../apps/browser/workspace.css";
 
 export default {
@@ -23,53 +23,6 @@ function watch(callback: () => void) {
   const size = matchMedia("(max-width:900px)");
   size.addEventListener("change", callback);
   return () => size.removeEventListener("change", callback);
-}
-
-// The catalog uses the bundled raster and real word boxes without loading a PDF worker.
-function SampleScan() {
-  const layer = sample.pages[1].layer!;
-  const ref = useRef<HTMLDivElement>(null);
-  const hits = pdfMatch(
-    layer.words.map(([word]) => word),
-    turn.source.hit.quote,
-  );
-  useEffect(() => {
-    const node = ref.current!;
-    const container = node.closest<HTMLElement>(".sheet")!;
-    const mark = node.querySelector("span");
-    if (!mark) return;
-    const observer = new ResizeObserver(() => {
-      if (!node.clientWidth) return;
-      container.scrollTop +=
-        mark.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div ref={ref} style={{ position: "relative" }}>
-      {/* oxlint-disable-next-line next/no-img-element -- Static Storybook has no Next.js image server. */}
-      <img alt="Памятка пациента" src={scan} style={{ width: "100%", display: "block" }} />
-      {hits.map(({ index }) => {
-        const [, x, y, w, h] = layer.words[index];
-        return (
-          <span
-            aria-hidden="true"
-            key={index}
-            style={{
-              position: "absolute",
-              background: "#b1f578",
-              mixBlendMode: "multiply",
-              left: (100 * x) / layer.width + "%",
-              top: (100 * (y - h * 0.12)) / layer.height + "%",
-              width: (100 * w) / layer.width + "%",
-              height: (125 * h) / layer.height + "%",
-            }}
-          />
-        );
-      })}
-    </div>
-  );
 }
 
 function Example({ mode, empty = false }: { mode: "original" | "text" | "compare"; empty?: boolean }) {

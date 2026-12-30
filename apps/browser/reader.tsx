@@ -1,5 +1,7 @@
+import { Skeleton } from "@context/ui/states";
 import { useEffect, useRef, useState } from "react";
-import { renderPage } from "./pdf";
+import { handoutPage } from "@context/core/demo-scan";
+import { renderPage, isHandout } from "./pdf";
 import { ReaderView, type ReaderProps, type Source } from "./reader-view";
 export type { Source } from "./reader-view";
 
@@ -11,7 +13,8 @@ function Sheet({
   rotation,
 }: { rotation: number; page: number; zoom: number } & Source) {
   const ref = useRef<HTMLDivElement>(null);
-  const [loaded, show] = useState(false);
+  const [loaded, show] = useState<"matched" | "unmatched">();
+  const [failed, fail] = useState(false);
   useEffect(() => {
     if (!loaded) return;
     const paper = ref.current!.firstElementChild as HTMLElement;
@@ -36,10 +39,17 @@ function Sheet({
       );
     };
     fit();
-    const observer = new ResizeObserver(fit);
+    // Updating an observed page height during delivery triggers a loop warning in WebKit.
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      if (width === node.clientWidth) return;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(fit);
+    });
     observer.observe(node);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(pending);
       cancelAnimationFrame(frame);
     };
   }, [loaded, rotation, zoom]);
@@ -47,19 +57,18 @@ function Sheet({
     const node = ref.current!;
     let active = true;
 
-    node.textContent = "Открываем страницу…";
     // Paging through text alone should not start a PDF worker for each hidden page.
     const visible = new ResizeObserver(() => {
       if (!node.clientWidth) return;
       visible.disconnect();
       void renderPage(doc, page, hit ?? null)
-        .then((sheet) => {
+        .then(({ sheet, unmatched }) => {
           if (!active) return;
           node.replaceChildren(sheet);
-          show(true);
+          show(unmatched ? "unmatched" : "matched");
         })
         .catch(() => {
-          if (active) node.textContent = "Не удалось показать страницу или выделить цитату.";
+          if (active) fail(true);
         });
     });
     visible.observe(node);
@@ -68,9 +77,53 @@ function Sheet({
       active = false;
     };
   }, [doc, page, hit]);
-  return <div ref={ref} className="paper" style={{ width: zoom + "%" }} aria-label={"Страница " + page} />;
+  return (
+    <>
+      {!loaded &&
+        (failed ? (
+          <p role="alert">Не удалось показать оригинал. Переключитесь на текст страницы.</p>
+        ) : (
+          <div role="status" className="page-placeholder">
+            Открываем страницу…
+            <Skeleton style={{ width: "92%" }} />
+            <Skeleton style={{ width: "68%" }} />
+            <Skeleton style={{ width: "80%" }} />
+          </div>
+        ))}
+      {loaded === "unmatched" && (
+        <p role="status" className="citation-warning">
+          Не удалось однозначно выделить цитату. Сверьте оригинал страницы.
+        </p>
+      )}
+      <div ref={ref} className="paper" style={{ width: zoom + "%" }} aria-label={"Страница " + page} />
+    </>
+  );
 }
 
 export function Reader(props: ReaderProps) {
-  return <ReaderView {...props} renderPage={(view) => <Sheet {...view} doc={props.doc} hit={props.hit} />} />;
+  // Older offline libraries contain the original OCR cache. Present a corrected
+  // view of the exact demo asset without rewriting saved files or chat history.
+  const [fixed, setFixed] = useState<Source["doc"]>();
+  const original = props.doc;
+  useEffect(() => {
+    const layer = original.pages[1]?.layer;
+    if (!layer || original.pages.length !== 2) return;
+    let live = true;
+    void isHandout(original.file)
+      .then((match) => {
+        if (!live || !match) return;
+        const page = handoutPage(layer);
+        if (page.text !== original.pages[1].text) setFixed({ ...original, pages: [original.pages[0], page] });
+      })
+      .catch(() => {
+        /* The saved copy remains readable. */
+      });
+    return () => {
+      live = false;
+    };
+  }, [original]);
+  const doc = fixed?.file === original.file ? fixed : original;
+  return (
+    <ReaderView {...props} doc={doc} renderPage={(view) => <Sheet {...view} doc={doc} hit={props.hit} />} />
+  );
 }

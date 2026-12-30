@@ -6,6 +6,17 @@
   "exports": {
     "./cn": "./cn.ts",
     "./button": "./button.tsx",
+    "./dialog": "./dialog.tsx",
+    "./fields": "./fields.tsx",
+    "./files": "./files.tsx",
+    "./workspace": "./workspace.tsx",
+    "./states": "./states.tsx",
+    "./feedback": "./feedback.tsx",
+    "./icons": "./icons.ts",
+    "./source-link": "./source-link.tsx",
+    "./history": "./history.tsx",
+    "./upload-report": "./upload-report.tsx",
+    "./reader": "./reader.tsx",
     "./ocr-layer": "./ocr-layer.ts",
     "./theme.css": "./theme.css",
     "./workspace.css": "./workspace.css"
@@ -14,8 +25,10 @@
     "@base-ui/react": "^1.10.0",
     "@context/core": "workspace:*",
     "@fontsource-variable/manrope": "6.0.0",
+    "@kotsarstvo/ui": "file:../../vendor/kotsarstvo-ui-0.11.1.tgz",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "lucide-react": "0.562.0",
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {

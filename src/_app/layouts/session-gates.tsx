@@ -15,8 +15,14 @@ export async function RedirectIfAuthenticated({ children }: { children: ReactNod
 export async function RequireAuthenticated({ children }: { children: ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  const policy = demoPolicy();
   return (
-    <DemoProvider demo={user.isDemo} personalKeys={demoPolicy().personalKeys}>
+    <DemoProvider
+      owner={user.id}
+      demo={user.isDemo}
+      personalKeys={policy.personalKeys}
+      accountLogin={policy.email || policy.oauth}
+    >
       {children}
     </DemoProvider>
   );

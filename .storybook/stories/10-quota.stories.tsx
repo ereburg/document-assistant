@@ -1,3 +1,4 @@
+import { DocumentSourceLink } from "@context/ui/source-link";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { Button } from "@/shared/ui/button";
@@ -5,6 +6,7 @@ import { QuotaChip, QuotaBody } from "@/widgets/conversation/ui/quota";
 import { Tour } from "@/widgets/conversation/ui/tour";
 import { ProviderPicker } from "@/widgets/conversation/ui/provider-picker";
 import type { Quota, Limit } from "@/widgets/conversation/model/quota";
+import { turn } from "./source-example";
 
 export default { title: "Сценарии/Квоты и знакомство" } satisfies Meta;
 type Story = StoryObj;
@@ -54,9 +56,10 @@ function Meter() {
 }
 function Walk() {
   const [step, go] = useState(-1);
+  const [trigger, select] = useState<HTMLButtonElement>();
   return (
     <>
-      <Button onClick={() => go(0)}>Показать знакомство</Button>
+      <Button onClick={() => go(1)}>Как это работает</Button>
       <div className="ask-box my-8 flex flex-wrap items-center gap-2 p-4">
         <Button variant="ghost" aria-label="Выбрать документы">
           Документы
@@ -70,7 +73,28 @@ function Walk() {
           }}
         />
       </div>
-      <button className="quote-card">Источник · Памятка пациента · стр. 2</button>
+      <DocumentSourceLink
+        index={1}
+        className="quote-card"
+        title="Памятка пациента"
+        page={2}
+        pressed={!!trigger}
+        onOpen={select}
+      />
+      {trigger && (
+        <section className="catalog-panel" aria-label="Фрагмент документа">
+          <p>{turn.source.hit.quote}</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              trigger.focus();
+              select(undefined);
+            }}
+          >
+            Закрыть цитату
+          </Button>
+        </section>
+      )}
       <Tour step={step} go={go} close={() => go(-1)} cloud />
     </>
   );

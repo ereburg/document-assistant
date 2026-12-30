@@ -21,7 +21,7 @@
     width: 12px;
   }
   dialog.preferences {
-    width: min(420px, 94%);
+    --kui-dialog-width: 420px;
   }
   .preferences h2 {
     font-size: 22px;
@@ -29,39 +29,16 @@
   .preferences .primary {
     width: 100%;
   }
-  button.demo-switch {
-    width: 100%;
+  .demo-switch {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    cursor: pointer;
     justify-content: space-between;
-    padding: 16px 0 8px;
     font-size: 16px;
     line-height: 1.35;
     font-weight: 700;
-    background: none;
-  }
-  .demo-switch span {
-    display: flex;
-    align-items: center;
-    padding: 3px;
-    flex: none;
-    width: 44px;
-    height: 26px;
-    background: var(--sub);
-    border-radius: 20px;
-    transition: background 0.16s;
-  }
-  .demo-switch span::after {
-    content: "";
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--bg);
-    transition: transform 0.16s;
-  }
-  .demo-switch[aria-checked="true"] span {
-    background: var(--green);
-  }
-  .demo-switch[aria-checked="true"] span::after {
-    transform: translateX(18px);
   }
   .preferences p {
     font-size: 14px;
@@ -132,11 +109,11 @@
     min-height: calc(100cqh - 24px);
     padding-bottom: 18px;
   }
-  .demo-chat .message:last-of-type:has(+ .more-examples) {
+  .demo-chat .message:last-of-type:has(+ .example-actions) {
     min-height: calc(100cqh - 114px);
     padding-bottom: 0;
   }
-  .demo-chat .thread > .more-examples {
+  .demo-chat .thread > .example-actions {
     margin-bottom: 20px;
   }
   .playing .bubble {
@@ -148,14 +125,6 @@
   @media (max-width: 900px) {
     button.demo-banner {
       min-height: 44px;
-    }
-    dialog.preferences {
-      margin: auto 0 0;
-      width: 100%;
-      max-width: none;
-      border-radius: 24px 24px 0 0;
-      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      animation: show-download 200ms ease-out;
     }
   }
 }

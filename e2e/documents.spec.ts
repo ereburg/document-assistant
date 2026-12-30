@@ -13,7 +13,7 @@ const pdf = {
   totalChunks: 40,
   error: null,
 };
-const md = { ...pdf, id: "demo", title: "Памятка.md", mime: "text/markdown", status: "ready", demo: true };
+const md = { ...pdf, id: "demo", title: "Памятка.md", mime: "text/markdown", status: "ready", demo: false };
 
 async function fits(page: Page) {
   expect(await page.getByRole("main").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -27,14 +27,19 @@ test("keyboard upload, long filename and confirmation", async ({ page }, info) =
       expect(route.request().postDataJSON()).toEqual({ id: pdf.id });
       return route.fulfill({ status: ++deletes === 1 ? 503 : 200 });
     }
-    return route.fulfill({ json: { documents: deletes === 2 ? [md] : [pdf, md] } });
+    return route.fulfill({ json: { documents: deletes === 2 ? [{ ...md, demo: true }] : [pdf, md] } });
   });
   // Enable Chromium file chooser interception before keyboard navigation.
   const chooser = page.waitForEvent("filechooser");
   await page.goto("/documents");
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
-  await expect(page.getByText(/PDF · 12 стр/)).toBeVisible();
-  await expect(page.getByText(/Markdown · 12/)).toHaveCount(0);
+  const files = page.getByRole("list", { name: "Список документов" }).getByRole("listitem");
+  const pdfRow = files.filter({ has: page.getByRole("link", { name: pdf.title }) });
+  await expect(pdfRow.getByText("PDF", { exact: true })).toBeVisible();
+  await expect(pdfRow.getByText(/12 стр\./)).toBeVisible();
+  const markdown = files.filter({ has: page.getByRole("link", { name: md.title }) });
+  await expect(markdown.getByText("MD", { exact: true })).toBeVisible();
+  await expect(markdown).not.toContainText("стр.");
   await fits(page);
   await page.screenshot({ path: info.outputPath("documents.png") });
   await page.keyboard.press("Tab");
@@ -45,6 +50,10 @@ test("keyboard upload, long filename and confirmation", async ({ page }, info) =
   await expect(upload).toBeFocused();
   await upload.press("Enter");
   await (await chooser).setFiles([]);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tab", { name: "Мои документы" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tabpanel")).toBeFocused();
   await page.keyboard.press("Tab");
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();
@@ -59,8 +68,15 @@ test("keyboard upload, long filename and confirmation", async ({ page }, info) =
   await expect(page.getByRole("button", { name: "Фильтры" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: pdf.title })).toBeFocused();
+  await fits(page);
   await page.keyboard.press("Tab");
   const remove = page.getByRole("button", { name: "Действия с файлом «" + pdf.title + "»" });
+  await expect(remove).toBeFocused();
+  await remove.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Удалить" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("menuitem", { name: "Открыть документ" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(remove).toBeFocused();
   await page.keyboard.press("Enter");
   await page.getByRole("menuitem", { name: "Удалить" }).press("Enter");
@@ -78,6 +94,7 @@ test("keyboard upload, long filename and confirmation", async ({ page }, info) =
   await dialog.getByText("Повторить").click();
   await expect(remove).toHaveCount(0);
   await expect(upload).toBeFocused();
+  await page.getByRole("tab", { name: "Примеры" }).click();
   await page.getByRole("button", { name: /Действия с файлом «Памятка/ }).click();
   await expect(page.getByRole("menuitem", { name: "Удалить" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -139,27 +156,35 @@ test("expenses switch periods, zero and fractional charges", async ({ page }, in
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await page.getByText("Повторить").click();
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-  await expect(page.getByRole("button", { name: "Сегодня" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "За всё время" }).click();
+  await expect(page.getByRole("tab", { name: "Сегодня" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "За всё время" }).click();
   await expect(page.getByText("OpenAI")).toBeVisible();
   await expect(page.getByText(/12,0001/).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("expenses.png") });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.getByRole("button", { name: "Тёмная тема" }).click();
-  const today = page.getByRole("button", { name: "Сегодня" });
+  const today = page.getByRole("tab", { name: "Сегодня" });
   await today.scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
       today.evaluate((button) => {
         const rect = button.getBoundingClientRect();
-        return [-5, rect.height + 5].every(
-          (offset) => document.elementFromPoint(rect.left + rect.width / 2, rect.top + offset) === button,
+        return (
+          rect.height >= 44 &&
+          [2, rect.height - 2].every(
+            (offset) => document.elementFromPoint(rect.left + rect.width / 2, rect.top + offset) === button,
+          )
         );
       }),
     )
     .toBe(true);
   await today.press("Space");
-  await expect(today).toHaveAttribute("aria-pressed", "true");
+  await today.press("End");
+  await expect(page.getByRole("tab", { name: "За всё время" })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "За всё время" })).toContainText("OpenAI");
+  await page.keyboard.press("ArrowLeft");
+  await expect(today).toBeFocused();
+  await expect(today).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("OpenAI")).toHaveCount(0);
   await expect(page.getByText("local")).toBeVisible();
   await expect(page.locator('li [aria-hidden="true"] > div').first()).toHaveCSS("width", "0px");
@@ -221,10 +246,47 @@ test("combines format, status and date order without hiding processing files per
   await page.getByLabel("Формат", { exact: true }).selectOption("PDF");
   await page.getByLabel("Статус", { exact: true }).selectOption("ready");
   await expect(page.getByText("Файлы не найдены")).toBeVisible();
+  await page.getByRole("button", { name: "Сбросить поиск и фильтры" }).click();
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(files).toHaveCount(2);
   await page.getByLabel("Статус", { exact: true }).selectOption("pending");
   await expect(files).toHaveText([pdf.title]);
   await page.getByText("Сбросить").click();
   await expect(files).toHaveText([pdf.title, md.title]);
+});
+
+test("file cards keep sorting and retry separate from opening the document", async ({ page }) => {
+  let retried = false;
+  await page.route("**/api/documents", (route) =>
+    route.fulfill({
+      json: {
+        documents: [
+          { ...pdf, status: retried ? "ready" : "failed", error: retried ? null : "Ошибка чтения" },
+          { ...md, createdAt: "2020-01-02" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/documents/" + pdf.id + "/retry", (route) => {
+    expect(route.request().method()).toBe("POST");
+    retried = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/documents");
+  const list = page.getByRole("list", { name: "Список документов" });
+  const links = list.getByRole("link");
+  await list.getByRole("button", { name: "Повторить обработку" }).click();
+  await expect(list.getByText("Готов", { exact: true })).toHaveCount(2);
+  await expect(page).toHaveURL(/\/documents$/);
+  await page.getByRole("button", { name: "Фильтры" }).click();
+  await page.getByRole("button", { name: "Сначала старые" }).click();
+  await expect(links.first()).toHaveText(md.title);
+  await fits(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Сначала новые" }).click();
+  await expect(links.first()).toHaveText(pdf.title);
+  await expect(links.first()).toHaveAttribute("href", "/documents/" + pdf.id);
 });
 
 async function workspace(page: Page) {
@@ -292,7 +354,7 @@ async function workspace(page: Page) {
     id: "chat-" + i,
     updatedAt: new Date(Date.now() - (i < 3 ? 0 : 86400000)).toISOString(),
   }));
-  await page.route("**/api/chats", (r) => r.fulfill({ json: rows }));
+  await page.route("**/api/chats?space=*", (r) => r.fulfill({ json: rows }));
   await page.route("**/api/documents", (r) => r.fulfill({ json: { documents } }));
   await page.route("**/api/documents/**", (r) => r.fulfill({ json: { document: documents[0], chunks } }));
   await page.route("**/api/usage", (r) =>
@@ -363,8 +425,8 @@ test("mobile outline, literal search, zoom and asking in the selected document",
   await expect(page.getByRole("checkbox", { name: /Северная/ })).toBeChecked();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Открыть меню" }).click();
-  await page.getByRole("button", { name: "Новый чат" }).click();
-  await expect(page.getByRole("button", { name: /Где получить/ })).toBeVisible();
+  await page.getByRole("button", { name: "Новый диалог" }).click();
+  await expect(page.getByRole("button", { name: /Мои документы · Выбрать документы/ })).toBeVisible();
 });
 
 test("reading mode, zoom focus, cancellation and scoped chat from the file menu", async ({ page }) => {

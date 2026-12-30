@@ -1,10 +1,12 @@
+import { Alert } from "@context/ui/feedback";
+import { Removal } from "../../apps/browser/removal";
 import { AnswerPlayback, PreferencesDialog } from "../../apps/browser/playback";
 import "../../apps/browser/playback.css";
 
 import { ScenarioPicker } from "../../apps/browser/scenario-picker";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
-import { Modal, Availability, Documents, Message, ready } from "../../apps/browser/controls";
+import { Modal, Availability, Documents, Message, ready, ExampleActions } from "../../apps/browser/controls";
 import { Start, Processing, Preparation } from "../../apps/browser/welcome";
 import { idle, loading } from "../../apps/browser/use-offline";
 import "../../apps/browser/workspace.css";
@@ -48,7 +50,6 @@ function List({ initial = "examples" }: { initial?: "examples" | "personal" }) {
   return (
     <>
       <Documents
-        key={space}
         change={(group) => {
           change(group);
           set("");
@@ -66,30 +67,22 @@ function List({ initial = "examples" }: { initial?: "examples" | "personal" }) {
           set("Пример");
         }}
         open={({ doc }) => set(doc.file.name + " · стр. " + doc.pages.length)}
+        ask={(doc) => set("Вопрос по файлу · " + doc.file.name)}
         remove={() => {
           hide(true);
           set("");
         }}
       />
       {reset && (
-        <Modal name="Удаление" close={() => confirm(false)}>
-          <h3>Сбросить примеры?</h3>
-          <p>Ваши PDF и личная история сохранятся. Примеры можно открыть заново.</p>
-          <div className="row">
-            <button onClick={() => confirm(false)}>Отмена</button>
-            <button
-              className="danger"
-              onClick={() => {
-                update([]);
-                confirm(false);
-                change("personal");
-                set("");
-              }}
-            >
-              Сбросить
-            </button>
-          </div>
-        </Modal>
+        <Removal
+          target="examples"
+          close={() => confirm(false)}
+          remove={() => {
+            update([]);
+            change("personal");
+            set("");
+          }}
+        />
       )}
       <p role="status">{note}</p>
     </>
@@ -100,6 +93,27 @@ export const PersonalFiles: StoryObj = {
   render: () => <List initial="personal" />,
 };
 export const LocalFiles: StoryObj = { name: "Библиотека и фильтр", render: () => <List /> };
+
+function ExampleToFiles() {
+  const [section, change] = useState<"personal" | "examples" | null>(null);
+  if (section)
+    return (
+      <>
+        <button onClick={() => change(null)}>Вернуться к ответу</button>
+        <List initial={section} />
+      </>
+    );
+  return (
+    <>
+      <SourceExample />
+      <ExampleActions more={() => change("examples")} personal={() => change("personal")} />
+    </>
+  );
+}
+export const PersonalFromExample: StoryObj = {
+  name: "От примера к своим PDF",
+  render: () => <ExampleToFiles />,
+};
 
 function OverviewExample() {
   const [selected, select] = useState("");
@@ -219,7 +233,7 @@ function DemoSettings() {
 }
 
 export const PresentationSettings: StoryObj = {
-  name: "Настройки демонстрации",
+  name: "Постепенный показ ответа",
   render: () => <DemoSettings />,
 };
 
@@ -278,7 +292,7 @@ function PlaybackStory({
             <>
               <div className="bubble">{answer.question}</div>
               {state === "error" ? (
-                <p role="alert">Не удалось показать ответ. Повторите попытку.</p>
+                <Alert tone="error">Не удалось показать ответ. Повторите попытку.</Alert>
               ) : (
                 <p role="status">Показ ответа отменён.</p>
               )}

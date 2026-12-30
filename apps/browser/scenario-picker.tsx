@@ -1,4 +1,6 @@
-import { Columns2, CalendarDays, ChevronRight, Files, ReceiptText, ScanText, SearchX, X } from "lucide-react";
+import { Action, IconAction } from "@context/ui/button";
+import { CloseIcon } from "@context/ui/icons";
+import { Columns2, CalendarDays, ChevronRight, Files, ReceiptText, ScanText, SearchX } from "lucide-react";
 import { Modal } from "./controls";
 import { scenarios, type Scenario } from "./scenarios";
 
@@ -21,15 +23,15 @@ export function ScenarioPicker({
     <Modal name="Примеры вопросов" close={close} kind="examples">
       <div className="row">
         <h2>Примеры вопросов</h2>
-        <button className="icon" aria-label="Закрыть примеры" onClick={close}>
-          <X />
-        </button>
+        <IconAction className="icon" label="Закрыть примеры" onClick={close}>
+          <CloseIcon />
+        </IconAction>
       </div>
       <p>Откроется новый диалог. Для ответа на выбранный вопрос используются только вымышленные документы.</p>
       {scenarios.map((s) => {
         const Icon = icons[s.id];
         return (
-          <button key={s.id} onClick={() => choose(s)}>
+          <Action key={s.id} onClick={() => choose(s)}>
             <span className="tile">
               <Icon />
             </span>
@@ -38,7 +40,7 @@ export function ScenarioPicker({
               <small>{s.question}</small>
             </span>
             <ChevronRight />
-          </button>
+          </Action>
         );
       })}
     </Modal>

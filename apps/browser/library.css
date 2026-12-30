@@ -1,72 +1,43 @@
 .web.frame {
-  .segments {
-    display: flex;
-    flex-shrink: 0;
-    background: var(--side);
-    border: 1px solid var(--line);
-    padding: 3px;
-    border-radius: 14px;
-    gap: 2px;
-    button {
-      flex: 1 1 auto;
-      justify-content: center;
-      padding: 8px;
-      gap: 6px;
-      font-size: 13px;
-      line-height: 1.35;
-      color: var(--sub);
-      text-align: center;
-      transition:
-        background 0.16s,
-        color 0.16s,
-        box-shadow 0.16s;
-      svg {
-        width: 16px;
-        height: 16px;
-      }
-    }
-    button[aria-pressed="true"] {
-      color: var(--green);
-      background: var(--bg);
-      box-shadow:
-        0 1px 5px #111f1614,
-        0 0 0 1px var(--line);
-      font-weight: 750;
-    }
-  }
   .spaces {
     margin-bottom: 14px;
   }
-  .spaces button {
+  .spaces > button {
     flex: 1;
     padding-inline: 3px;
   }
-  aside {
-    overflow: auto;
+  .library-empty {
+    margin: 18px 0;
   }
-  .item .file span:not(.tile) {
-    font-size: 14px;
-    color: var(--ink);
+  .library-content .kui-empty button {
+    justify-content: center;
   }
-  .item .file .tile {
-    color: var(--green);
+  .reader-mode > button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .reader-mode > button:last-child {
+    white-space: normal;
+  }
+  .library-content .kui-file-meta .kui-badge {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  .library-content .kui-file-list {
+    margin-bottom: 8px;
   }
   @media (max-width: 420px) {
-    .inner:has(.spaces) > .row:not(.item) {
+    .inner:has(.spaces) .library-content > .row {
       flex-direction: column;
       align-items: stretch;
     }
-    .inner:has(.spaces) > .row .primary {
+    .inner:has(.spaces) .library-content > .row .primary {
       justify-content: center;
       margin-left: 0;
     }
   }
-  .history:not(:empty) {
-    min-height: 80px;
-  }
   .reset-examples {
     margin-top: 20px;
-    color: var(--sub);
   }
   .legacy-note {
     padding: 12px;
@@ -76,6 +47,33 @@
   .reader-mode {
     margin: 12px auto 0;
     width: min(480px, calc(100% - 24px));
+  }
+  .reader-return {
+    background: var(--bg);
+    gap: 0;
+  }
+  .reader-return .back {
+    flex: 1;
+    min-width: 0;
+  }
+  .reader-return .back + button {
+    color: var(--green);
+    margin-inline-end: 6px;
+  }
+  .citation-warning {
+    display: block;
+    background: var(--tint);
+    color: var(--green);
+    padding: 10px 12px;
+    margin-block: 0 12px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .page-placeholder {
+    display: grid;
+    gap: 14px;
+    padding: 32px 10%;
+    color: var(--sub);
   }
   .page-views {
     display: flex;
@@ -149,7 +147,6 @@
     }
   }
   @media (max-width: 900px) {
-    .segments button,
     .text-info button {
       min-height: 44px;
     }
@@ -179,4 +176,48 @@
       height: 42px;
     }
   }
+}
+
+.web {
+  .pick-documents h2 {
+    margin: 0 auto 0 0;
+    font-size: 1.15rem;
+  }
+  .pick-documents p {
+    font-size: 0.9rem;
+    color: var(--sub);
+    margin-block: 8px 14px;
+  }
+  .scope-actions {
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .scope-actions button {
+    flex: 1 1 auto;
+  }
+  .scope-alert {
+    font-size: 0.88rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  form .scope-button {
+    flex-shrink: 0;
+  }
+  form .scope-button + select.kui-control {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .reader-return button {
+    white-space: normal;
+  }
+}
+.web main > .upload-report {
+  width: min(720px, calc(100% - 28px));
+  margin: 12px auto 0;
 }

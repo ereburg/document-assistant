@@ -1,3 +1,4 @@
+import { Input } from "@context/ui/fields";
 import { useState } from "react";
 import { Message, Modal } from "../../apps/browser/controls";
 import type { Source } from "../../apps/browser/reader";
@@ -74,8 +75,8 @@ function Decision({ missing = false }: { missing?: boolean }) {
         revise={edit ? undefined : () => revise(true)}
       />
       {edit && (
-        <form onSubmit={(e) => e.preventDefault()}>
-          <input aria-label="Изменить вопрос" defaultValue={turn.question} />
+        <form className="kui-group" data-embedded="" onSubmit={(e) => e.preventDefault()}>
+          <Input embedded aria-label="Изменить вопрос" defaultValue={turn.question} />
         </form>
       )}
       {source && (

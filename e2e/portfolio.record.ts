@@ -37,17 +37,16 @@ test("record a document question and check its source", async ({ browser, baseUR
   const title = "Выдача анализов.pdf";
   try {
     await page.goto("/login");
-    await button("Попробовать демо").waitFor();
+    await button("Открыть пример").waitFor();
     await wait(1100);
     await shot("login");
     await wait(1200);
-    await click(button("Попробовать демо"));
-    await expect(page.getByText("5 вопросов к ИИ в день", { exact: true })).toBeVisible();
+    await click(button("Как это работает"));
+    await expect(page.locator(".tour-panel")).toBeVisible();
     await shot("intro-light");
     await wait(1350);
-    await click(button("Показать за 3 шага"));
     for (let i = 1; i <= 3; i++) {
-      await expect(page.locator(".tour-panel")).toContainText(i + " ИЗ 3");
+      await expect(page.locator(".tour-panel")).toContainText("Шаг " + i + " из 3");
       await page.mouse.move(8, 8);
       if (i === 2) await shot("tour-light");
       await wait(1700);
@@ -78,7 +77,7 @@ test("record a document question and check its source", async ({ browser, baseUR
     await click(button(/Действия с файлом «Выдача анализов/));
     await wait(640);
     await click(page.getByRole("menuitem", { name: "Спросить по файлу" }));
-    await expect(button("Выбрать документы")).toContainText(/Выбрано *1/);
+    await expect(button(/Выбрать документы/)).toContainText(/Выбрано *1/);
     await click(page.getByRole("combobox", { name: "Провайдер" }));
     await expect(page.getByRole("option", { name: "Умный" })).toBeVisible();
     await shot("modes-light");

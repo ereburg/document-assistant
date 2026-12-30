@@ -2,11 +2,11 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { chatList, historyKeys } from "@/entities/chat";
 
-export function useHistory(search = "") {
+export function useHistory(search = "", space?: "personal" | "examples" | "legacy") {
   const client = useQueryClient();
   const refresh = useCallback(() => void client.invalidateQueries({ queryKey: historyKeys.all }), [client]);
   const query = useInfiniteQuery({
-    queryKey: historyKeys.search(search),
+    queryKey: [...historyKeys.search(search), space],
     initialPageParam: null as string | null,
     staleTime: 15000,
     retry: false,
@@ -16,6 +16,7 @@ export function useHistory(search = "") {
       // Reading context.signal opts into cancellation on the last unsubscribe.
       const timeout = AbortSignal.timeout(30000);
       const params = new URLSearchParams();
+      if (space) params.set("space", space);
       if (search) params.set("q", search);
       if (pageParam) params.set("cursor", pageParam);
       const response = await fetch("/api/chats" + (params.size ? "?" + params : ""), {

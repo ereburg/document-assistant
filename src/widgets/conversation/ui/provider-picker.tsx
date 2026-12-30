@@ -39,7 +39,11 @@ export function ProviderPicker({ data }: { data?: Profiles }) {
           else if (value) setProviderId(value);
         }}
       >
-        <SelectTrigger aria-label="Провайдер" className="max-w-24 min-w-0 border-0 shadow-none sm:max-w-36">
+        <SelectTrigger
+          embedded
+          aria-label="Провайдер"
+          className="max-w-24 min-w-0 border-0 shadow-none sm:max-w-36"
+        >
           <SelectValue data-slot="select-value" placeholder="Авто" />
         </SelectTrigger>
         <SelectContent modes>

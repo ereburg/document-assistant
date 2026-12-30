@@ -68,6 +68,7 @@ async function chat(cookie, index) {
       type: "question",
       id: crypto.randomUUID(),
       text: "Где получить результаты анализов?",
+      space: docs[index] ? "personal" : "examples",
       documentIds: docs[index] ? [docs[index]] : undefined,
     },
   };

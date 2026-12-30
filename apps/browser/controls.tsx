@@ -1,24 +1,29 @@
+import { StepCount } from "@context/ui/workspace";
+import { FileCard, FileList } from "@context/ui/files";
+import { Avatar, Badge, EmptyState, Tabs, tabPanel } from "@context/ui/states";
+import { Alert, AlertTitle, AlertDescription, DropdownMenu, Popover } from "@context/ui/feedback";
+import { Input } from "@context/ui/fields";
+import { DialogSurface } from "@context/ui/dialog";
+import { Action, Button, IconAction } from "@context/ui/button";
+import { AddIcon, CopyIcon, DeleteIcon, DownloadIcon, SearchIcon } from "@context/ui/icons";
 import type { Space } from "./spaces";
-import { Folder, BookOpen, RotateCcw } from "lucide-react";
+import { Folder, BookOpen, RotateCcw, Files, FolderOpen } from "lucide-react";
 import { Choices, Sources, type SourceOptions } from "./sources";
-import { useLayoutEffect, useState, type ReactNode, useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useState, type ReactNode, useEffect, useRef } from "react";
 import {
   ArrowRight,
   Pencil,
   ListFilter,
-  Plus,
   ArrowUpRight,
   FileText,
   ShieldCheck,
-  Copy,
   CheckCheck,
-  Trash2,
-  ChevronRight,
-  Search,
-  LoaderCircle,
-  Download,
+  Ellipsis,
+  MessageSquare,
+  Info,
+  X,
 } from "lucide-react";
-import { Button } from "@context/ui/button";
+
 import type { Citation, DocumentItem, Turn } from "./model";
 import type { Source } from "./reader";
 
@@ -27,7 +32,9 @@ export function MessageHeading({ question }: { question: string }) {
     <>
       <div className="bubble">{question}</div>
       <div className="author">
-        <span aria-hidden="true" className="logo" />
+        <Avatar name="Контекст" decorative>
+          <span className="logo" />
+        </Avatar>
         Контекст
       </div>
     </>
@@ -105,12 +112,12 @@ export function Message({
             thumbnail={thumbnail}
           />
           {turn.choices && (
-            <button className="choice-action" onClick={() => select()}>
+            <Action className="choice-action" onClick={() => select()}>
               <ListFilter />
               Все варианты · {turn.choices.length}
-            </button>
+            </Action>
           )}
-          <button
+          <Action
             className="hint"
             onClick={async () => {
               try {
@@ -121,9 +128,9 @@ export function Message({
               }
             }}
           >
-            {copied ? <CheckCheck /> : <Copy />}
+            {copied ? <CheckCheck /> : <CopyIcon />}
             {copied || "Копировать"}
-          </button>
+          </Action>
         </>
       ) : (
         <div className="no-match">
@@ -136,10 +143,10 @@ export function Message({
               : "Попробуйте слова из документа или уточните, что именно нужно найти."}
           </p>
           {revise && (
-            <button className="choice-action" onClick={revise}>
+            <Action className="choice-action" onClick={revise}>
               <Pencil />
               Изменить вопрос
-            </button>
+            </Action>
           )}
         </div>
       )}
@@ -147,31 +154,139 @@ export function Message({
   );
 }
 
-export function SpaceSwitch({ space, change }: { space: Space; change: (value: Space) => void }) {
+export function ExampleActions({
+  more,
+  personal,
+  trigger,
+}: {
+  more: () => void;
+  personal: () => void;
+  trigger?: React.Ref<HTMLButtonElement>;
+}) {
   return (
-    <div className="segments spaces" role="group" aria-label="Раздел библиотеки">
-      <button aria-pressed={space === "personal"} onClick={() => change("personal")}>
-        <Folder />
-        Свои PDF
-      </button>
-      <button aria-pressed={space === "examples"} onClick={() => change("examples")}>
-        <BookOpen />
-        Примеры
-      </button>
+    <div className="example-actions">
+      <Action className="more-examples" ref={trigger} onClick={more}>
+        <Files /> Другие примеры
+      </Action>
+      <Action className="more-examples" onClick={personal}>
+        <FolderOpen /> К своим PDF
+      </Action>
     </div>
   );
 }
 
-export function Documents({
+export function SpaceSwitch({
   space,
   change,
-  reset,
-  files,
-  upload,
+  panelId,
+}: {
+  space: Space;
+  change: (value: Space) => void;
+  panelId?: string;
+}) {
+  return (
+    <Tabs<Space>
+      panelId={panelId}
+      label="Раздел библиотеки"
+      className="spaces"
+      value={space}
+      onChange={change}
+      items={[
+        {
+          value: "personal",
+          label: (
+            <>
+              <Folder />
+              Свои PDF
+            </>
+          ),
+        },
+        {
+          value: "examples",
+          label: (
+            <>
+              <BookOpen />
+              Примеры
+            </>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+export function LocalFileCard({
+  doc: d,
+  open,
+  ask,
+  remove,
+}: Pick<LibraryProps, "open" | "ask" | "remove"> & { doc: DocumentItem }) {
+  return (
+    <FileCard
+      format={d.file.type === "text/markdown" ? "MD" : "PDF"}
+      opener={
+        <button
+          type="button"
+          className="file"
+          title={d.file.name}
+          onClick={(event) => open({ doc: d }, event.currentTarget)}
+        >
+          {d.file.name}
+        </button>
+      }
+      meta={
+        <>
+          <Badge tone={d.prompt ? "neutral" : "success"}>{d.prompt ? "Пример" : "На устройстве"}</Badge>
+          <span>
+            {d.pages.some((p) => p.layer) && "Скан · "}
+            {d.pages.length} стр.
+          </span>
+        </>
+      }
+      actions={!d.prompt && <FileMenu doc={d} open={open} ask={ask} remove={remove} />}
+    />
+  );
+}
+function FileMenu({
+  doc,
   open,
   remove,
-  example,
-}: {
+  ask,
+}: Pick<React.ComponentProps<typeof Documents>, "open" | "remove" | "ask"> & { doc: DocumentItem }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const label = "Действия с файлом «" + doc.file.name + "»";
+  return (
+    <DropdownMenu
+      label={label}
+      trigger={
+        <IconAction ref={ref} className="icon" label={label}>
+          <Ellipsis />
+        </IconAction>
+      }
+    >
+      <button
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        onClick={() => open({ doc }, ref.current ?? undefined)}
+      >
+        <FileText />
+        Открыть документ
+      </button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={() => ask(doc)}>
+        <MessageSquare />
+        Спросить по файлу
+      </button>
+      <hr />
+      <button type="button" role="menuitem" tabIndex={-1} data-danger="" onClick={() => remove(doc)}>
+        <DeleteIcon />
+        Удалить
+      </button>
+    </DropdownMenu>
+  );
+}
+
+type LibraryProps = {
   space: Space;
   change?: (space: Space) => void;
   reset: () => void;
@@ -179,14 +294,28 @@ export function Documents({
   upload: () => void;
   open: (s: Source, trigger?: HTMLElement) => void;
   remove: (doc: DocumentItem) => void;
+  ask: (doc: DocumentItem) => void;
   example: () => void;
-}) {
+};
+export function Documents(props: LibraryProps) {
+  const panelId = useId();
+  const { change, space } = props;
+  return (
+    <div className="inner">
+      {change && <SpaceSwitch space={space} panelId={panelId} change={change} />}
+      <div {...(change ? tabPanel(panelId, space) : {})} className="library-content">
+        <DocumentList key={space} {...props} />
+      </div>
+    </div>
+  );
+}
+function DocumentList({ space, reset, files, upload, open, remove, ask, example }: LibraryProps) {
+  const input = useRef<HTMLInputElement>(null);
   const [filter, search] = useState("");
   const samples = space === "examples";
   const rows = files.filter((d) => d.file.name.toLowerCase().includes(filter.toLowerCase().trim()));
   return (
-    <div className="inner">
-      {change && <SpaceSwitch space={space} change={change} />}
+    <>
       <div className="row">
         <h2>{samples ? "Примеры" : "Мои документы"}</h2>
         <Button className="primary" onClick={samples ? example : upload}>
@@ -197,7 +326,7 @@ export function Documents({
             </>
           ) : (
             <>
-              <Plus />
+              <AddIcon />
               Добавить PDF
             </>
           )}
@@ -209,87 +338,100 @@ export function Documents({
           : "Файлы остаются в этом браузере. Примеры в поиск не входят."}
       </p>
       {files.length > 0 && (
-        <div className="search">
-          <Search />
-          <input
+        <div className="search kui-group">
+          <SearchIcon />
+          <Input
+            embedded
             aria-label="Поиск документов"
+            ref={input}
             placeholder="Найти по названию"
             value={filter}
             onChange={(e) => search(e.target.value)}
           />
         </div>
       )}
-      {rows.map((d) => (
-        <div className="row item" key={d.id}>
-          <button className="file" onClick={(e) => open({ doc: d }, e.currentTarget)}>
-            <span className="tile">
-              <FileText />
-            </span>
-            <span>
-              {d.file.name}
-              <small>
-                {d.prompt ? "Пример · " : "На устройстве · "}
-                {d.pages.some((p) => p.layer)
-                  ? "Скан"
-                  : d.file.type === "text/markdown"
-                    ? "Markdown"
-                    : "PDF"}{" "}
-                · {d.pages.length} стр.
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
-          {!d.prompt && (
-            <button className="icon" aria-label={"Удалить " + d.file.name} onClick={() => remove(d)}>
-              <Trash2 />
-            </button>
-          )}
-        </div>
-      ))}
+      {rows.length > 0 && (
+        <FileList label={samples ? "Примеры документов" : "Мои документы"}>
+          {rows.map((d) => (
+            <LocalFileCard key={d.id} doc={d} open={open} ask={ask} remove={remove} />
+          ))}
+        </FileList>
+      )}
       {!rows.length && (
-        <p>
-          {files.length
-            ? "Документов не найдено"
-            : samples
-              ? "Выберите вопрос, чтобы открыть первый пример."
-              : "Добавьте PDF, чтобы задать первый вопрос."}
-        </p>
+        <EmptyState
+          className="library-empty"
+          icon={files.length ? <SearchIcon /> : samples ? <BookOpen /> : <Folder />}
+          heading={
+            <span role="status">
+              {files.length
+                ? "Документов не найдено"
+                : samples
+                  ? "Здесь будут примеры"
+                  : "Здесь будут ваши PDF"}
+            </span>
+          }
+          description={
+            files.length
+              ? "Проверьте название или попробуйте другое слово."
+              : samples
+                ? "Выберите вопрос, чтобы открыть первый пример."
+                : "Добавьте PDF, чтобы задать первый вопрос."
+          }
+        >
+          {files.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                search("");
+                input.current?.focus();
+              }}
+            >
+              Очистить поиск
+            </Button>
+          )}
+        </EmptyState>
       )}
       {samples && files.length > 0 && (
-        <button className="reset-examples" onClick={reset}>
+        <Action className="reset-examples" data-danger="" onClick={reset}>
           <RotateCcw />
           Сбросить примеры
-        </button>
+        </Action>
       )}
-      {!samples && (
-        <button onClick={example}>
+      {!samples && !filter.trim() && (
+        <Action onClick={example}>
           Открыть пример
           <ArrowUpRight />
-        </button>
+        </Action>
       )}
-    </div>
+    </>
   );
 }
 
-import { idle, ready, noSpace, type Transfer } from "./use-offline";
+import { idle, ready, noSpace, loading, unavailable, type Transfer } from "./use-offline";
 import { Preparation } from "./welcome";
 export { ready };
 export function Availability({ status }: { status: string }) {
-  const done = status === ready;
+  const tone =
+    status === ready ? "success" : status === loading ? "loading" : status === idle ? "info" : "error";
   return (
-    <div className="safe" role="status">
-      {done ? <ShieldCheck /> : status === idle ? <Download /> : <LoaderCircle />}
-      <div>
-        {status}
-        <small>
-          {done
-            ? "Просмотр PDF и распознавание на русском и английском языках доступны офлайн."
-            : status === noSpace
-              ? "Освободите место на устройстве и повторите загрузку."
-              : "Для загрузки ресурсов требуется подключение к сети."}
-        </small>
-      </div>
-    </div>
+    <Alert
+      className="offline-notice"
+      tone={tone}
+      icon={status === ready ? <ShieldCheck /> : status === idle ? <DownloadIcon /> : undefined}
+    >
+      <AlertTitle>{status}</AlertTitle>
+      <AlertDescription>
+        {status === ready
+          ? "Просмотр PDF и распознавание на русском и английском языках доступны офлайн."
+          : status === noSpace
+            ? "Освободите место на устройстве и повторите загрузку."
+            : status === unavailable
+              ? "Для работы без сети нужен браузер с поддержкой офлайн-хранилища."
+              : tone === "error"
+                ? "Проверьте подключение и свободное место, затем повторите загрузку."
+                : "Для загрузки ресурсов требуется подключение к сети."}
+      </AlertDescription>
+    </Alert>
   );
 }
 export function Archive({
@@ -350,7 +492,29 @@ export function Archive({
         )}
       </div>
       {update && <p role="status">{update}</p>}
-      <h3>Примерно {size(bytes + resources)}</h3>
+      <div className="storage-heading">
+        <h3>Примерно {size(bytes + resources)}</h3>
+        <Popover
+          label="Что занимает место"
+          placement="bottom-start"
+          trigger={
+            <IconAction className="icon" label="Что занимает место">
+              <Info />
+            </IconAction>
+          }
+        >
+          <div className="storage-title">
+            <strong>Что занимает место</strong>
+            <IconAction className="icon" label="Закрыть" data-kui-dismiss="">
+              <X />
+            </IconAction>
+          </div>
+          <p>
+            В размер входят документы, их текст, диалоги и загруженные ресурсы. При удалении документов и
+            диалогов офлайн-пакет останется в браузере.
+          </p>
+        </Popover>
+      </div>
       <div className="bar">
         <div style={{ width: (100 * bytes) / (bytes + resources || 1) + "%" }} />
       </div>
@@ -365,10 +529,10 @@ export function Archive({
       {children}
       <hr />
       <p>Очистка данных сайта в браузере удалит файлы и историю. Сохраните оригиналы отдельно.</p>
-      <button className="danger" disabled={!bytes} onClick={clear}>
-        <Trash2 />
+      <Action data-danger="" disabled={!bytes} onClick={clear}>
+        <DeleteIcon />
         Удалить документы и диалоги
-      </button>
+      </Action>
     </div>
   );
 }
@@ -384,33 +548,25 @@ export function Modal({
   name: string;
   kind?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    // Start at the explanation, leaving the first Tab for the close action.
-    dialog.querySelector<HTMLElement>(".prepare strong[tabindex]")?.focus({ preventScroll: true });
-    return () => dialog.close();
-  }, []);
+  const custom = kind === "drawer" || kind.startsWith("coach");
   return (
-    <dialog
+    <DialogSurface
+      open
+      placement={custom ? "custom" : "adaptive"}
       className={kind}
       aria-label={name}
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
+      onRequestClose={close}
     >
-      <div>{children}</div>
-    </dialog>
+      <div className={custom ? undefined : "kui-dialog-content"}>{children}</div>
+    </DialogSurface>
   );
 }
 
 export function Coach({ step, next, close }: { step: number; next: () => void; close: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    const dialog = document.querySelector<HTMLDialogElement>(".coach");
-    const target = document.querySelector([".web .actions", ".web form", ".web .quote"][step - 1]);
+    const dialog = heading.current?.closest("dialog");
+    const target = dialog?.closest(".web")?.querySelector([".actions", "form", ".quote"][step - 1]);
     if (!dialog || !target) return;
     function position() {
       const box = target!.getBoundingClientRect();
@@ -422,6 +578,7 @@ export function Coach({ step, next, close }: { step: number; next: () => void; c
       dialog!.style.setProperty("--coach-left", x + "px");
       dialog!.style.setProperty("--coach-top", Math.max(10, y) + "px");
     }
+    position();
     const observer = new ResizeObserver(position);
     observer.observe(dialog);
     observer.observe(target);
@@ -433,19 +590,21 @@ export function Coach({ step, next, close }: { step: number; next: () => void; c
   }, [step]);
   return (
     <Modal name="Как работает поиск" close={close} kind={"coach step" + step}>
-      <small>Шаг {step} из 3</small>
-      <h3>{["Откройте пример", "Задайте вопрос", "Сверьте с оригиналом"][step - 1]}</h3>
+      <StepCount index={step - 1} total={3} />
+      <h3 ref={heading} aria-live="polite">
+        {["Откройте пример", "Задайте вопрос", "Сверьте с оригиналом"][step - 1]}
+      </h3>
       <p>
         {
           [
             "Покажем поиск на примере памятки. Свой PDF можно добавить позже.",
-            "Введите слова из документа. Поиск найдёт подходящую строку.",
-            "Нажмите на номер цитаты. Откроется страница с выделенным ответом.",
+            "Здесь можно спросить, например, где получить результаты анализов.",
+            "Откройте цитату, чтобы увидеть ответ на странице документа.",
           ][step - 1]
         }
       </p>
       <div className="row">
-        <button onClick={close}>Пропустить</button>
+        <Action onClick={close}>Пропустить</Action>
         <Button className="primary" onClick={next}>
           {step === 3 ? "Открыть цитату" : "Далее"}
           <ArrowRight />

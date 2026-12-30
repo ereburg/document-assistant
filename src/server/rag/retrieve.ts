@@ -38,11 +38,29 @@ type Hit = {
   score: number;
 };
 
-function readyFilter(userId: string, documentId?: string | string[] | null) {
-  const owner = and(visibleDocumentsFilter(userId), eq(documents.status, "ready"));
-  return documentId
-    ? and(owner, inArray(documents.id, Array.isArray(documentId) ? documentId : [documentId]))
-    : owner;
+export type LibraryScope = { space: "personal" | "examples"; ids?: string[] };
+// Low-level callers can still select individual visible documents.
+type Selection = string | string[] | LibraryScope | null;
+
+function readyFilter(userId: string, selection?: Selection) {
+  const scope = selection && typeof selection === "object" && !Array.isArray(selection) ? selection : null;
+  const ids = typeof selection === "string" ? [selection] : Array.isArray(selection) ? selection : scope?.ids;
+  return and(
+    visibleDocumentsFilter(userId),
+    eq(documents.status, "ready"),
+    scope ? eq(documents.isDemoCorpus, scope.space === "examples") : undefined,
+    ids && inArray(documents.id, ids),
+  );
+}
+
+export async function selectedSpace(userId: string, ids: string[]): Promise<LibraryScope["space"] | null> {
+  if (!ids.length) return null;
+  const rows = await getDb()
+    .select({ demo: documents.isDemoCorpus })
+    .from(documents)
+    .where(readyFilter(userId, ids));
+  if (rows.length !== new Set(ids).size || rows.some((row) => row.demo !== rows[0].demo)) return null;
+  return rows[0].demo ? "examples" : "personal";
 }
 
 function toSource(hit: Hit, index: number): CitationSource {
@@ -63,7 +81,7 @@ function toSource(hit: Hit, index: number): CitationSource {
 async function textSearch(
   userId: string,
   question: string,
-  documentId: string | string[] | null | undefined,
+  documentId: Selection | undefined,
   limit: number,
 ) {
   const tokens = tokenize(question).slice(0, 12);
@@ -99,7 +117,7 @@ export async function retrieve(
   question: string,
   userId: string,
   mode: RetrieveMode = "hybrid",
-  documentId?: string | string[] | null,
+  documentId?: Selection,
   requestId?: string,
 ): Promise<RetrievalResult> {
   const env = getEnv();
@@ -198,7 +216,15 @@ export async function retrieve(
     const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
     const query = normalize(question);
     const exact = (hit: Hit) => Number(normalize(hit.content) === query);
-    hits.sort((left, right) => exact(right) - exact(left));
+    // A format hint breaks ties between topical passages. It never expands the search scope.
+    const formats = new Set(
+      query
+        .split(/[^\p{L}\p{N}]+/u)
+        .map((token) => (token === "word" ? "docx" : token))
+        .filter((token) => ["docx", "pdf", "txt", "md"].includes(token)),
+    );
+    const formatMatch = (hit: Hit) => Number(formats.has(hit.documentTitle.toLowerCase().split(".").at(-1)!));
+    hits.sort((left, right) => exact(right) - exact(left) || formatMatch(right) - formatMatch(left));
   }
   return {
     sources: hits.map(toSource),
@@ -211,7 +237,7 @@ export async function retrieve(
   };
 }
 
-async function chunksByIds(userId: string, chunkIds: string[], documentId?: string | string[] | null) {
+async function chunksByIds(userId: string, chunkIds: string[], documentId?: Selection) {
   if (chunkIds.length === 0) return [] as CitationSource[];
   const db = getDb();
   const rows = await db
@@ -238,7 +264,7 @@ async function chunksByIds(userId: string, chunkIds: string[], documentId?: stri
     .map(toSource);
 }
 
-async function overviewSources(userId: string, documentId?: string | string[] | null) {
+async function overviewSources(userId: string, documentId?: Selection) {
   const db = getDb();
   const rows = await db
     .select({
@@ -270,7 +296,7 @@ async function overviewSources(userId: string, documentId?: string | string[] | 
 export async function retrieveForChat(
   messages: UIMessage[],
   userId: string,
-  documentId?: string | string[] | null,
+  documentId?: Selection,
   requestId?: string,
 ): Promise<RetrievalResult> {
   const latest = userTexts(messages).at(-1) ?? "";

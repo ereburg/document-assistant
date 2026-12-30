@@ -1,4 +1,4 @@
-import { references } from "./spaces";
+import { belongsTo, references, chatSpace } from "./spaces";
 import { demoIds } from "./scenarios";
 import { maxBytes, maxPages } from "./processing";
 import { z } from "zod";
@@ -11,6 +11,10 @@ const magic = "CTX1";
 const header = 40;
 const maxManifest = 64 * 1024 * 1024;
 const id = z.string().min(1).max(128);
+const subset = z
+  .array(id)
+  .min(2)
+  .refine((ids) => new Set(ids).size === ids.length);
 const integer = z.number().int().nonnegative();
 const hit = z.object({ quote: z.string().min(1), page: integer.positive(), score: integer.positive() });
 const citation = z.object({ id, hit });
@@ -20,13 +24,23 @@ const turn = z.object({
   source: citation.optional(),
   choices: z.array(citation).min(2).optional(),
   searchedIn: id.optional(),
+  searchedIds: subset.optional(),
   additionalSources: z.array(citation).max(2).optional(),
 });
 const space = z.enum(["personal", "examples"]).optional();
 const metadata = z.object({
   preferences: z.object({ space, active: z.string(), dark: z.boolean(), collapsed: z.boolean() }),
   chats: z.array(
-    z.object({ id, space, scope: id.optional(), updated: integer, turns: z.array(turn).min(1) }),
+    z.object({
+      id,
+      space,
+      title: z.string().trim().min(1).max(120).optional(),
+      scope: id.optional(),
+      scopeIds: subset.optional(),
+      scopeNeedsReview: z.boolean().optional(),
+      updated: integer,
+      turns: z.array(turn).min(1),
+    }),
   ),
   documents: z.array(
     z.object({
@@ -74,10 +88,20 @@ function validate(value: unknown) {
     }
   }
   for (const chat of chats) {
-    if (chat.space && [...references(chat)].some((group) => group !== chat.space)) invalid();
-    if (chat.scope && !byId.has(chat.scope)) invalid();
-    for (const { source, additionalSources, choices, searchedIn } of chat.turns) {
-      if (searchedIn && !byId.has(searchedIn)) invalid();
+    const groups = references(chat);
+    if (chat.space && [...groups].some((group) => group !== chat.space)) invalid();
+    // Older backups may contain mixed chats. A new subset must never bridge collections.
+    const group = chatSpace(chat);
+    function validateScope(single?: string, ids?: string[]) {
+      if (single && (!byId.has(single) || ids)) invalid();
+      if (!ids) return;
+      // A legacy mixed thread can contain old demo answers. Its new
+      // searches are restricted to the personal collection.
+      if (ids.some((item) => !byId.has(item) || belongsTo(item) !== group)) invalid();
+    }
+    validateScope(chat.scope, chat.scopeIds);
+    for (const { source, additionalSources, choices, searchedIn, searchedIds } of chat.turns) {
+      validateScope(searchedIn, searchedIds);
       if (additionalSources?.length && (!source || choices)) invalid();
       if (
         choices &&
@@ -91,6 +115,7 @@ function validate(value: unknown) {
         if (!ref) continue;
         if (
           (searchedIn && ref.id !== searchedIn) ||
+          (searchedIds && !searchedIds.includes(ref.id)) ||
           !byId.get(ref.id)?.pages[ref.hit.page - 1]?.text.includes(ref.hit.quote)
         )
           invalid();

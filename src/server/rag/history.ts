@@ -23,6 +23,7 @@ export async function listChats(
   userId: string,
   query: string,
   cursor: ReturnType<typeof parseCursor>,
+  space?: "examples" | "personal" | "legacy",
 ): Promise<{ chats: ChatSummaryDto[]; nextCursor: string | null }> {
   // Keep PostgreSQL microseconds in the cursor. JS Date would round tied rows.
   const rows = await getDb()
@@ -38,6 +39,7 @@ export async function listChats(
     .where(
       and(
         eq(chats.userId, userId),
+        space ? eq(chats.space, space) : undefined,
         cursor
           ? sql`(${chats.updatedAt},${chats.id}) < (${cursor[0]}::timestamptz,${cursor[1]}::uuid)`
           : undefined,
@@ -68,5 +70,9 @@ export async function readChat(userId: string, externalId: string) {
   const row = await loadChat(userId, externalId);
   if (!row) return null;
   const { id, title, createdAt } = row.chat;
-  return { chat: { id, title, externalId, createdAt: createdAt.toISOString() }, messages: row.messages };
+  return {
+    space: row.chat.space,
+    chat: { id, title, externalId, createdAt: createdAt.toISOString() },
+    messages: row.messages,
+  };
 }

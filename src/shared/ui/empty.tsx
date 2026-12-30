@@ -1,18 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/cn";
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty"
-      className={cn(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+export { EmptyState as Empty } from "./states";
 
 function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -86,4 +75,4 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia };
+export { EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia };

@@ -13,6 +13,9 @@ for (const width of [1360, 390]) {
     await startDownload(page);
     await expect(btn("Доступно офлайн")).toBeVisible();
     await context.setOffline(true);
+    const primary = btn("Открыть пример");
+    await expect(primary).toHaveAttribute("data-kind", "primary");
+    await expect(primary).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await snap("start");
     await btn("Сменить тему").click();
     await snap("dark");
@@ -52,6 +55,8 @@ for (const width of [1360, 390]) {
     await expect(btn("Цитата 1")).toBeFocused();
     if (width < 900) await btn("Меню").click();
     await page.getByRole("button", { name: /^Документы/ }).click();
+    if (width >= 900)
+      await expect(page.getByRole("button", { name: /^Документы/ })).toHaveAttribute("aria-current", "page");
     await snap("docs");
     await page.getByLabel("Поиск документов").fill("Тариф");
     await expect(page.locator(".file")).toHaveCount(1);
@@ -99,9 +104,61 @@ test("Узкий экран, уменьшенное движение, истор
   await click("Меню");
   await click("Хранилище");
   await click("Удалить документы и диалоги");
+  await expect(page.getByRole("button", { name: "Отмена" })).toBeFocused();
   await click("Удалить");
+  await expect(page.locator("main")).toBeFocused();
   await expect(page.locator(".intro")).toBeVisible();
   await page.reload();
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
   await expect(page.locator(".intro")).toBeVisible();
+});
+
+test("Чат · клавиатура проходит по вложенным действиям в обоих направлениях", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Открыть пример", exact: true }).click();
+  const form = page.locator("form");
+  const text = form.getByLabel("Вопрос по PDF");
+  await text.fill("Где получить результаты?");
+  const attach = form.getByRole("button", { name: "Добавить PDF" });
+  const picker = form.getByRole("button", { name: "Выбрать документы" });
+  const scope = form.getByRole("combobox", { name: "Область поиска" });
+  const send = form.getByRole("button", { name: "Найти ответ" });
+  for (const control of [attach, picker, scope, send]) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    await expect(form).toHaveCSS("outline-style", "none");
+  }
+  for (const control of [scope, picker, attach, text]) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(control).toBeFocused();
+  }
+  await expect(form).toHaveCSS("outline-width", "2px");
+  await expect(text).toHaveValue("Где получить результаты?");
+});
+
+test("Навигация сохраняет активный раздел, помощь и фокус при смене ширины", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.setViewportSize({ width: 1150, height: 720 });
+  await page.goto("/");
+  await button("Свернуть").click();
+  await button("Документы").click();
+  await expect(button("Документы")).toHaveAttribute("aria-current", "page");
+  await expect(button("Как это работает")).toBeVisible();
+  await button("Хранилище").click();
+  await expect(button("Хранилище")).toHaveAttribute("aria-current", "page");
+  await expect(button("Документы")).not.toHaveAttribute("aria-current", "page");
+  await button("Как это работает").click();
+  await expect(page.getByRole("dialog")).toContainText("Шаг 1 из 3");
+  await button("Пропустить").click();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await button("Меню").press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Меню" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Как это работает" }).focus();
+  await expect(dialog.getByRole("button", { name: "Как это работает" })).toBeInViewport();
+  await page.setViewportSize({ width: 1220, height: 700 });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Основная навигация" })).toHaveCount(1);
 });

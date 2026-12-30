@@ -1,6 +1,8 @@
+import { Action } from "@/shared/ui/button";
 import { DemoExamples } from "./demo";
 import { memo, useState } from "react";
-import { ArrowUpRight, FileText, ChevronDown } from "lucide-react";
+import { DocumentSourceLink } from "@context/ui/source-link";
+import { ChevronDown } from "lucide-react";
 import { Mark } from "@/shared/ui/context/brand";
 import { AnswerActions } from "@/widgets/conversation/ui/answer-actions";
 import { Bubble, BubbleContent } from "@/shared/ui/context/bubble";
@@ -32,7 +34,7 @@ type Props = {
   message: ChatUIMessage;
   active: Selection | null;
   open: (selection: Selection) => void;
-  approve: Approval;
+  approve?: Approval;
   remaining?: number;
   ask?: (question: string) => void;
   question?: string;
@@ -52,11 +54,15 @@ export const ChatMessage = memo(function ChatMessage({
   const [expanded, setExpanded] = useState(false);
   const mine = message.role === "user";
   const raw = messageText(message);
-  const text = demo && !mine && raw === NO_ANSWER ? "В документах этого нет." : raw;
+  const text = !mine && raw === NO_ANSWER ? "В документах этого нет." : raw;
   const { parts, used, other, refused } = parseCitations(text, mine ? [] : messageCitations(message));
   const suggestions = ask ? followUps(used, question ?? "").filter((label) => label.length <= remaining) : [];
   function select(source: CitationSource, trigger: HTMLButtonElement, claim = "") {
-    open({ source, trigger, claim, messageId: message.id });
+    const viewport = trigger.closest('[data-slot="message-scroller-viewport"]');
+    const offset = viewport
+      ? trigger.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+      : undefined;
+    open({ source, trigger, claim, messageId: message.id, offset });
   }
   return (
     <Message align={mine ? "end" : "start"}>
@@ -78,11 +84,14 @@ export const ChatMessage = memo(function ChatMessage({
                 if (typeof part !== "string") return null;
                 const source = parts[i + 1];
                 if (!source || typeof source === "string") return part;
-                const fact = text.length <= 135 ? inlineFact(part, source.content) : undefined;
+                const match = text.length <= 135 ? inlineFact(part, source.content) : undefined;
+                // A whole sentence inside a button strands its punctuation on small screens.
+                const wholeSentence = match && !/[\p{L}\p{N}]/u.test(match.before + match.after);
+                const fact = wholeSentence && match.label.length > 20 ? undefined : match;
                 return (
                   <span key={i}>
                     {fact?.before ?? part}
-                    <button
+                    <Action
                       type="button"
                       title={source.documentTitle}
                       aria-label={`Источник [${source.n}] — ${fact ? fact.label + ", " : ""}${source.documentTitle}`}
@@ -95,7 +104,7 @@ export const ChatMessage = memo(function ChatMessage({
                       onClick={(event) => select(source, event.currentTarget, part)}
                     >
                       {fact?.label ?? `[${source.n}]`}
-                    </button>
+                    </Action>
                     {fact?.after}
                   </span>
                 );
@@ -123,35 +132,27 @@ export const ChatMessage = memo(function ChatMessage({
           const start = Math.max(0, source.content.indexOf(match) - 70);
           const excerpt = source.content.slice(start, start + 215).trim();
           return (
-            <button
+            <DocumentSourceLink
               key={source.n}
-              type="button"
               className="quote-card"
-              aria-pressed={active?.messageId === message.id && active.source.n === source.n}
-              onClick={(event) => select(source, event.currentTarget, claim)}
-            >
-              <span className="sr-only">Открыть цитату {source.n} из </span>
-              <span className="flex items-center gap-2 text-[13px]">
-                <FileText size={17} className="shrink-0 text-primary" />
-                <strong title={source.documentTitle} className="min-w-0 truncate text-primary">
-                  {documentLabel(source.documentTitle, source.demo)}
-                </strong>
-                {source.page && <span className="shrink-0 text-muted-foreground">стр. {source.page}</span>}
-                {source.heading && (
-                  <span className="hidden min-w-0 truncate text-muted-foreground sm:block">
-                    / {source.heading}
-                  </span>
-                )}
-                <ArrowUpRight className="ml-auto shrink-0 text-primary" size={16} />
-              </span>
-              <span className="mt-3 block border-l-2 border-primary pl-3 leading-relaxed wrap-anywhere">
-                «{focused ?? (start ? "…" : "") + excerpt + (start + 215 < source.content.length ? "…" : "")}»
-              </span>
-            </button>
+              index={source.n}
+              title={documentLabel(source.documentTitle, source.demo)}
+              page={source.page}
+              heading={source.heading}
+              compact={used.length > 1}
+              pressed={active?.messageId === message.id && active.source.n === source.n}
+              excerpt={
+                "«" +
+                (focused ?? (start ? "…" : "") + excerpt + (start + 215 < source.content.length ? "…" : "")) +
+                "»"
+              }
+              onOpen={(trigger) => select(source, trigger, claim)}
+            />
           );
         })}
         {message.parts.map(
           (part) =>
+            approve &&
             part.type === "tool-create_lead" && (
               <LeadApproval key={part.toolCallId} part={part} addToolApprovalResponse={approve} />
             ),
@@ -160,15 +161,17 @@ export const ChatMessage = memo(function ChatMessage({
           <details className="text-sm text-muted-foreground">
             <summary className="w-fit cursor-pointer py-1">Ещё найдено фрагментов · {other.length}</summary>
             {other.map((source) => (
-              <button
+              <DocumentSourceLink
                 key={source.chunkId}
-                type="button"
-                className="block w-full py-2 text-left wrap-anywhere hover:underline"
-                onClick={(event) => select(source, event.currentTarget)}
-              >
-                [{source.n}] {source.documentTitle}
-                {source.page ? ` · стр. ${source.page}` : ""}
-              </button>
+                className="source-extra"
+                index={source.n}
+                title={documentLabel(source.documentTitle, source.demo)}
+                page={source.page}
+                heading={source.heading}
+                compact
+                pressed={active?.messageId === message.id && active.source.n === source.n}
+                onOpen={(trigger) => select(source, trigger)}
+              />
             ))}
           </details>
         )}
@@ -183,7 +186,7 @@ export const ChatMessage = memo(function ChatMessage({
             {text && <AnswerActions id={message.id} text={text} />}
             {meta && (
               <>
-                <button
+                <Action
                   type="button"
                   className="flex items-center gap-1.5 rounded-md py-2 hover:text-primary"
                   aria-expanded={expanded}
@@ -191,7 +194,7 @@ export const ChatMessage = memo(function ChatMessage({
                 >
                   Об ответе
                   <ChevronDown className={expanded ? "size-3 rotate-180" : "size-3"} />
-                </button>
+                </Action>
                 {expanded && (
                   <p className="w-full leading-5 wrap-anywhere">
                     {[
@@ -217,7 +220,7 @@ export const ChatMessage = memo(function ChatMessage({
         {ask && suggestions.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {suggestions.map((label) => (
-              <button
+              <Action
                 type="button"
                 key={label}
                 onClick={() => ask(label)}
@@ -225,7 +228,7 @@ export const ChatMessage = memo(function ChatMessage({
               >
                 <span aria-hidden>↳ </span>
                 {label}
-              </button>
+              </Action>
             ))}
           </div>
         )}

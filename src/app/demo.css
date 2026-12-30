@@ -156,18 +156,26 @@
   white-space: nowrap;
 }
 .demo-dialog {
-  margin: auto;
-  max-width: min(460px, 94vw);
-  background: var(--card);
-  color: var(--foreground);
-  border: 1px solid var(--surface-line);
-  border-radius: 22px;
-  box-shadow: var(--surface-shadow);
+  --kui-dialog-width: 460px;
 }
 .demo-dialog p {
   margin: 16px 0;
   font-size: 15px;
   line-height: 1.6;
+}
+.demo-dialog .demo-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.demo-actions button {
+  min-height: 44px;
+}
+@media (max-height: 620px) {
+  .demo-dialog p {
+    margin: 10px 0;
+    line-height: 1.4;
+  }
 }
 @media (width < 64rem) {
   .demo-info {
@@ -257,13 +265,44 @@
 [data-demo="true"] .quote-card > span:first-of-type + span {
   font-size: 14px;
 }
-@media (min-width: 380px) and (max-width: 480px) {
-  .ask-box button[aria-label="Выбрать документы"] {
+@media (max-width: 480px) {
+  .ask-box button[data-document-scope] {
     padding-inline: 3px;
     gap: 4px;
   }
   .ask-box [role="combobox"] {
     padding-inline: 4px;
     max-width: 70px;
+  }
+}
+
+/* Keep the first citation reachable above the composer on short phones. */
+@media (max-width: 480px) and (max-height: 660px) {
+  [data-first-answer] [data-slot="message-scroller-content"] {
+    padding-block: 10px;
+    gap: 12px;
+  }
+  [data-first-answer] .author {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  [data-first-answer] .question[data-slot] {
+    padding-block: 6px;
+  }
+  [data-first-answer] .answer[data-slot] {
+    line-height: 1.45;
+  }
+  [data-first-answer] [data-slot="message-content"] {
+    gap: 6px;
+  }
+  [data-first-answer] .quote-card {
+    margin-top: 0;
+    padding-block: 8px;
+  }
+  [data-first-answer] [data-slot="message-scroller-button"] {
+    display: none;
   }
 }

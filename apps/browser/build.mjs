@@ -12,7 +12,10 @@ const pdf = await readFile(resolve(root, "eval/demo/results.pdf"));
 const scan = JSON.parse(await readFile(resolve(root, "eval/demo/results.json"), "utf8"));
 if (createHash("sha256").update(pdf).digest("hex") !== scan.sha256) throw Error("Stale demo OCR");
 await build({
-  define: { "import.meta.env.DEMO_SHA256": JSON.stringify(scan.sha256) },
+  define: {
+    "import.meta.env.DEMO_SHA256": JSON.stringify(scan.sha256),
+    "import.meta.env.DEMO_BYTES": String(pdf.length),
+  },
   root: import.meta.dirname,
   configFile: false,
   envDir: false,

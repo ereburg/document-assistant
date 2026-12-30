@@ -1,3 +1,5 @@
+import { Tooltip, Popover, Toast } from "@/shared/ui/feedback";
+import "../../apps/browser/workspace.css";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { Button } from "@/shared/ui/button";
@@ -39,13 +41,11 @@ export const Inline: Story = {
   name: "Сообщения в форме",
   render: () => (
     <div className="catalog-stack">
-      <Alert>
-        <Info />
+      <Alert icon={<Info />}>
         <AlertTitle>Демо-режим</AlertTitle>
         <AlertDescription>Ответ строится по найденным фрагментам.</AlertDescription>
       </Alert>
-      <Alert variant="destructive">
-        <CircleAlert />
+      <Alert tone="error" icon={<CircleAlert />}>
         <AlertTitle>Документ недоступен</AlertTitle>
         <AlertDescription>Обновите список документов.</AlertDescription>
       </Alert>
@@ -60,7 +60,8 @@ function Confirm({ failed }: { failed: boolean }) {
       <p className="catalog-note">Пример работает в памяти. Запрос удаления не отправляется.</p>
       <div className="catalog-row">
         <Button
-          variant="outline"
+          variant="ghost"
+          data-danger=""
           onClick={() => {
             setDone(false);
             setOpen(true);
@@ -86,3 +87,111 @@ function Confirm({ failed }: { failed: boolean }) {
 }
 export const Dialog: Story = { name: "Подтверждение удаления", render: () => <Confirm failed={false} /> };
 export const Failure: Story = { name: "Неудачное удаление", render: () => <Confirm failed /> };
+
+function StatusDemo({ product, dark }: { product: "Web" | "Server"; dark: boolean }) {
+  const [state, set] = useState<"error" | "loading" | "success">("error");
+  const local = product === "Web";
+  return (
+    <section
+      aria-label={product}
+      className={`catalog-panel catalog-actions ${local ? "web frame" : ""} ${dark ? "dark" : ""}`}
+    >
+      <h2>{product}</h2>
+      <Alert tone="info">
+        <AlertTitle>Памятка пациента.pdf</AlertTitle>
+        <AlertDescription>
+          {local ? "Файл хранится на этом устройстве." : "Файл доступен в вашем аккаунте."}
+        </AlertDescription>
+      </Alert>
+      <Toast tone={state}>
+        <AlertTitle>
+          {state === "error"
+            ? "Не удалось открыть PDF"
+            : state === "loading"
+              ? "Открываем PDF…"
+              : "Документ открыт"}
+        </AlertTitle>
+        {state === "error" && <AlertDescription>Повторите попытку.</AlertDescription>}
+      </Toast>
+      <div className="catalog-row">
+        <Button
+          busy={state === "loading"}
+          onClick={async () => {
+            if (state === "success") {
+              set("error");
+              return;
+            }
+            set("loading");
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            set("success");
+          }}
+        >
+          {state === "success" ? "Сначала" : state === "loading" ? "Открываем…" : "Повторить"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export const FeedbackParity: Story = {
+  name: "Уведомления Web и Server",
+  render: (_, context) => (
+    <div className="catalog-stack">
+      <p className="catalog-note">
+        В этом примере повторная попытка завершается успешно. Файлы и сеть не используются.
+      </p>
+      <div className="catalog-grid">
+        {(["Web", "Server"] as const).map((product) => (
+          <StatusDemo key={product} product={product} dark={context.globals.theme === "dark"} />
+        ))}
+      </div>
+    </div>
+  ),
+};
+function StorageHelp() {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="catalog-stack">
+      <div className="catalog-row">
+        <Tooltip
+          text="Как хранится документ"
+          trigger={
+            <Button
+              aria-label="Сведения о хранении"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+              variant="outline"
+              size="icon"
+            >
+              <Info />
+            </Button>
+          }
+        />
+        <Popover
+          label="Хранение файлов"
+          placement="bottom-start"
+          trigger={<Button variant="outline">О хранении файлов</Button>}
+        >
+          <div className="catalog-stack">
+            <strong>Хранение файлов</strong>
+            <p>В Web документы остаются в браузере. В Server их можно открыть из аккаунта.</p>
+            <Button data-kui-dismiss="">Понятно</Button>
+          </div>
+        </Popover>
+      </div>
+      {expanded && (
+        <Alert>
+          <AlertTitle>Локальное хранение</AlertTitle>
+          <AlertDescription>
+            Если очистить данные сайта, сохранённые в Web документы будут удалены.
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+export const Help: Story = {
+  name: "Подсказка и подробности",
+  render: () => <StorageHelp />,
+};

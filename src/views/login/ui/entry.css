@@ -358,13 +358,7 @@
   box-shadow: var(--shadow);
   color: var(--primary);
 }
-.entry-shade {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  backdrop-filter: blur(4px);
-}
-.entry-dialog {
+.entry-dialog[data-source="true"] {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -390,6 +384,7 @@
   line-height: 1.2;
 }
 .entry-dialog > p,
+.entry-dialog .kui-dialog-content > p,
 .entry-price p {
   margin: 12px 0 22px;
   color: var(--muted-foreground);
@@ -401,6 +396,7 @@
   margin: 0;
   height: 100dvh;
   max-height: none;
+  max-width: 100%;
   width: min(560px, 100%);
   border-radius: 22px 0 0 22px;
   background: var(--side);
@@ -607,7 +603,7 @@
     justify-content: center;
     margin-top: 12px;
   }
-  .entry-dialog {
+  .entry-dialog[data-source="true"] {
     padding: 22px;
   }
   .entry-dialog[data-source="true"] {
@@ -642,6 +638,7 @@
     min-height: 46px;
   }
   .entry main {
+    flex-direction: column;
     padding-block: 6px 12px;
     gap: 16px;
   }
@@ -681,7 +678,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .entry-question,
-  .entry-dialog,
+  .entry-dialog[data-source="true"],
   .entry-thread,
   .entry-response {
     animation: entry-appear var(--reveal) var(--ease-out-ui) backwards;
@@ -706,14 +703,10 @@
   .entry-dialog[data-source="true"] {
     animation-name: entry-source;
   }
-  .entry button,
   .entry-go svg {
     transition:
       transform var(--press) var(--ease-out-ui),
       background-color var(--menu-reveal);
-  }
-  .entry button:enabled:active {
-    transform: scale(0.97);
   }
   .entry-go:hover svg {
     transform: translateX(3px);
@@ -722,5 +715,22 @@
     .entry-dialog[data-source="true"] {
       animation-name: entry-rise;
     }
+  }
+}
+
+.entry .entry-start {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.entry .entry-help {
+  height: 54px;
+  padding-inline: 20px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  .entry .entry-help {
+    width: 100%;
+    height: 48px;
   }
 }

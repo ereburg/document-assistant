@@ -13,8 +13,11 @@ for (const width of [320, 390, 768, 1360]) {
     });
     await page.goto("/login");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const start = button("Попробовать демо");
+    const start = button("Открыть пример");
     await expect(start).toBeEnabled();
+    // A client CSS chunk can precede Tailwind preflight in Next, clearing the primary fill.
+    await expect(start).toHaveAttribute("data-kind", "primary");
+    await expect(start).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.evaluate(() => document.fonts.ready);
     for (const theme of ["light", "dark"]) {
       if (theme === "dark") await button("Тёмная тема").click();
@@ -67,7 +70,7 @@ for (const width of [320, 390, 768, 1360]) {
 test("preview reveals evidence before the answer and never replays after hover", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Попробовать демо" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Открыть пример" })).toBeEnabled();
   const response = page.locator(".entry-response");
   await expect(response).toHaveCSS("animation-name", "entry-appear");
   const delays = await page.evaluate(() =>

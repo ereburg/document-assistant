@@ -1,0 +1,15 @@
+.web .history > input.kui-control {
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.web .history > p {
+  margin: 8px 12px;
+  font-size: 13px;
+}
+.web .history .chat-link small {
+  color: var(--sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

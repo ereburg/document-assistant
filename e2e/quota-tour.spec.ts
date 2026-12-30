@@ -34,10 +34,8 @@ for (const width of [390, 1360]) {
       if (r.url().endsWith("/api/chat")) models.push(r.postDataJSON().provider);
     });
     await page.goto("/login");
-    await button(page, "Попробовать демо").click();
-    await expect(page.getByText("5 вопросов к ИИ в день", { exact: true })).toBeVisible();
+    await button(page, "Как это работает").click();
     await page.screenshot({ path: info.outputPath("intro.png"), animations: "disabled" });
-    await button(page, "Показать за 3 шага").click();
     await expect(page.locator(".tour-focus")).toHaveCSS("opacity", "1");
     await button(page, /Далее/).click();
     await expect(page.locator(".tour-panel")).toContainText("Задайте вопрос");
@@ -61,7 +59,7 @@ for (const width of [390, 1360]) {
     await expect(page.locator(".quote-card").first()).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/profile");
-    await page.getByRole("link", { name: "Знакомство с Контекстом" }).click();
+    await page.getByRole("link", { name: "Как это работает" }).click();
     await expect(page.locator(".tour-panel")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("textbox", { name: "Вопрос по документам" })).toBeFocused();
