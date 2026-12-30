@@ -95,7 +95,10 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
       await expect(source.locator("mark")).toHaveText("до 20:00");
       await expect(source.getByText(/стр. 7/)).toBeVisible();
       await expect(source.getByRole("link")).toBeInViewport({ ratio: 1 });
-      await expect(source.getByRole("heading", { name: "Источник [1]" })).toBeFocused();
+      const title = source.getByRole("heading", { name: "Источник [1]" });
+      await expect(title).toBeFocused();
+      await expect(title).toBeInViewport();
+      await expect(title).toHaveAccessibleName(/^Источник \[1\] .+/);
       await page.keyboard.press("Tab");
       const firstAction = source.getByRole("button").first();
       await expect(firstAction).toBeFocused();

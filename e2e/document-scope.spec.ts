@@ -104,6 +104,7 @@ test("Обработка, ошибка и готовность различаю�
   );
   const dialog = await openPersonal(page);
   await expect(dialog).toContainText("Идёт обработка");
+  await expect(page.locator('p[aria-live="polite"]', { hasText: "Отправить вопрос можно" })).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Применить" })).toHaveCount(0);
   status = "failed";
   await expect(dialog).toContainText("Не удалось обработать файлы");

@@ -26,7 +26,7 @@
     "@base-ui/react": "^1.10.0",
     "@context/core": "workspace:*",
     "@fontsource-variable/manrope": "6.0.0",
-    "@kotsarstvo/ui": "file:../../vendor/kotsarstvo-ui-0.11.8.tgz",
+    "@kotsarstvo/ui": "file:../../vendor/kotsarstvo-ui-0.11.9.tgz",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "0.562.0",

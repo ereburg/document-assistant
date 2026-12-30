@@ -139,17 +139,21 @@ export function SourcePanel({ selection, close }: { selection: Selection; close:
     <div className="flex h-full flex-col">
       <Header className="chat-bar bg-background">
         <FileText size={18} className="shrink-0" />
-        <h2 id="source-title" ref={heading} tabIndex={-1} className="sr-only outline-none">
-          Источник [{source.n}]
-        </h2>
-        <strong className="min-w-0 flex-1 truncate" title={source.documentTitle}>
+        <h2
+          id="source-title"
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 flex-1 truncate font-bold outline-none"
+          title={source.documentTitle}
+        >
+          <span className="sr-only">Источник [{source.n}] </span>
           {documentLabel(source.documentTitle, source.demo)}
           {!missing && data?.ocrPages?.includes(position) && (
             <span className="block text-xs font-medium text-muted-foreground">
               Скан PDF · Текст распознан
             </span>
           )}
-        </strong>
+        </h2>
         <Button
           size="icon"
           variant="ghost"

@@ -9,7 +9,7 @@ export type LibraryState = "loading" | "empty" | "processing" | "failed" | "unav
 const messages: Record<LibraryState, string> = {
   loading: "Проверяем документы…",
   empty: "Добавьте PDF, DOCX или Markdown. Можно начать с примеров.",
-  processing: "Документы обрабатываются. Можно написать вопрос заранее.",
+  processing: "Документы обрабатываются. Отправить вопрос можно, когда будет готов хотя бы один файл.",
   failed: "Не удалось обработать файлы. Подробности есть в списке документов.",
   unavailable: "Не удалось загрузить список документов.",
 };
@@ -61,7 +61,7 @@ export function Welcome({ scoped = false, state }: { scoped?: boolean; state?: L
         <Mark />
       </div>
       <h2 className="text-[clamp(1.55rem,4vw,2.65rem)] leading-tight">Спросите по документам</h2>
-      <p className="max-w-sm text-sm leading-6 text-muted-foreground sm:text-base">
+      <p aria-live="polite" className="max-w-sm text-sm leading-6 text-muted-foreground sm:text-base">
         {state
           ? messages[state]
           : scoped
