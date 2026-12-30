@@ -68,6 +68,10 @@ export function Composer({
   const tooLong = length > maxQuestionChars;
   const full = remaining === 0 || length > remaining;
   const blocked = tooLong || full;
+  function checkForNewFiles() {
+    // Files can arrive in another tab while the composer already has focus.
+    if (libraryState === "empty" || libraryState === "failed") retryLibrary();
+  }
   return (
     <form
       className="chat-width relative mx-auto w-full shrink-0 pt-2 sm:mb-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -118,13 +122,18 @@ export function Composer({
           className="max-h-[min(25dvh,10rem)] min-h-12 px-2 py-2 text-base"
           aria-label="Вопрос по документам"
           placeholder="Спросите по документам…"
+          onFocus={() => {
+            if (length) checkForNewFiles();
+          }}
           onChange={(event) => {
+            if (!length && event.target.value.trim()) checkForNewFiles();
             setInput(event.target.value);
             onDraft(event.target.value);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
+              if (length) checkForNewFiles();
               event.currentTarget.form?.requestSubmit();
             }
           }}
