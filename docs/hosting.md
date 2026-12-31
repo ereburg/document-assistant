@@ -1,6 +1,6 @@
 # Контекст Web · Cloudflare Pages
 
-**29 декабря 2026 года подключены [Контекст](https://context.kotsarstvo.ru/) и [Storybook](https://context-ui.kotsarstvo.ru/).** Оба поддомена активны в Cloudflare Pages. DNS остаётся в Спринтхосте. Выпуск вручную через [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) из `main`. Git не подключён, сборки и слияния в GitHub ничего не публикуют.
+**29 декабря 2026 года подключены [Контекст](https://context.kotsarstvo.ru/) и [Storybook](https://context-ui.kotsarstvo.ru/).** Оба поддомена активны в Cloudflare Pages. DNS остаётся в Спринтхосте. GitHub Actions публикует оба сайта после успешного CI через [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) из `main`. Прямая интеграция Pages с Git отключена.
 
 | Сайт | Проект Pages | Адрес для посетителей | Цель CNAME после привязки |
 | --- | --- | --- | --- |
@@ -70,13 +70,15 @@ wrangler pages dev .cache/hosting/storybook/site --ip 127.0.0.1 --port 18782 --i
 
 Эмулятор вернул 502 для `/_headers` на обоих сайтах из-за ошибки `ENOTDIR` при поиске `_headers/index.html`. На реальном CDN оба сайта вернули ожидаемый 404.
 
-## Ручная сборка в GitHub Actions
+## Автоматический выпуск из main
 
-[Prepare static sites](../.github/workflows/hosting.yml) запускается только вручную для `main`. [GitHub требует наличия workflow в основной ветке](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Локальный файл сам по себе ничего не запускает.
+При каждом push в `main` [CI](../.github/workflows/check.yml) параллельно запускает `browser`, `check`, `docker` и [Prepare static sites](../.github/workflows/hosting.yml). Ручной запуск Prepare static sites на `main` только собирает и проверяет пакеты. Pull request не публикует сайты.
 
-После согласования работы с GitHub проверить SHA и результаты обычного [CI](../.github/workflows/check.yml), затем вручную собрать тот же коммит. Доступ к содержимому репозитория только на чтение. Результат успешной проверки — два артефакта `context-web-<SHA>` и `context-storybook-<SHA>` на семь дней. Загрузка артефактов в Actions не запускает деплой. В публичном репозитории учитывать видимость артефактов. Сохранить проверенную пару и SHA за пределами временной папки до следующего выпуска.
+После успеха всех четырёх заданий `deploy` проверяет SHA256SUMS артефактов текущего запуска и актуальность коммита в `main`. Wrangler отправляет только каталоги `site/` с одним SHA. Затем CI сверяет `sw.js` и `index.json` по HTTPS с файлами сборки. Артефакты `context-web-<SHA>` и `context-storybook-<SHA>` доступны семь дней.
 
-## Поддомены и выпуск после отдельного согласования
+В настройках Actions нужны переменная `CLOUDFLARE_ACCOUNT_ID` и секрет `CLOUDFLARE_API_TOKEN` с правом Pages Write для целевого аккаунта. Токен передаётся только шагу Wrangler. Выпуски выполняются по очереди. Если обновился только один сайт, устранить причину и повторить упавшее задание для актуальной версии `main`. Устаревший запуск пропустит публикацию.
+
+## Ручной выпуск и проверка поддоменов
 
 1. Согласовать следующий выпуск. В выбранном аккаунте сверить оба проекта через `wrangler pages project list`. При нескольких аккаунтах указать `CLOUDFLARE_ACCOUNT_ID` в окружении. Не сохранять идентификатор аккаунта и токены в репозитории.
 2. Проверить `SHA256SUMS` обоих пакетов одного коммита. Загружать только соответствующие каталоги `site/` из таблицы сборок. При ручном выпуске через `wrangler pages deploy` явно передавать `--project-name` из таблицы в начале документа, `--branch main` и `--commit-hash` с полным SHA сборки. Не полагаться на последний проект в кеше Wrangler. Проверить оба размещения на служебных адресах.

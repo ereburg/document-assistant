@@ -7,14 +7,14 @@ import { join, resolve } from "node:path";
 // Keep Bun's global fetch extensions out of the application's DOM types.
 declare const Bun: { YAML: { parse(text: string): unknown } };
 
-test("static artifacts require manual activation and a successful rehearsal", () => {
+test("static artifacts require a successful rehearsal for manual and CI builds", () => {
   const source = readFileSync(".github/workflows/hosting.yml", "utf8");
   const workflow = Bun.YAML.parse(source) as {
     on: unknown;
     permissions: unknown;
     jobs: { package: { if: string; steps: { run?: string; uses?: string; with?: { path?: string } }[] } };
   };
-  expect(workflow.on).toEqual({ workflow_dispatch: null });
+  expect(workflow.on).toEqual({ workflow_dispatch: null, workflow_call: null });
   expect(workflow.permissions).toEqual({ contents: "read" });
   expect(Object.keys(workflow.jobs)).toEqual(["package"]);
   const job = workflow.jobs.package;
@@ -28,6 +28,45 @@ test("static artifacts require manual activation and a successful rehearsal", ()
   ]);
   for (const step of uploads) expect(job.steps.indexOf(step)).toBeGreaterThan(checked);
   expect(source).not.toContain("secrets.");
+});
+
+test("only current main can publish both artifacts after all checks", () => {
+  const source = readFileSync(".github/workflows/check.yml", "utf8");
+  const { jobs } = Bun.YAML.parse(source) as {
+    jobs: Record<
+      string,
+      {
+        if?: string;
+        uses?: string;
+        needs?: string[];
+        steps: { run?: string; env?: Record<string, string>; with?: { name?: string } }[];
+      }
+    >;
+  };
+  const gate = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
+  expect(jobs.package.if).toBe(gate);
+  expect(jobs.package.uses).toBe("./.github/workflows/hosting.yml");
+  expect(jobs.deploy.if).toBe(gate);
+  expect(jobs.deploy.needs?.slice().sort()).toEqual(
+    Object.keys(jobs)
+      .filter((name) => name !== "deploy")
+      .sort(),
+  );
+  const steps = jobs.deploy.steps;
+  expect(steps.flatMap((step) => step.with?.name ?? [])).toEqual([
+    "context-web-${{ github.sha }}",
+    "context-storybook-${{ github.sha }}",
+  ]);
+  const privileged = steps.filter((step) => step.env?.CLOUDFLARE_API_TOKEN);
+  expect(privileged).toHaveLength(1);
+  expect(privileged[0].run).toContain("publish web kotsarstvo-context");
+  expect(privileged[0].run).toContain("publish storybook kotsarstvo-context-ui");
+  const before = steps
+    .slice(0, steps.indexOf(privileged[0]))
+    .map((step) => step.run)
+    .join("\n");
+  expect(before).toContain("sha256sum");
+  expect(before).toContain("commits/main");
 });
 
 test("hosting packages exclude unrelated files, stale output and unverified PDFs", () => {
